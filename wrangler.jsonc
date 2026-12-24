@@ -6,7 +6,7 @@
   "compatibility_flags": ["nodejs_compat"],
   "assets": { "directory": "dist", "run_worker_first": ["/api/*"] },
   // The database is created in the dashboard with the EU jurisdiction; its ID (not a secret) goes here.
-  "d1_databases": [{ "binding": "DB", "database_name": "global-salawat-test", "database_id": "b99785e2-7b80-49bf-94a0-15e283c25f00", "migrations_dir": "migrations" }],
+  "d1_databases": [{ "binding": "DB", "database_name": "global-salawat-test", "database_id": "8875ffd1-3918-4ef7-8337-1f25906128d2", "migrations_dir": "migrations" }],
   "observability": { "enabled": true },
   "preview_urls": false
 }
