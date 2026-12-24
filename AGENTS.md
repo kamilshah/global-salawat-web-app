@@ -2,7 +2,7 @@
 
 Operating manual for AI coding agents (and a summary for humans). Replace every `[TBD]` before the first task.
 
-**Project:** Global Salawat web app. [TBD: what it does, who it is for, and what is out of scope.]
+**Project:** Global Salawat web app. People sign in, recite salawat and count it, with totals for their group and globally; later, other recitations and group Quran completion. See `docs/product/BRIEF.md`.
 
 ## 1. Read first, in this order
 1. This file.
@@ -13,7 +13,7 @@ Operating manual for AI coding agents (and a summary for humans). Replace every 
 
 | Task | Read |
 |---|---|
-| [TBD: area] | [TBD: documents] |
+| Any product feature | `docs/product/BRIEF.md` |
 | Architecture or stack changes | `docs/adr/README.md`, `docs/engineering/OPEN-SOURCE-FIRST.md` |
 
 If sources conflict, or a decision you need is missing, **stop and ask** (section 5).
@@ -24,7 +24,8 @@ If sources conflict, or a decision you need is missing, **stop and ask** (sectio
 3. **No secrets** in the repository. Names go in `.env.example` with no values.
 4. **Don't invent facts:** rates, limits, prices or legal rules come from a cited source, or are marked `[TBD]`.
 5. **Don't deploy** from a laptop, and never to production without the Owner's explicit permission.
-6. [TBD: project rules, for example tenant isolation, religious or legal text, payments.]
+6. **Don't write or alter religious content** (Arabic text, Quran, hadith, translations, transliterations or rulings). Use only text the Owner or a named scholar has approved, exactly as given.
+7. **Recitation records are sensitive.** They show religious belief. Collect the least possible, and never show one person's count to others without their consent.
 
 ## 3. Commands
 Node.js 22 or later (the guardrail scripts need no packages).
@@ -48,7 +49,7 @@ Node.js 22 or later (the guardrail scripts need no packages).
 - A decision you need is missing or still "Proposed".
 - You would add a dependency, a service, a paid plan or a third-party script.
 - The task touches personal data, keys, authentication, permissions, payments or audit.
-- [TBD: project-specific areas.]
+- The task touches religious wording, what others can see about a person, or children's accounts.
 
 Ask with the exact question and your proposed default.
 
