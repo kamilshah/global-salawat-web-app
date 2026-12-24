@@ -16,6 +16,8 @@ Menu names in Cloudflare and Google change, so some may differ slightly.
    - deploy command: `npx wrangler deploy`.
 6. Note the address it gives you, ending in `workers.dev`.
 
+If the build says `Missing script: "build"`, it built `main`. Set the production branch under **Settings → Build**, then push to that branch; retrying the old build will not change its branch.
+
 ## 2. Google sign-in
 1. In the Google Cloud console, create a project, then set up its consent screen for external users.
 2. Create an OAuth client of type **Web application**.
