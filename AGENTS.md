@@ -25,7 +25,7 @@ If sources conflict, or a decision you need is missing, **stop and ask** (sectio
 4. **Don't invent facts:** rates, limits, prices or legal rules come from a cited source, or are marked `[TBD]`.
 5. **Don't deploy** from a laptop, and never to production without the Owner's explicit permission.
 6. **Don't write or alter religious content** (Arabic text, Quran, hadith, translations, transliterations or rulings). Use only text the Owner or a named scholar has approved, exactly as given.
-7. **Recitation records are sensitive.** They show religious belief. Collect the least possible, and never show one person's count to others without their consent.
+7. **Recitation records are sensitive.** They show religious belief. Collect the least possible, and never show one person's count to others without their consent. Group admins may see counts given to their own group, with the member's agreement (G-013).
 
 ## 3. Commands
 Node.js 22 or later (the guardrail scripts need no packages).

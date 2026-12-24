@@ -31,7 +31,7 @@ People sign in, recite salawat and count it. Counts add up for their group and g
 | Topic | Default |
 |---|---|
 | Data held about a person | A sign-in identity, a display name, group memberships and counts. Nothing else |
-| Who sees a person's count | Only that person. Groups and the public see totals |
+| Who sees a person's count (G-013) | That person, and the admins of the group it was given to (name and count). Personal counts and other groups stay hidden. Other members and the public see totals only. The join screen says so and the member must agree |
 | Trust in counts | Self-reported. No leaderboards or rankings |
 | Records | Each addition is kept as its own entry, so totals can be corrected and checked |
 | Retention (G-005) | Individual entries for 31 days, then one total a month for each person, group and recitation. Mistakes can be corrected only within the 31 days |
