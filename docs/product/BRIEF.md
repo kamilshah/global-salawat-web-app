@@ -36,7 +36,7 @@ People sign in, recite salawat and count it. Counts add up for their group and g
 | Records | Each addition is kept as its own entry, so totals can be corrected and checked |
 | Retention (G-005) | Individual entries for 31 days, then one total a month for each person, group and recitation. Mistakes can be corrected only within the 31 days |
 | Existing group totals | A group admin can enter an opening total, shown as such |
-| Age | [TBD: whether children in families get their own accounts] |
+| Children (G-008) | No accounts for children; a parent adds what they recite to the parent's own count |
 
 ## Privacy
 Recitation records linked to a person show their religious belief. Under UK GDPR that is special category data (Article 9), so before real users join it needs a lawful basis, explicit consent, a privacy notice, a way to delete an account, and a data protection impact assessment `[verify]`.
