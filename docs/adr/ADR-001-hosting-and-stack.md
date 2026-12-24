@@ -1,6 +1,6 @@
 # ADR-001: Hosting and tech stack
 
-**Status:** Proposed
+**Status:** Proposed; approved for a small test only (G-012)
 **Date:** 24 December 2026
 
 ## Context
