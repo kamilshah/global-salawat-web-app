@@ -14,6 +14,8 @@ People sign in, recite salawat and count it. Counts add up for their group and g
 - Sign in with Google or an emailed link (G-003).
 - Create a group, or join one from an invite link that can be shared on WhatsApp.
 - Add to your count: tap counter, or type in a number recited away from the app.
+- Belong to several groups; anyone can create one (G-006).
+- Choose one group for each count, or keep it personal; the last group used is remembered. It is counted once globally (G-007).
 - Correct a mistake.
 - See your own total, the group total and the global total, for today and all time.
 - Share the group total to WhatsApp as text.
