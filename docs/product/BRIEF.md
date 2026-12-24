@@ -11,7 +11,7 @@ People sign in, recite salawat and count it. Counts add up for their group and g
 ## Proposed releases
 
 ### 1. Salawat counting
-- Sign in.
+- Sign in with Google or an emailed link (G-003).
 - Create a group, or join one from an invite link that can be shared on WhatsApp.
 - Add to your count: tap counter, or type in a number recited away from the app.
 - Correct a mistake.
@@ -42,9 +42,8 @@ Recitation records linked to a person show their religious belief. Under UK GDPR
 Donations, chat, reminders by WhatsApp message, and showing Quran or other religious text in the app.
 
 ## Open questions
-1. Is this a Mercy Welfare Trust project or separate? This decides who is responsible for users' data.
-2. Sign-in method. Default: Google or an emailed link.
-3. Can someone count without signing in? Default: no.
-4. Languages at launch. Default: English.
-5. Who approves religious names and wording? [TBD]
-6. Hosting and stack. To be proposed in an ADR.
+1. This is a separate project (G-002). Who is responsible for users' data: you personally, or an organisation? [TBD]
+2. Can someone count without signing in? Default: no.
+3. Languages at launch. Default: English.
+4. Who approves religious names and wording? [TBD]
+5. Hosting and stack. To be proposed in an ADR.
