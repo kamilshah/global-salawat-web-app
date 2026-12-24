@@ -41,6 +41,23 @@ A static app and small API should fit the free CPU limit more easily than server
 - Sign-ins last a long time, and Google is offered first, so fewer emails are sent.
 - The daily email limit is the one most likely to be hit, for example when a large group joins on one day.
 
+## Retention and storage (G-005)
+A daily scheduled job adds entries older than 31 days into monthly totals and deletes them. The job needs the Owner's approval, as any schedule does.
+
+At 5,000 saves a day, 31 days of entries is about 36 MB of the free 500 MB database, using 234 bytes an entry. Without the job it would fill in about a year.
+
+## Prototype results
+A throwaway local prototype, 24 December 2026. Nothing was deployed and no real email or Google sign-in was used.
+
+| Check | Result |
+|---|---|
+| Better Auth on D1 | Tables created; emailed-link sign-in worked; Google redirect built |
+| 500 saves at once | Totals correct; a retried save was not counted twice |
+| Rows written per save | 7. Deleting old entries adds more, so allow about 10, or 10,000 saves a day on the free plan [verify] |
+| 10 ms CPU limit | **Not proven.** A save took about 5 ms after subtracting local overhead; sign-in looks closer to the limit. Test on a deployed Worker before building further |
+
+**Also needed:** rate limiting and a bot check on sign-in links, so nobody can use up the day's emails.
+
 ## WhatsApp
 | Approach | Cost | Verdict |
 |---|---|---|
@@ -68,5 +85,6 @@ The project can be open source. The code would be public; users' data and secret
 - [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/) and [limits](https://developers.cloudflare.com/workers/platform/limits/)
 - [Cloudflare email pricing](https://developers.cloudflare.com/email-service/platform/pricing/)
 - [D1 data location](https://developers.cloudflare.com/d1/configuration/data-location/)
+- [D1 limits](https://developers.cloudflare.com/d1/platform/limits/)
 - [Firebase Auth limits](https://firebase.google.com/docs/auth/limits)
 - Third party: [Resend pricing summary](https://www.turbostarter.dev/blog/resend-pricing), [Supabase pricing](https://supabase.com/pricing), [WhatsApp Groups API](https://kapso.com/blog/whatsapp-groups-api-state-2026), [UK message rates](https://everymessage.com/insights/whatsapp-message-types-and-pricing/), [unofficial libraries](https://wa.genuka.com/en/docs/compare/unofficial-whatsapp-apis)
