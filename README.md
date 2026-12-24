@@ -1,6 +1,6 @@
 # Global Salawat web app
 
-Created from `kamilshah/project-template`. No application code yet.
+Created from `kamilshah/project-template`. The application code is a small closed test: `docs/operations/TEST-SETUP.md`.
 
 ## Finish the setup
 1. Replace every `[TBD]` (`grep -rn "\[TBD" .`), mostly in `AGENTS.md`.

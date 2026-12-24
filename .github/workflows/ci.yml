@@ -33,4 +33,8 @@ jobs:
       - id: changes
         run: node scripts/ci-changes.mjs
       - if: steps.changes.outputs.code == 'true'
-        run: npm test
+        run: npm ci
+      - if: steps.changes.outputs.code == 'true'
+        run: npm run check
+      - if: steps.changes.outputs.code == 'true'
+        run: npm run build

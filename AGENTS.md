@@ -28,7 +28,7 @@ If sources conflict, or a decision you need is missing, **stop and ask** (sectio
 7. **Recitation records are sensitive.** They show religious belief. Collect the least possible, and never show one person's count to others without their consent. Group admins may see counts given to their own group, with the member's agreement (G-013).
 
 ## 3. Commands
-Node.js 22 or later (the guardrail scripts need no packages).
+Node.js 22.18 or later (`.nvmrc`), then `npm ci`.
 
 | Purpose | Command |
 |---|---|
@@ -36,7 +36,9 @@ Node.js 22 or later (the guardrail scripts need no packages).
 | Docs check (paths and links) | `npm run docs:check` |
 | Privacy scan | `npm run privacy:scan` |
 | **Everything** | `npm run check` |
-| [TBD: dev server, build, lint, type check] | |
+| Type check | `npm run typecheck` |
+| Build | `npm run build` |
+| Local server (needs a `.dev.vars`, see `.env.example`) | `npm run dev` |
 
 ## 4. Workflow
 - One task per branch and PR, titled `T-n short description`, linked to its issue. Aim for 400 changed lines or fewer.

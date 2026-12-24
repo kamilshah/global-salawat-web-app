@@ -7,10 +7,30 @@
     "node": ">=22"
   },
   "scripts": {
+    "dev": "npm run build && wrangler dev",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
     "test": "node --test",
     "docs:check": "node scripts/docs-check.mjs",
     "privacy:scan": "node scripts/privacy-scan.mjs",
-    "check": "npm test && npm run docs:check && npm run privacy:scan"
+    "db:migrate:local": "wrangler d1 migrations apply DB --local",
+    "check": "npm run typecheck && npm test && npm run docs:check && npm run privacy:scan"
   },
-  "license": "AGPL-3.0-only"
+  "license": "AGPL-3.0-only",
+  "dependencies": {
+    "better-auth": "1.7.32",
+    "hono": "5.0.5",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261223.1",
+    "@types/node": "22.20.7",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.4.0",
+    "typescript": "5.9.3",
+    "vite": "8.4.6",
+    "wrangler": "4.177.0"
+  }
 }

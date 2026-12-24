@@ -1,0 +1,12 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "global-salawat-web-app",
+  "main": "src/worker/index.ts",
+  "compatibility_date": "2026-09-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": { "directory": "dist", "run_worker_first": ["/api/*"] },
+  // The database is created in the dashboard with the EU jurisdiction; its ID (not a secret) goes here.
+  "d1_databases": [{ "binding": "DB", "database_name": "global-salawat-test", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }],
+  "observability": { "enabled": true },
+  "preview_urls": false
+}

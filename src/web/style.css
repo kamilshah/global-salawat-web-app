@@ -1,0 +1,5 @@
+body { font-family: system-ui, sans-serif; margin: 0; padding: 1.5rem; text-align: center; }
+main { max-width: 24rem; margin: 0 auto; }
+button, input, a.button { font-size: 1.125rem; padding: 0.75rem 1rem; margin: 0.5rem 0; width: 100%; box-sizing: border-box; }
+a.button { display: block; border: 1px solid; border-radius: 4px; }
+.tap { font-size: 3rem; padding: 2.5rem 0; }
