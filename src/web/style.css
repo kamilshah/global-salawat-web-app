@@ -3,3 +3,10 @@ main { max-width: 24rem; margin: 0 auto; }
 button, input, a.button { font-size: 1.125rem; padding: 0.75rem 1rem; margin: 0.5rem 0; width: 100%; box-sizing: border-box; }
 a.button { display: block; border: 1px solid; border-radius: 4px; }
 .tap { font-size: 3rem; padding: 2.5rem 0; }
+select { display: block; width: 100%; font-size: 1.125rem; padding: 0.75rem; margin: 0.5rem 0; }
+label.consent { display: block; text-align: left; margin: 0.75rem 0; }
+label.consent input { width: auto; }
+section, details { border-top: 1px solid #ccc; margin-top: 1rem; padding-top: 0.5rem; }
+summary { font-size: 1.125rem; padding: 0.5rem; cursor: pointer; }
+ul { list-style: none; padding: 0; text-align: left; }
+li { margin: 0.75rem 0; }

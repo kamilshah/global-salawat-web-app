@@ -1,59 +1,105 @@
 import { StrictMode, useEffect, useState, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
-import { shareUrl } from './share.ts';
+import { api, ApiError, format, type Entry, type Totals } from './api.ts';
+import { Consent, GroupCard, NewGroup } from './groups.tsx';
 import './style.css';
 
-interface Totals { mine: number; global: number }
-interface Save { id: string; n: number }
+interface Save { id: string; n: number; group: string | null }
 
 // Kept on the phone until the server confirms, so a lost connection does not lose a count.
 const read = <T,>(key: string, fallback: T): T => JSON.parse(localStorage.getItem(key) ?? 'null') ?? fallback;
 const LARGE = 1000;
 
 async function signIn() {
-  const res = await fetch('/api/auth/sign-in/social', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ provider: 'google', callbackURL: '/' }) });
-  const { url } = (await res.json()) as { url: string };
+  // Come back to the same page, so an invite link survives signing in.
+  const { url } = await api<{ url: string }>('/api/auth/sign-in/social', 'POST', { provider: 'google', callbackURL: location.pathname + location.search });
   location.href = url;
+}
+
+function Join({ code, onDone }: { code: string; onDone: (id: string | null) => void }) {
+  const [name, setName] = useState('');
+  const [consent, setConsent] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    api<{ name: string }>(`/api/invites/${encodeURIComponent(code)}`).then((g) => setName(g.name), (e: Error) => setError(e.message));
+  }, [code]);
+  return (
+    <section>
+      {name && <>
+        <h2>Join {name}</h2>
+        <Consent checked={consent} onChange={setConsent} />
+        <button disabled={!consent} onClick={() => api<{ id: string }>(`/api/invites/${encodeURIComponent(code)}`, 'POST', { consent }).then((r) => onDone(r.id), (e: Error) => setError(e.message))}>Join</button>
+      </>}
+      <p role="alert">{error}</p>
+      <button onClick={() => onDone(null)}>Not now</button>
+    </section>
+  );
 }
 
 function App() {
   const [totals, setTotals] = useState<Totals | null>(null);
+  const [entries, setEntries] = useState<Entry[]>([]);
   const [signedOut, setSignedOut] = useState(false);
   const [count, setCount] = useState<number>(() => read('count', 0));
   const [sending, setSending] = useState<Save | null>(() => read('sending', null));
+  const [group, setGroup] = useState<string | null>(() => read('group', null));
+  const [join, setJoin] = useState(() => new URLSearchParams(location.search).get('join'));
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
 
   useEffect(() => localStorage.setItem('count', JSON.stringify(count)), [count]);
   useEffect(() => localStorage.setItem('sending', JSON.stringify(sending)), [sending]);
+  useEffect(() => localStorage.setItem('group', JSON.stringify(group)), [group]);
 
   async function refresh() {
-    const res = await fetch('/api/totals');
-    if (res.status === 401) return setSignedOut(true);
-    if (res.ok) setTotals(await res.json());
+    try {
+      const next = await api<Totals>('/api/totals');
+      setTotals(next);
+      // A group you have left is no longer a choice.
+      setGroup((g) => (next.groups.some((x) => x.id === g) ? g : null));
+      setEntries(await api<Entry[]>('/api/entries'));
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) setSignedOut(true);
+      else setMessage('You seem to be offline.');
+    }
   }
-  useEffect(() => { refresh().catch(() => setMessage('You seem to be offline.')); }, []);
+  useEffect(() => { refresh(); }, []);
 
   async function save(event: FormEvent) {
     event.preventDefault();
     // A save that failed is sent again first, with the same ID.
-    const batch = sending ?? (count > 0 ? { id: crypto.randomUUID(), n: count } : null);
+    const batch = sending ?? (count > 0 ? { id: crypto.randomUUID(), n: count, group } : null);
     if (!batch || busy) return;
-    if (batch.n > LARGE && !confirm(`Save ${batch.n.toLocaleString('en-GB')}?`)) return;
+    if (!sending && batch.n > LARGE && !confirm(`Save ${format(batch.n)}?`)) return;
     if (!sending) { setSending(batch); setCount(0); }
     setBusy(true);
     try {
-      const res = await fetch('/api/count', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(batch) });
-      if (res.status === 401) return setSignedOut(true);
-      if (!res.ok) return setMessage('Not saved. Please try again.');
+      await api('/api/count', 'POST', batch);
       setSending(null);
       setMessage('Saved.');
       await refresh();
-    } catch {
-      setMessage('Not saved yet. Your count is kept on this phone.');
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) setSignedOut(true);
+      else if (e instanceof ApiError && e.status === 404) {
+        setSending({ ...batch, group: null });
+        setMessage('You are no longer in that group. Save again to keep it as personal.');
+      } else setMessage('Not saved yet. Your count is kept on this phone.');
     } finally {
       setBusy(false);
     }
+  }
+
+  async function removeEntry(entry: Entry) {
+    if (!confirm(`Remove ${format(entry.n)} added on ${entry.day}?`)) return;
+    await api(`/api/entries/${entry.id}`, 'DELETE').catch((e: Error) => setMessage(e.message));
+    await refresh();
+  }
+
+  function joined(id: string | null) {
+    setJoin(null);
+    history.replaceState(null, '', location.pathname);
+    if (id) setGroup(id);
+    refresh();
   }
 
   if (signedOut) return <><h1>Global Salawat</h1><p>This is a closed test.</p><button onClick={signIn}>Sign in with Google</button></>;
@@ -61,7 +107,14 @@ function App() {
   return (
     <>
       <h1>Global Salawat</h1>
-      <button className="tap" onClick={() => setCount((c) => c + 1)} aria-label={`Add one. Unsaved count ${count}`}>{count}</button>
+      {join && <Join code={join} onDone={joined} />}
+      <label>Count for
+        <select value={group ?? ''} onChange={(e) => setGroup(e.target.value || null)}>
+          <option value="">Just me</option>
+          {totals?.groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+        </select>
+      </label>
+      <button className="tap" onClick={() => setCount((c) => Math.min(100000, c + 1))} aria-label={`Add one. Unsaved count ${count}`}>{count}</button>
       <form onSubmit={save}>
         <label>Or type a number
           <input type="number" min={0} max={100000} inputMode="numeric" value={count || ''} onChange={(e) => setCount(Math.min(100000, Math.max(0, Math.floor(Number(e.target.value)))))} />
@@ -70,8 +123,19 @@ function App() {
       </form>
       <p role="status">{message}</p>
       {totals && <>
-        <p>Your total: {totals.mine.toLocaleString('en-GB')}<br />Everyone: {totals.global.toLocaleString('en-GB')}</p>
-        <a className="button" href={shareUrl(totals.global)} target="_blank" rel="noreferrer">Share our total on WhatsApp</a>
+        <p>Your total: {format(totals.mine)}<br />Everyone: {format(totals.global)}</p>
+        {totals.groups.map((g) => <GroupCard key={g.id} group={g} onChange={refresh} />)}
+        <NewGroup onDone={(id) => { setGroup(id); refresh(); }} />
+        {entries.length > 0 && (
+          <details>
+            <summary>My last month</summary>
+            <ul>
+              {entries.map((e) => (
+                <li key={e.id}>{e.day}: {format(e.n)} ({e.groupName ?? 'just me'}) <button onClick={() => removeEntry(e)}>Remove</button></li>
+              ))}
+            </ul>
+          </details>
+        )}
       </>}
     </>
   );

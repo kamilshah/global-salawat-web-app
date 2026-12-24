@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { after, before, test } from 'node:test';
 import { getPlatformProxy } from 'wrangler';
 import { createApp } from '../../src/worker/app.ts';
@@ -14,8 +14,11 @@ let proxy, env;
 before(async () => {
   proxy = await getPlatformProxy({ persist: false });
   env = { ...proxy.env, BETTER_AUTH_SECRET: 'synthetic-secret-for-tests-only-0000000', BETTER_AUTH_URL: ORIGIN, GOOGLE_CLIENT_ID: 'x', GOOGLE_CLIENT_SECRET: 'x', ALLOWED_EMAILS: 'one@example.com, two@example.com' };
-  const sql = readFileSync('migrations/0001_initial.sql', 'utf8').replace(/^--.*$/gm, '');
-  for (const statement of sql.split(';').map((s) => s.trim()).filter(Boolean)) await env.DB.prepare(statement).run();
+  for (const file of readdirSync('migrations').sort()) {
+    const sql = readFileSync(`migrations/${file}`, 'utf8').replace(/^--.*$/gm, '');
+    for (const statement of sql.split(';').map((s) => s.trim()).filter(Boolean)) await env.DB.prepare(statement).run();
+  }
+  for (const u of [one, two]) await env.DB.prepare("INSERT INTO user VALUES (?1, ?1, ?2, 1, null, '', '')").bind(u.id, u.email).run();
 });
 after(() => proxy.dispose());
 
@@ -28,8 +31,8 @@ test('G-007, G-011: a count adds once to the person and once globally, and a ret
   assert.equal((await save(one, body)).status, 200);
   assert.equal((await save(one, body)).status, 200);
   await save(two, { id: crypto.randomUUID(), n: 5 });
-  assert.deepEqual(await totals(one), { mine: 100, global: 105 });
-  assert.deepEqual(await totals(two), { mine: 5, global: 105 });
+  assert.deepEqual(await totals(one), { mine: 100, global: 105, groups: [] });
+  assert.deepEqual(await totals(two), { mine: 5, global: 105, groups: [] });
 });
 
 test('invalid counts and requests from another site are refused', async () => {
@@ -57,4 +60,65 @@ test('sign-up refuses unlisted people and stores no Google tokens, address or pi
 
 test('the share link opens WhatsApp with the total written and no phone number', () => {
   assert.equal(shareUrl(12500), 'https://wa.me/?text=Our%20total%3A%2012%2C500%20salawat');
+});
+
+const call = (user, method, path, body) => as(user).request(path, { method, headers: { origin: ORIGIN, 'content-type': 'application/json' }, ...(body && { body: JSON.stringify(body) }) }, env);
+const groupOf = async (user, id) => (await totals(user)).groups.find((g) => g.id === id);
+const newGroup = async () => (await (await call(one, 'POST', '/api/groups', { name: 'Family', consent: true })).json()).id;
+const join = async (user, id) => call(user, 'POST', `/api/invites/${(await groupOf(one, id)).invite}`, { consent: true });
+
+test('G-006, G-007: joining needs consent, and a count reaches only the chosen group', async () => {
+  assert.equal((await call(one, 'POST', '/api/groups', { name: 'Family', consent: false })).status, 400);
+  const id = await newGroup();
+  const other = await newGroup();
+  const invite = (await groupOf(one, id)).invite;
+  assert.equal((await call(two, 'POST', `/api/invites/${invite}`, {})).status, 400);
+  assert.equal((await save(two, { id: crypto.randomUUID(), n: 1, group: id })).status, 404);
+  assert.equal((await join(two, id)).status, 200);
+  const before = (await totals(one)).global;
+  await save(two, { id: crypto.randomUUID(), n: 40, group: id });
+  assert.equal((await groupOf(one, id)).total, 40);
+  assert.equal((await groupOf(one, other)).total, 0);
+  assert.equal((await totals(one)).global, before + 40);
+  assert.equal((await groupOf(two, id)).invite, null);
+});
+
+test('G-013: only an admin sees members, and only what each gave to that group', async () => {
+  const id = await newGroup();
+  await join(two, id);
+  await save(two, { id: crypto.randomUUID(), n: 7, group: id });
+  await save(two, { id: crypto.randomUUID(), n: 900 });
+  const members = await (await call(one, 'GET', `/api/groups/${id}/members`)).json();
+  assert.equal(members.find((m) => m.userId === 'u2').total, 7);
+  assert.equal(JSON.stringify(members).includes('@'), false);
+  for (const [method, path] of [['GET', `/api/groups/${id}/members`], ['POST', `/api/groups/${id}/invite`], ['DELETE', `/api/groups/${id}/members/u1`]]) {
+    assert.equal((await call(two, method, path)).status, 404, path);
+  }
+});
+
+test('admins can remove people and reset the link; a group keeps an admin', async () => {
+  const id = await newGroup();
+  await join(two, id);
+  const old = (await groupOf(one, id)).invite;
+  assert.equal((await call(one, 'DELETE', `/api/groups/${id}/members/me`)).status, 409);
+  assert.equal((await call(one, 'DELETE', `/api/groups/${id}/members/u2`)).status, 200);
+  await call(one, 'POST', `/api/groups/${id}/invite`);
+  assert.equal((await call(two, 'POST', `/api/invites/${old}`, { consent: true })).status, 404);
+  assert.equal((await call(one, 'DELETE', `/api/groups/${id}/members/me`)).status, 200);
+});
+
+test('G-005: you can remove your own recent entry once, and a late retry does not bring it back', async () => {
+  const id = await newGroup();
+  const entry = { id: crypto.randomUUID(), n: 25, group: id };
+  await save(one, entry);
+  const before = await totals(one);
+  assert.equal((await call(two, 'DELETE', `/api/entries/${entry.id}`)).status, 404);
+  assert.equal((await call(one, 'DELETE', `/api/entries/${entry.id}`)).status, 200);
+  assert.equal((await call(one, 'DELETE', `/api/entries/${entry.id}`)).status, 404);
+  await save(one, entry);
+  const after = await totals(one);
+  assert.deepEqual([after.mine, after.global, (await groupOf(one, id)).total], [before.mine - 25, before.global - 25, 0]);
+  const old = crypto.randomUUID();
+  await env.DB.prepare("INSERT INTO entry (id, user_id, n, day) VALUES (?1, 'u1', 1, '2020-01-01')").bind(old).run();
+  assert.equal((await call(one, 'DELETE', `/api/entries/${old}`)).status, 404);
 });

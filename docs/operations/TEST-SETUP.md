@@ -1,6 +1,6 @@
 # Setting up the small test (G-012)
 
-The test is a closed sign-in page and counter, to measure CPU time on Cloudflare's free plan. Use test numbers only. Signing in stores your name and email address, so list only yourself and people who have agreed.
+The test is a closed sign-in page, counter and groups, to measure CPU time on Cloudflare's free plan. Use test numbers only. Signing in stores your name and email address, so list only yourself and people who have agreed.
 
 Menu names in Cloudflare and Google change, so some may differ slightly.
 
@@ -8,7 +8,7 @@ Menu names in Cloudflare and Google change, so some may differ slightly.
 1. Create a free account and turn on two-step verification.
 2. Under **Storage & Databases → D1**, create a database named `global-salawat-test` and choose the **European Union** jurisdiction. It cannot be changed later.
 3. Put its database ID in `wrangler.jsonc`, or send the ID to the Builder. It is not a secret.
-4. In the database's **Console**, run the contents of `migrations/0001_initial.sql`.
+4. In the database's **Console**, run the contents of `migrations/0001_initial.sql`, then `migrations/0002_groups.sql`.
 5. Under **Workers & Pages**, create a Worker by connecting this GitHub repository:
    - name: `global-salawat-web-app` (must match `wrangler.jsonc`);
    - production branch: `claude/small-test`;
