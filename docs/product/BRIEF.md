@@ -42,7 +42,7 @@ Recitation records linked to a person show their religious belief. Under UK GDPR
 Donations, chat, reminders by WhatsApp message, and showing Quran or other religious text in the app.
 
 ## Open questions
-1. This is a separate project (G-002). Who is responsible for users' data: you personally, or an organisation? [TBD]
+1. The Owner is personally responsible for users' data for now (G-004). An organisation may take over later.
 2. Can someone count without signing in? Default: no.
 3. Languages at launch. Default: English.
 4. Who approves religious names and wording? [TBD]

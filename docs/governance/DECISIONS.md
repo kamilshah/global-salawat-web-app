@@ -11,3 +11,4 @@ The single, append-only record of Repository Owner decisions (Engineering Operat
 | G-001 | [TBD] | Adopt the Engineering Operating Model version 1.0 and the overlay in `AGENTS.md` | This repository | [TBD: the PR that adds this row] |
 | G-002 | 2026-12-24 | Global Salawat is a separate project, not a Mercy Welfare Trust one | Who is responsible for users' data is still open | Owner, in the Claude Code session of 24 December 2026: "It's a separate project, and sign in with Google or email link" |
 | G-003 | 2026-12-24 | Sign-in is by Google or an emailed link | Method only; the provider and any service or cost still need approval | As G-002 |
+| G-004 | 2026-12-24 | The Owner is personally responsible for users' data for now | May move to an organisation later, by a new row; users would need to be told | Owner, in the Claude Code session of 24 December 2026: "Me personally for now, but I might create an organisation for it" |
