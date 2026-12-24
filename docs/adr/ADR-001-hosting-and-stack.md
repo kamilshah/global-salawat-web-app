@@ -72,9 +72,9 @@ The app therefore cannot count what people type in the group. Members count in t
 
 ## Open source
 The project can be open source. The code would be public; users' data and secrets would not.
-- **Licence (proposed):** AGPL-3.0, so anyone running a changed version must share their changes. MIT is the simpler choice if anyone should be free to reuse it in closed products.
+- **Licence (G-010):** AGPL-3.0, so anyone running a changed version must share their changes.
 - A public repository also gets branch protection on GitHub's free plan.
-- Before making it public: add `LICENSE`, keep secrets out of the repository, and decide whether outside contributions are accepted.
+- Before making it public: keep secrets out of the repository, and decide whether outside contributions are accepted.
 - A licence does not cover the project's name or logo.
 
 ## Consequences

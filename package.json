@@ -3,11 +3,14 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "test": "node --test",
     "docs:check": "node scripts/docs-check.mjs",
     "privacy:scan": "node scripts/privacy-scan.mjs",
     "check": "npm test && npm run docs:check && npm run privacy:scan"
-  }
+  },
+  "license": "AGPL-3.0-only"
 }

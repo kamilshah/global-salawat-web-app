@@ -36,6 +36,7 @@ People sign in, recite salawat and count it. Counts add up for their group and g
 | Records | Each addition is kept as its own entry, so totals can be corrected and checked |
 | Retention (G-005) | Individual entries for 31 days, then one total a month for each person, group and recitation. Mistakes can be corrected only within the 31 days |
 | Existing group totals | A group admin can enter an opening total, shown as such |
+| Minimum age (G-009) | 18 or over |
 | Children (G-008) | No accounts for children; a parent adds what they recite to the parent's own count |
 
 ## Privacy
