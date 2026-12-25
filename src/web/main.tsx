@@ -59,6 +59,8 @@ function App() {
 
   async function refresh() {
     try {
+      // Renews the sign-in cookie, so it does not run out while the app is being used.
+      await api('/api/auth/get-session');
       const next = await api<Totals>('/api/totals');
       setTotals(next);
       // A group you have left is no longer a choice.

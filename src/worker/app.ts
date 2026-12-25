@@ -12,7 +12,8 @@ const newCode = () => crypto.randomUUID().replaceAll('-', '');
 export interface User { id: string; email: string }
 export type GetUser = (request: Request, env: Env) => Promise<User | null>;
 
-const fromSession: GetUser = async (request, env) => (await getAuth(env).api.getSession({ headers: request.headers }))?.user ?? null;
+const fromSession: GetUser = async (request, env) => // No renewal here: this call cannot send the new cookie. The app renews through /api/auth/get-session.
+  (await getAuth(env).api.getSession({ headers: request.headers, query: { disableRefresh: true } }))?.user ?? null;
 
 export function createApp(getUser: GetUser = fromSession) {
   const app = new Hono<{ Bindings: Env; Variables: { user: User } }>();

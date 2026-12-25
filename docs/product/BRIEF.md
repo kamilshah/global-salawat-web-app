@@ -38,6 +38,7 @@ People sign in, recite salawat and count it. Counts add up for their group and g
 | Existing group totals | A group admin can enter an opening total, shown as such |
 | Minimum age (G-009) | 18 or over |
 | Account deletion (G-015, proposed) | Removes the person and their records. Group and global totals keep the counts without a name. A group they alone run passes to its longest-standing member; a group with nobody else is deleted |
+| Staying signed in (G-016) | Until the person signs out. A browser forgets after 400 days without opening the app |
 | Lifetime total (G-011) | Each person sees their own all-time total |
 | Children (G-008) | No accounts for children; a parent adds what they recite to the parent's own count |
 

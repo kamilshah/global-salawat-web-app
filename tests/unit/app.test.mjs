@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHmac } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { after, before, test } from 'node:test';
 import { getPlatformProxy } from 'wrangler';
@@ -142,4 +143,16 @@ test('G-015: deleting an account removes the person, keeps totals and hands the 
   assert.equal(await count("SELECT COUNT(*) AS c FROM member WHERE user_id = 'u9'"), 0);
   assert.equal(await count("SELECT COUNT(*) AS c FROM total WHERE instr(scope, 'u9') > 0"), 0);
   assert.equal(await count(`SELECT COUNT(*) AS c FROM grp WHERE id = '${solo}'`), 0);
+});
+
+test('G-016: opening the app renews the sign-in for another 400 days', async () => {
+  const soon = new Date(Date.now() + 86_400_000).toISOString();
+  await env.DB.prepare("INSERT INTO session VALUES ('s9', ?1, 'tok9', '', '', null, null, 'u2')").bind(soon).run();
+  const signature = createHmac('sha256', env.BETTER_AUTH_SECRET).update('tok9').digest('base64');
+  const cookie = `better-auth.session_token=${encodeURIComponent(`tok9.${signature}`)}`;
+  const res = await createApp().request(`${ORIGIN}/api/auth/get-session`, { headers: { cookie } }, env);
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get('set-cookie') ?? '', /session_token=.*Max-Age=34560000/i);
+  const { expiresAt } = await env.DB.prepare("SELECT expiresAt FROM session WHERE id = 's9'").first();
+  assert.ok(new Date(expiresAt).getTime() > Date.now() + 399 * 86_400_000);
 });

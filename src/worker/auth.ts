@@ -22,6 +22,9 @@ export function authOptions(env: Env) {
     secret: env.BETTER_AUTH_SECRET,
     baseURL: env.BETTER_AUTH_URL,
     socialProviders: { google: { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET } },
+    // People stay signed in until they sign out (G-016). Browsers keep a cookie for 400 days at most,
+    // so opening the app (at most once a day) starts the 400 days again.
+    session: { expiresIn: 400 * 86_400, updateAge: 86_400 },
     databaseHooks: {
       user: { create: { before: async (user: { email: string }) => (isAllowed(user.email, env.ALLOWED_EMAILS) ? { data: { ...user, image: null } } : false) } },
       account: { create: { before: noTokens }, update: { before: noTokens } },
