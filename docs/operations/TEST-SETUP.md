@@ -14,7 +14,7 @@ Menu names in Cloudflare and Google change, so some may differ slightly.
    - production branch: `claude/small-test`;
    - build command: `npm run build`;
    - deploy command: `npx wrangler deploy`.
-6. Note the address it gives you, ending in `workers.dev`.
+6. Note the address ending in `workers.dev`, shown on the Worker's overview page or under **Settings → Domains & Routes**.
 
 If the build says `Missing script: "build"`, it built `main`. Set the production branch under **Settings → Build**, then push to that branch; retrying the old build will not change its branch.
 
