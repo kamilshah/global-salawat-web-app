@@ -25,6 +25,10 @@ export function authOptions(env: Env) {
     // People stay signed in until they sign out (G-016). Browsers keep a cookie for 400 days at most,
     // so opening the app (at most once a day) starts the 400 days again.
     session: { expiresIn: 400 * 86_400, updateAge: 86_400 },
+    // A failed sign-in returns to the app, which explains it, instead of the library's error page.
+    onAPIError: { errorURL: `${env.BETTER_AUTH_URL}/` },
+    // The library allows 5 minutes to finish at Google; a first sign-in with verification can take longer.
+    advanced: { cookies: { state: { attributes: { maxAge: 600 } } } },
     databaseHooks: {
       user: { create: { before: async (user: { email: string }) => (isAllowed(user.email, env.ALLOWED_EMAILS) ? { data: { ...user, image: null } } : false) } },
       account: { create: { before: noTokens }, update: { before: noTokens } },

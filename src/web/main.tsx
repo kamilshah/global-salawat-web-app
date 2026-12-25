@@ -12,7 +12,7 @@ const LARGE = 1000;
 
 async function signIn() {
   // Come back to the same page, so an invite link survives signing in.
-  const { url } = await api<{ url: string }>('/api/auth/sign-in/social', 'POST', { provider: 'google', callbackURL: location.pathname + location.search });
+  const { url } = await api<{ url: string }>('/api/auth/sign-in/social', 'POST', { provider: 'google', callbackURL: location.pathname + location.search.replace(/[?&]error=[^&]*/g, '') });
   location.href = url;
 }
 
@@ -39,6 +39,20 @@ function Join({ code, onDone }: { code: string; onDone: (id: string | null) => v
       <p role="alert">{error}</p>
       <button onClick={() => onDone(null)}>Not now</button>
     </section>
+  );
+}
+
+function SignIn() {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(() => (new URLSearchParams(location.search).has('error') ? 'Sign-in did not finish. Please try again in Chrome or Safari, not inside another app.' : ''));
+  return (
+    <>
+      <h1>Global Salawat</h1>
+      <p>This is a closed test.</p>
+      <p role="alert">{error}</p>
+      {/* Disabled after a tap: a second tap would start a second sign-in and confuse the first. */}
+      <button disabled={busy} onClick={() => { setBusy(true); signIn().catch(() => { setBusy(false); setError('Could not start sign-in. Please try again.'); }); }}>Sign in with Google</button>
+    </>
   );
 }
 
@@ -122,7 +136,7 @@ function App() {
     refresh();
   }
 
-  if (signedOut) return <><h1>Global Salawat</h1><p>This is a closed test.</p><button onClick={signIn}>Sign in with Google</button></>;
+  if (signedOut) return <SignIn />;
 
   return (
     <>

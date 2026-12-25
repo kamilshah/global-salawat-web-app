@@ -156,3 +156,12 @@ test('G-016: opening the app renews the sign-in for another 400 days', async () 
   const { expiresAt } = await env.DB.prepare("SELECT expiresAt FROM session WHERE id = 's9'").first();
   assert.ok(new Date(expiresAt).getTime() > Date.now() + 399 * 86_400_000);
 });
+
+test('a failed sign-in comes back to the app, and there are 10 minutes to finish one', async () => {
+  const app = createApp();
+  const start = await app.request(`${ORIGIN}/api/auth/sign-in/social`, { method: 'POST', headers: { origin: ORIGIN, 'content-type': 'application/json' }, body: JSON.stringify({ provider: 'google', callbackURL: '/' }) }, env);
+  assert.match(start.headers.get('set-cookie') ?? '', /better-auth\.state=[^;]+; Max-Age=600/);
+  const back = await app.request(`${ORIGIN}/api/auth/callback/google?state=unknown&code=x`, {}, env);
+  assert.equal(back.status, 302);
+  assert.match(back.headers.get('location') ?? '', new RegExp(`^${ORIGIN}/\\?error=`));
+});
