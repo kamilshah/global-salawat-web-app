@@ -122,3 +122,24 @@ test('G-005: you can remove your own recent entry once, and a late retry does no
   await env.DB.prepare("INSERT INTO entry (id, user_id, n, day) VALUES (?1, 'u1', 1, '2020-01-01')").bind(old).run();
   assert.equal((await call(one, 'DELETE', `/api/entries/${old}`)).status, 404);
 });
+
+test('G-015: deleting an account removes the person, keeps totals and hands the group on', async () => {
+  const gone = { id: 'u9', email: 'one@example.com' };
+  await env.DB.prepare("INSERT INTO user VALUES ('u9', 'u9', 'nine@example.com', 1, null, '', '')").run();
+  const shared = (await (await call(gone, 'POST', '/api/groups', { name: 'Shared', consent: true })).json()).id;
+  const solo = (await (await call(gone, 'POST', '/api/groups', { name: 'Solo', consent: true })).json()).id;
+  await call(two, 'POST', `/api/invites/${(await groupOf(gone, shared)).invite}`, { consent: true });
+  await save(gone, { id: crypto.randomUUID(), n: 11, group: shared });
+  await save(gone, { id: crypto.randomUUID(), n: 3, group: solo });
+  const before = (await totals(two)).global;
+  assert.equal((await call(gone, 'DELETE', '/api/account', {})).status, 400);
+  assert.equal((await call(gone, 'DELETE', '/api/account', { confirm: true })).status, 200);
+  const after = await groupOf(two, shared);
+  assert.deepEqual([after.role, after.total, (await totals(two)).global], ['admin', 11, before]);
+  const count = async (sql) => (await env.DB.prepare(sql).first()).c;
+  assert.equal(await count("SELECT COUNT(*) AS c FROM user WHERE id = 'u9'"), 0);
+  assert.equal(await count("SELECT COUNT(*) AS c FROM entry WHERE user_id = 'u9'"), 0);
+  assert.equal(await count("SELECT COUNT(*) AS c FROM member WHERE user_id = 'u9'"), 0);
+  assert.equal(await count("SELECT COUNT(*) AS c FROM total WHERE instr(scope, 'u9') > 0"), 0);
+  assert.equal(await count(`SELECT COUNT(*) AS c FROM grp WHERE id = '${solo}'`), 0);
+});

@@ -166,5 +166,30 @@ export function createApp(getUser: GetUser = fromSession) {
     return c.json({ ok: true });
   });
 
+  // Deletes the person and their records. Group and global totals keep their counts, with no name attached.
+  app.delete('/api/account', async (c) => {
+    if ((await body(c.req)).confirm !== true) return c.json({ error: 'Confirmation is needed' }, 400);
+    const db = c.env.DB;
+    const alone = 'SELECT group_id FROM member WHERE user_id = ?1 AND group_id NOT IN (SELECT group_id FROM member WHERE user_id <> ?1)';
+    const run = (sql: string) => db.prepare(sql).bind(c.get('user').id);
+    // One transaction, in this order: the later statements remove the rows the earlier ones read.
+    await db.batch([
+      run(`DELETE FROM total WHERE scope IN (SELECT 'g:' || group_id FROM (${alone}))`),
+      run(`DELETE FROM grp WHERE id IN (${alone})`),
+      // A group they alone run passes to its longest-standing other member.
+      run(`UPDATE member SET role = 'admin' WHERE (group_id, user_id) IN (
+             SELECT m.group_id, (SELECT x.user_id FROM member x WHERE x.group_id = m.group_id AND x.user_id <> ?1 ORDER BY x.consented_at, x.user_id LIMIT 1)
+             FROM member m WHERE m.user_id = ?1 AND m.role = 'admin'
+               AND NOT EXISTS (SELECT 1 FROM member a WHERE a.group_id = m.group_id AND a.role = 'admin' AND a.user_id <> ?1))`),
+      run(`DELETE FROM total WHERE scope = 'u:' || ?1 OR (substr(scope, 1, 2) = 'm:' AND substr(scope, -length(?1) - 1) = ':' || ?1)`),
+      run('DELETE FROM entry WHERE user_id = ?1'),
+      run('DELETE FROM member WHERE user_id = ?1'),
+      run('DELETE FROM session WHERE userId = ?1'),
+      run('DELETE FROM account WHERE userId = ?1'),
+      run('DELETE FROM user WHERE id = ?1'),
+    ]);
+    return c.json({ ok: true });
+  });
+
   return app;
 }

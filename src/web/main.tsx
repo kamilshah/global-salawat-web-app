@@ -16,6 +16,12 @@ async function signIn() {
   location.href = url;
 }
 
+// Nothing is left on the phone for the next person who uses it.
+function forget() {
+  localStorage.clear();
+  location.href = '/';
+}
+
 function Join({ code, onDone }: { code: string; onDone: (id: string | null) => void }) {
   const [name, setName] = useState('');
   const [consent, setConsent] = useState(false);
@@ -95,6 +101,16 @@ function App() {
     await refresh();
   }
 
+  async function signOut() {
+    if ((count > 0 || sending) && !confirm('You have a count that is not saved. Sign out and lose it?')) return;
+    await api('/api/auth/sign-out', 'POST', {}).then(forget, () => setMessage('Could not sign out. Please try again.'));
+  }
+
+  async function deleteAccount() {
+    if (!confirm('Delete your account and your records? This cannot be undone. What you added stays in group and overall totals, without your name. A group that only you run passes to another member.')) return;
+    await api('/api/account', 'DELETE', { confirm: true }).then(forget, (e: Error) => setMessage(e.message));
+  }
+
   function joined(id: string | null) {
     setJoin(null);
     history.replaceState(null, '', location.pathname);
@@ -136,6 +152,11 @@ function App() {
             </ul>
           </details>
         )}
+        <details>
+          <summary>My account</summary>
+          <button onClick={signOut}>Sign out</button>
+          <button onClick={deleteAccount}>Delete my account</button>
+        </details>
       </>}
     </>
   );
