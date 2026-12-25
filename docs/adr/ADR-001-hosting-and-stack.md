@@ -58,6 +58,17 @@ A throwaway local prototype, 24 December 2026. Nothing was deployed and no real 
 
 **Also needed:** rate limiting and a bot check on sign-in links, so nobody can use up the day's emails.
 
+## Results on Cloudflare
+The closed test on the free plan, 24 December 2026, about 35 requests from one person.
+
+| Request | CPU time | Readings | Free limit 10 ms |
+|---|---|---|---|
+| Save a count | 3 ms | 1 | Within |
+| Load totals | 3 ms | 1 | Within |
+| Google sign-in callback | 23 ms | 1 | **Over**; the request succeeded |
+
+The dashboard showed a CPU P99 of 44 ms and no errors. The request behind the 44 ms was not identified. Sign-in going over the limit has not caused a failure, but that is not guaranteed.
+
 ## WhatsApp
 | Approach | Cost | Verdict |
 |---|---|---|
