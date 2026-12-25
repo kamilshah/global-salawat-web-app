@@ -52,7 +52,9 @@ function App() {
   const [join, setJoin] = useState(() => new URLSearchParams(location.search).get('join'));
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [showWords, setShowWords] = useState(() => read('showWords', true));
 
+  useEffect(() => localStorage.setItem('showWords', JSON.stringify(showWords)), [showWords]);
   useEffect(() => localStorage.setItem('count', JSON.stringify(count)), [count]);
   useEffect(() => localStorage.setItem('sending', JSON.stringify(sending)), [sending]);
   useEffect(() => localStorage.setItem('group', JSON.stringify(group)), [group]);
@@ -126,6 +128,11 @@ function App() {
     <>
       <h1>Global Salawat</h1>
       {join && <Join code={join} onDone={joined} />}
+      {/* The Owner's image, shown as supplied (G-018). The alternative text is its own English wording. */}
+      <details open={showWords} onToggle={(e) => setShowWords(e.currentTarget.open)}>
+        <summary>Salawat to recite</summary>
+        <img src="/salawat.jpg" width={1024} height={1280} alt="The salawat in Arabic, with the translation: O Allah, send prayers and peace upon our Master Muhammad, and upon his Family and his Companions" />
+      </details>
       <label>Count for
         <select value={group ?? ''} onChange={(e) => setGroup(e.target.value || null)}>
           <option value="">Just me</option>
