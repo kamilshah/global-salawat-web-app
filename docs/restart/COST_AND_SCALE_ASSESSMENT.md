@@ -82,7 +82,7 @@ Returning sign-ins and lost-link retries add to this. **Session length is not se
 
 Separate the three kinds of statement:
 
-- **Measured:** nothing. No email flow was ever built or measured.
+- **Measured:** nothing on Cloudflare. No email flow was measured there; a local throwaway prototype of emailed-link sign-in worked (ADR-001).
 - **Assumptions [Assumption]:** the active user is active throughout the month (an **upper bound** per person); 30 per cent of registered users are active in a month; each session lasts a fixed number of days from sign-in and does not renew on use; a further 5 per cent of active users sign in again each month for other reasons (new device, cleared browser, lost link). Sign-up emails are excluded and come on top.
 - **Owner decisions:** the session length itself, and whether email is the only route. Neither is made here.
 - **Authentication demand beyond email:** the base model's sign-in cost is the session check on each app open (counted in the 9 requests) and, if sessions renew, 2 rows written a day per active user. A sign-in itself costs one request, a few rows written and unmeasured CPU (the prototype's Google callback was one reading of 23 ms). The scenario table is also the sign-in count for each session length: 10,000 registered users at 30-day sessions is about 3,150 sign-ins a month, about 100 a day. Multiply by the per-sign-in cost once measured (issue 12).
@@ -136,7 +136,7 @@ Add: email provider about $0 to $20 a month to 100,000 users; $20 to $100 or mor
 - Doubling saves per user doubles D1 writes and storage but not email.
 - Dropping rows written per save from 6 to 3 (fewer indexes, simpler ledger) roughly halves the write curve and moves the write cliff from about 5,000 to about 9,000 active users.
 - Making the session renewal weekly instead of daily saves about 2 of the 20 writes a day; no renewal at all saves the 2 (see section 2).
-- One request per tap (about 306 requests and about 600 rows written per active user a day) would exceed the free write limit at about 170 active users and the free request limit at about 330. Batching is a hard requirement.
+- One request per tap (about 306 requests and about 1,800 rows written per active user a day, at 6 rows per save, 1,802 with session renewal) would exceed the free write limit at about 55 active users and the free request limit at about 327. Batching is a hard requirement.
 - Retention: if individual entries are kept for a year instead of a month, 100,000 registered users would need about 2.6 GB.
 
 ## 8. Assumptions and gaps

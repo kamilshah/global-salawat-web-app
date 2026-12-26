@@ -90,7 +90,7 @@ Planning figures **[Assumption]**; the capacity is unknown.
 
 - 100 per cent of accepted saves reconcile to totals in a nightly check, with zero unexplained differences.
 - A retried or replayed save never changes a total (tested, including after the retention window).
-- Counts made offline are never lost or attributed to another person (tested).
+- Counts made offline within the expiry period are never lost or attributed to another person (tested). A count older than the expiry period is rejected by the server and shown to the person as not counted, never silently dropped.
 - No page or API response exposes another user's data (tested).
 - Account deletion removes the person from live data and is described accurately for backups.
 - Keyboard and screen-reader use of the counter works; contrast and text-size checks pass.

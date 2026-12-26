@@ -108,7 +108,7 @@ Allow-list default that admits nobody if empty; Google tokens, IP and device str
 |---|---|---|
 | Read or change another user's data | Every query bound to the caller id | Automated cross-user tests |
 | Group admin sees data outside the group | Group id and caller in every query | Cross-group tests |
-| Replay or duplicate offline operations | (user, operation id) unique; expiry on the client | Replay tests, including after purge |
+| Replay or duplicate offline operations | (user, operation id) unique; the server rejects operations older than the expiry period (the client discarding them is only a courtesy) | Replay tests, including after purge |
 | Inflate the global total | Per-save, per-day, per-second caps; anomaly flag; no rankings to reward it | Load and abuse tests; accept that totals are self-reported |
 | Account takeover through a sign-in link | Short-lived, one-use hashed tokens; same response for unknown addresses; session revocation | Token tests |
 | Burn the email allowance | Rate limit and a bot check before sending; fallback sign-in | Quota tests |
