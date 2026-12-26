@@ -73,7 +73,7 @@ These let the work continue. None is an Owner decision.
 
 ## 3. AGENTS.md placeholders: proposed fills for Owner approval
 
-`AGENTS.md` still has `[TBD]` fields, and the rules say any change to those instructions needs the Owner's explicit approval and takes effect only when the Owner merges it. This baseline therefore **does not edit AGENTS.md**. PR 4 proposed fills, but its Checker found that it also weakens existing rules while saying it does not, so it is not a safe vehicle. **Ready-to-paste replacement text for each placeholder is in `docs/restart/AGENTS_PLACEHOLDER_FILLS.md`** (Owner asked for full text on 26 December). It is Proposed and not applied; items that add a hard rule are marked as authority changes. Summary of what each fill is, for a separate, small PR that only fills placeholders and changes no authority, lifecycle, tier or gate:
+`AGENTS.md` still has `[TBD]` fields, and the rules say any change to those instructions needs the Owner's explicit approval and takes effect only when the Owner merges it. This baseline therefore **does not edit AGENTS.md**. PR 4 proposed fills, but its Checker found that it also weakens existing rules while saying it does not, so it is not a safe vehicle. **Ready-to-paste replacement text for each placeholder is in `docs/restart/AGENTS_PLACEHOLDER_FILLS.md`** (Owner asked for full text on 26 December). It is Proposed and not applied; items that add a hard rule are marked as authority changes. Summary of what each fill is, for a separate, small placeholders-only PR. Only the fills marked as such in that file (items 2, 3 and 4) change no authority, lifecycle, tier or gate; items 1, 5, 6 and 7 need explicit approval (see OD-R28):
 
 | Placeholder | Proposed fill **[Proposed]** | Note |
 |---|---|---|
