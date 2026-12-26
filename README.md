@@ -17,7 +17,7 @@ That description is the Owner's intent as recorded in the **proposed** [product 
 | Production service | **Does not exist.** No public launch has been approved |
 | Licence | **Not yet decided in this repository.** AGPL-3.0 has been proposed on the unmerged branches. Until a `LICENSE` file is merged on `main` the code is **not** open source |
 | Outside contributions | **Not yet accepted.** See [CONTRIBUTING.md](CONTRIBUTING.md) |
-| CI | A workflow exists, but GitHub Actions has not been able to run it (an account billing restriction on the repository owner's account). Checks have been run locally only |
+| CI | A workflow runs the privacy scan and docs check on pull requests. It could not start while the repository was private (an account billing restriction) and has run since it became public. For docs-only changes the unit tests are skipped. Do not read a green check as approval |
 
 The [open-source readiness audit](docs/audit/open-source-readiness.md) records, with evidence, what must happen before this repository is made public.
 

@@ -32,4 +32,4 @@ Branches are short-lived and squash-merged into `main` by the Owner. Every PR ne
 npm run check
 ```
 
-Run it and read the result. State in the PR exactly what you ran and what you did not. GitHub Actions may not be able to run on this repository yet, so do not assume a green tick exists.
+Run it and read the result. State in the PR exactly what you ran and what you did not. A green check from GitHub Actions covers only the privacy scan and docs check for docs-only changes; it is not a review.
