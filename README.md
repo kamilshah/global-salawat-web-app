@@ -13,7 +13,7 @@ That description is the Owner's intent as recorded in the **proposed** [product 
 | Area | State |
 |---|---|
 | `main` branch | Project template and process guardrails only. **No application code.** |
-| Application prototype | Exists on separate, **unmerged** branches as a closed technical test (Google sign-in, a counter, groups, invite links, an admin view, account deletion, a WhatsApp share button). **Experimental.** It was approved only as a small test with synthetic data, not for real users |
+| Application prototype | Exists on separate, **unmerged** branches as a closed technical test (Google sign-in, a counter, groups, invite links, an admin view, account deletion, a WhatsApp share button). **Experimental.** It was approved only as a small test with synthetic data, not for real users, and that approval (decisions G-012 and G-014) is itself recorded only on unmerged branches |
 | Production service | **Does not exist.** No public launch has been approved |
 | Licence | **Not yet decided in this repository.** AGPL-3.0 has been proposed on the unmerged branches. Until a `LICENSE` file is merged on `main` the code is **not** open source |
 | Outside contributions | **Not yet accepted.** See [CONTRIBUTING.md](CONTRIBUTING.md) |

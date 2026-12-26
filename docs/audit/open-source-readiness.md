@@ -16,6 +16,8 @@ Secret values, full Cloudflare account identifiers, full database identifiers an
 
 # NOT READY
 
+> **Containment note.** Because the repository is already public, section 13 is now a *containment* list, not a pre-publication list. The first decision is whether it stays public while the exposures below are fixed, or is made private again (which limits further exposure but cannot recall copies). OD-1 below must be read with that in mind: option A ("fresh repository") now means *creating a clean public repository and retiring this one's public visibility*, not "stay private".
+
 **Do not change this repository's visibility to public as it stands.** The Owner has not been asked to, and this PR does not, change visibility.
 
 What the audit found, in one paragraph: no credential was found anywhere in the Git history or in the GitHub issue, PR and comment text, which is the best news in this report. But the repository is not safe to flip to public, because visibility exposes **every branch and every commit, not just `main`**. Those include an image whose redistribution rights the Owner has not confirmed (F-A1, High), a Claude session link in the commit message of the **only commit on `main`** and 23 others (F-P1), unfixed, publicly-describable security defects in a deployed test (F-D4), a Cloudflare production-branch designation on a Claude-authored branch (F-D1), branch protection that GitHub is not enforcing today (F-C1), and an application with no approved launch decision. Several of these cannot be fixed without rewriting history or creating a fresh repository, which the Builder is not permitted to do and the Owner must decide.
@@ -32,7 +34,7 @@ What the audit found, in one paragraph: no credential was found anywhere in the 
 
 | ID | Severity | Status | Finding | Owner approval needed |
 |---|---|---|---|---|
-| F-A1 | **High** | Confirmed | `claude/small-test:src/web/public/salawat.jpg` has unconfirmed redistribution rights and is in history on 4 branches | Yes |
+| F-A1 | **High** | Confirmed | `claude/small-test:src/web/public/salawat.jpg` has unconfirmed redistribution rights and is in history on 3 branches | Yes |
 | F-P1 | **Medium** (blocks flip-as-is) | Confirmed | Claude session link in 24 commit messages, including the only commit on `main` | Yes |
 | F-C1 | **High** | Confirmed | Branch ruleset exists only as a file; GitHub is not enforcing it | Yes |
 | F-D1 | **High** | Confirmed (config), Unverified (live state) | Cloudflare production branch is `claude/small-test` | Yes |
@@ -42,9 +44,9 @@ What the audit found, in one paragraph: no credential was found anywhere in the 
 | F-G1 | **Medium** | Confirmed | Decision log on `main` has one row with `[TBD]` fields; G-002 to G-018 live on unmerged branches | Yes |
 | F-C5 | **Medium** | Confirmed, then **[corrected]** | CI could not start while the repository was private (account billing gate). After it became public the `check` job passed (reported by the Checker on `7db15d8` and `2bd715b`; `npm test` is skipped for docs-only changes) | Yes (account) |
 | F-C2 | **Medium** | Confirmed | Ruleset targets only the default branch, not the Cloudflare production branch | Yes |
-| F-C9 | **Medium** | Suspected | Cloudflare Workers Builds app comments on and builds PR branches; fork behaviour unverified | Yes |
+| F-C9 | **Medium** | Confirmed (builds PR branches); fork behaviour **unverified** | Cloudflare Workers Builds app comments on and builds PR branches; with the repository public, fork behaviour now matters | Yes |
 | F-S2, F-S3 | Low | Confirmed | Cloudflare D1 and account identifiers in repo and PR comments (not credentials) | Yes |
-| F-P2, F-P5 | Low to Medium | Confirmed | A second session link in PR #18; private-conversation quotes in the decision log | Yes |
+| F-P2, F-P5 | Low to Medium | Confirmed | Further session links in the bodies of PRs #18 and #19 and in a later commit; private-conversation quotes in the decision log | Yes |
 
 ---
 
@@ -159,7 +161,7 @@ Not verifiable from here: objects that exist on GitHub but are unreachable from 
 | `LICENSE` (app branches only) | GNU AGPL v3 text | Free Software Foundation text | **Yes, as text.** I compared it with the SPDX `AGPL-3.0-only` reference text: identical after whitespace normalisation | None for the text; see section 8 for the licence decision |
 | Fonts, icons, audio, favicon | None tracked | | n/a | None |
 | Arabic, Quran, hadith, transliteration text | None in any text file | | n/a | None |
-| Dependencies (`package-lock.json`, app branches) | 98 packages from the npm registry | SPDX tags tallied below | Not individually reviewed | See below |
+| Dependencies (`package-lock.json`, app branches) | 98 packages installed; the licence tally below covers 173 lockfile entries | SPDX tags tallied below | Not individually reviewed | See below |
 
 ### F-A1: `salawat.jpg` (High, confirmed)
 
@@ -192,7 +194,7 @@ From `package-lock.json` on `claude/small-test` (`d15fcbd`), by SPDX string: MIT
 | ID | Finding | Where | Sev. | Status | Recommended action | Owner approval |
 |---|---|---|---|---|---|---|
 | F-P1 | **`Claude-Session: https://claude.ai/code/session_01Uhqs…` trailer on 24 commits at the time of audit, and the Checker found it on at least one later commit (`7db15d8`) and in the body of PR #19** (one session ID repeated), including **`2a247db`, the only commit on `main`**, so it is in every branch | Git commit messages | Medium; it blocks the flip-as-is route | Confirmed | Do not publish this history. Fresh repository (OD-1) or an Owner-approved history rewrite. I cannot judge whether that link is world-readable and did not open it | **Yes** |
-| F-P2 | A second, different session link in the **body of PR #18** | PR #18 description | Medium | Confirmed | Owner edits the body to remove it (editing, not deleting, the PR). Not done by the Builder | **Yes** |
+| F-P2 | **[corrected]** Further session links: a different one in the **body of PR #18**, and, per the Checker, another in the **body of PR #19** and in commit `7db15d8` (so 25 commits carry links, one more than first counted) | PR #18 and #19 descriptions; a later commit | Medium | Confirmed | Owner edits each body to remove the link (editing, not deleting, the PR). Not done by the Builder | **Yes** |
 | F-P3 | Generic `https://claude.ai/code` footer link ("Generated by Claude Code") | Comments on #2 and #19 | Low | Confirmed | None; a public product URL, not a conversation | No |
 | F-P4 | `Co-Authored-By: Claude …` (with Anthropic's no-reply address) and `AI-Role` / `AI-Tool` trailers | Commits | Low | Confirmed | Harmless and consistent with the project's AI-disclosure rule. Owner decides whether to keep | No |
 | F-P5 | Decision-log rows cite and quote the Owner's words "in the Claude Code session of 24/25 December 2026", and G-002 names an affiliated organisation | `DECISIONS.md` on app branches | Low to Medium | Confirmed | Owner confirms the quotes may be public; the transcript is not in the repo | **Yes** |
@@ -225,7 +227,7 @@ Two workflows exist: `CI` (`.github/workflows/ci.yml`, file in repo) and `Depend
 
 | ID | Finding | Sev. | Status | Action | Owner approval |
 |---|---|---|---|---|---|
-| **F-C1** | **Branch protection and rulesets are not being enforced.** `.github/rulesets/main.json` is a file; GitHub answered the ruleset and branch-protection API calls with "Upgrade to GitHub Pro or make this repository public to enable this feature". `setup-repo.sh` itself warns of this. So today nothing prevents a direct push to `main` or a force-push by any holder of write access, including AI sessions that carry a write token. ADR-001 states the same limitation. | High | Confirmed | Owner applies the ruleset **at the moment of publication**, before announcing the repository. Verify enforcement by reading the ruleset back and attempting a rejected push to a throwaway branch matching it, not by trusting the JSON | **Yes** |
+| **F-C1** | **Branch protection and rulesets are not being enforced.** *(Checker, 18:00 UTC, after the repository became public: rulesets are `[]` and `main` reports "Branch not protected". Private vulnerability reporting, secret scanning, push protection and Dependabot alerts and security updates are all disabled. The access token the Checker used reports admin rights on the repository.)* `.github/rulesets/main.json` is a file; GitHub answered the ruleset and branch-protection API calls with "Upgrade to GitHub Pro or make this repository public to enable this feature". `setup-repo.sh` itself warns of this. So today nothing prevents a direct push to `main` or a force-push by any holder of write access, including AI sessions that carry a write token. ADR-001 states the same limitation. | High | Confirmed | Owner applies the ruleset **at the moment of publication**, before announcing the repository. Verify enforcement by reading the ruleset back and attempting a rejected push to a throwaway branch matching it, not by trusting the JSON | **Yes** |
 | F-C2 | The ruleset's condition is `~DEFAULT_BRANCH` only. The Cloudflare **production branch** (`claude/small-test`) and any future deploy branch are not covered, so a push there deploys without review | Medium | Confirmed | Add a second ruleset for the production or deploy branch; see 6.4 | Yes |
 | F-C3 | The ruleset requires 0 approving reviews, squash-only, linear history, required check `check`, no bypass actors, blocks deletion and force-push. This is sensible for a sole maintainer but is **not** a review policy | Low | Confirmed | See 6.4 | Yes |
 | F-C4 | App branches run `npm ci` (lifecycle scripts on) in CI. I installed with `--ignore-scripts` and the tests, type check and build all passed | Low | Confirmed | Consider `npm ci --ignore-scripts` in CI; it is a CI change, so Owner approval | Yes |
@@ -235,6 +237,7 @@ Two workflows exist: `CI` (`.github/workflows/ci.yml`, file in repo) and `Depend
 | F-C8 | **Repository Actions settings could not be read** (the session proxy refuses `actions/permissions`; GitHub returned 403 for collaborators, rulesets, environments, secrets, webhooks, security alerts: HTTP 403). Not verified: default `GITHUB_TOKEN` permission, whether outside-contributor workflows need approval, allowed actions, secrets or variables defined, webhooks, deploy keys, collaborators | Medium | Unverified | Owner reads these settings (checklist, section 13) | Yes |
 | F-C9 | The **Cloudflare Workers Builds** GitHub App (`cloudflare-workers-and-pages[bot]`) is installed and posts a build status comment on each PR, with a "Failed / Not deployed" row for PR heads. Whether it builds, or is permitted to build, code from **fork** PRs, and what variables the build has, is unknown | Medium | Suspected | Owner checks the Worker's Builds settings: non-production branch builds, fork handling, build variables. Do not change from the repository | Yes |
 | F-C10 | Issue and PR templates exist (`bug`, `story`; `epic` on a branch). The PR template demands an operating-model evidence block, which an outside contributor will not understand. There is no `config.yml` routing security reports away from public issues | Low | Confirmed | Add `config.yml` with a security-advisory contact link and a short outside-contributor note after Owner approval | Yes |
+| **F-C11** | **[added from the Checker review]** Now that the repository is public, strangers can open issues and comments that AI agents may read, while an agent's token can have admin rights and `main` is unprotected. Prompt-injection through public issue text is a realistic route to an unwanted push or setting change | Medium | Suspected | Limit agent tokens to the minimum (no admin, no direct push to `main`); keep agents to issues the Owner marks `ready` (the operating model already says so); consider GitHub interaction limits while the settings are fixed | Yes |
 
 ### 6.3 The CI runner and billing problem
 
@@ -274,7 +277,7 @@ Everything below is from repository files, PR bot comments and Owner-supplied de
 |---|---|---|---|---|---|
 | **F-D1** | `claude/small-test:docs/operations/TEST-SETUP.md` on the app branches instructs: Worker named `global-salawat-web-app`, **production branch `claude/small-test`**, build `npm run build`, deploy `npx wrangler deploy`. Cloudflare's own PR comments link to `…/global-salawat-web-app/production`. The Checker reports a successful build of `d15fcbd` on 25 December, so a version was probably deployed. **Preserved distinction:** the Owner designated that branch "production" for a limited technical test; this is **not** approval of a public product launch. The word "production" in Cloudflare labels a role, not an approval | High | Confirmed (config); live state **Unverified** | Before publication the Owner inspects, in Cloudflare: project type, production branch, whether auto-deploy is on, deployment history, the `workers.dev` address and whether it is reachable, any custom domain or route, Access policy. Preserve, do not delete (consistent with PR #19's recommendation) | Yes |
 | F-D2 | `wrangler.jsonc` hard-codes this account's D1 database ID and name. A public fork cannot use the ID without account credentials, so this is not an access risk, but it ties the public repository to one account's test infrastructure and invites accidental deploys of someone else's fork against it (which would fail) | Low | Confirmed | Replace with per-environment placeholders or an untracked override when the Owner agrees an environment plan | Yes |
-| **F-D3** | Sign-in with Google stores **real names and email addresses** in D1. G-012 and `AGENTS.md` rule 1 say synthetic data only. The setup guide itself warns "signing in stores your name and email address, so list only yourself and people who have agreed". Issue #2 states the conflict. Who is listed in `ALLOWED_EMAILS` is unknown to the Builder | High | Confirmed (design); **Unverified** (who is listed) | Owner decides: list only the Owner, or approve a privacy notice and basis for others. State plainly in public docs that the test is closed and processes the Owner's own data only (this PR's README does so as a *current-state* statement the Owner must verify) | Yes |
+| **F-D3** | Sign-in with Google stores **real names and email addresses** in D1. G-012 and `AGENTS.md` rule 1 say synthetic data only. The setup guide itself warns "signing in stores your name and email address, so list only yourself and people who have agreed". Issue #2 states the conflict. Who is listed in `ALLOWED_EMAILS` is unknown to the Builder | High | Confirmed (design); **Unverified** (who is listed) | Owner decides: list only the Owner, or approve a privacy notice and basis for others. The README tells people to use only their own account when running the prototype, and states it stores a real name and email. It makes **no claim** about who is currently listed | Yes |
 | **F-D4** | Public issues and PRs describe **unfixed defects** in the deployed test: no sign-in rate limiter in the built app, a save in flight during account deletion can leave a record, group admins see all-time member totals despite G-013's window, individual entries are hidden not deleted (G-005), 100,000-per-save cap with no per-user limit, and a single 23 ms CPU reading against a 10 ms limit | Medium | Confirmed | Fix, or take the test down, or accept disclosure and say so. Do not edit or delete the issues | Yes |
 | F-D5 | **[corrected]** I wrongly stated that `GET /api/invites/:code` is unauthenticated. The Checker probed it and got 401 without a session. I had inferred it from reading code and did not test it. Invite codes are also random UUIDs (122 bits) | None | Checker-tested | None | No |
 | F-D6 | `preview_urls: false`, per-request logs off, EU D1 jurisdiction, sign-in allow-list with an empty-list-lets-nobody-in default, 400-day sessions (G-016) and the origin check on writes were seen in code. These are design positives; they are **not** a security assessment | Info | Confirmed | None | No |
@@ -356,7 +359,7 @@ All 19 items are open; there are no closed issues or PRs. Comments were read (11
 | 11 to 16 | ADR-001a to f evidence tasks | Proposed; scoped to G-012 | **Leave unchanged** | |
 | 17 | T-3 Ramadan 2027 MVP | Proposed planning; external Ramadan date cited with a source and caveat; 8 to 12 person-week estimate with a delivery-risk warning | **Leave unchanged.** Keep the caveat; make clear it is a recommendation, not scope | Honest about uncertainty |
 | 18 | PR T-1 architecture review | Body contains a **private session link** (F-P2); describes unfixed defects; Cloudflare bot comment (F-S3) | **Edit the body** to remove the link; leave the rest | Private link; everything else is accurate |
-| 19 | PR independent audit (#19) | Draft; the Checker reported FAIL on two heads; docs check failing; unresolved items | **Leave unchanged until the Owner decides** to merge, supersede or close it. Do not delete | It is the Owner's record; this audit supplements it |
+| 19 | PR independent audit (#19) | Draft; the Checker reported FAIL on two heads; docs check failing; unresolved items | **Leave unchanged until the Owner decides** to merge, supersede or close it, but **edit its body to remove the session link the Checker found**. Do not delete | It is the Owner's record; this audit supplements it |
 
 Statements to watch across items: none claim legal, privacy or security compliance. Several correctly say "not approved", "Proposed", "not a legal approval". Keep that.
 
@@ -404,7 +407,7 @@ Environment: Node `v22.24.0`, npm 10.9.9, Linux container, 26 December 2026. "Pa
 | # | Target (commit) | Command | Result |
 |---|---|---|---|
 | 1 | `main` (`2a247db`) | `npm run check` (= `npm test` + `npm run docs:check` + `npm run privacy:scan`) | **Passed.** 3 of 3 tests, "Docs check passed.", "Privacy scan passed." |
-| 2 | `claude/small-test` (`d15fcbd`) | `npm ci --ignore-scripts` | **Passed.** 98 packages |
+| 2 | `claude/small-test` (`d15fcbd`) | `npm ci --ignore-scripts` | **Passed.** 98 packages installed |
 | 3 | same | `npm run check` (= `tsc --noEmit`, 15 tests, docs check, privacy scan) | **Passed.** 15 of 15 tests; docs and privacy checks passed |
 | 4 | same | `npm run build` (Vite) | **Passed.** `dist/` produced |
 | 5 | same | `npm audit --omit=dev` and `npm audit` | **Passed.** 0 vulnerabilities |
@@ -443,7 +446,7 @@ This PR changes only documentation files. The head commit and the result of `npm
 
 | ID | Decision | Why it matters | Builder's default proposal |
 |---|---|---|---|
-| **OD-1** | **How to publish:** (A) a fresh public repository seeded from a reviewed tree; (B) rewrite this repository's history and remove branches and PR refs; (C) flip this repository as it is | History and branches carry F-A1, F-P1 and more. (B) is destructive and may not remove `refs/pull/*`; (C) is not recommended | **A.** Nothing is rewritten, and this repository stays private as the working record |
+| **OD-1** | **How to publish:** (A) a fresh public repository seeded from a reviewed tree; (B) rewrite this repository's history and remove branches and PR refs; (C) flip this repository as it is | History and branches carry F-A1, F-P1 and more. (B) is destructive and may not remove `refs/pull/*`; (C) is not recommended | **A.** Nothing is rewritten; this repository is made private again as the working record, and a clean one is published |
 | OD-2 | `salawat.jpg`: provenance, replace, exclude, or license | F-A1 | Exclude from the public tree until rights are confirmed |
 | OD-3 | Licence: confirm AGPL-3.0-only (record G-010 on `main`), copyright holder, `-only` vs `-or-later`, DCO or CLA, separate terms for assets and name | Section 8 | AGPL-3.0-only, DCO, assets excluded |
 | OD-4 | Session links: edit PR #18; decide on history (via OD-1) | F-P1, F-P2 | Fresh repository; edit #18 |
@@ -451,7 +454,7 @@ This PR changes only documentation files. The head commit and the result of `npm
 | OD-6 | Real names and emails in the closed test | F-D3 | Owner-only sign-in until a privacy notice is agreed |
 | OD-7 | Fix or accept public disclosure of known defects (F-D4) | Publication timing | Fix before publication, or take the test down |
 | OD-8 | Apply the ruleset on publication; add the deploy branch; resolve the billing gate | F-C1, F-C2, F-C5 | Apply on day one; bypass only as documented |
-| OD-9 | Name and branding rights | Section 4 | Decide before launch, not before code publication |
+| OD-9 | Name and branding rights | Section 4 | Decide before launch; the code is already public |
 | OD-10 | Reconcile the decision log: merge G-002 to G-018 individually, record the age-model supersession, decide MVP scope | Section 10 | One row per PR; none via this PR |
 | OD-11 | Contact addresses for security reports and conduct enforcement; enable private vulnerability reporting | New documents carry placeholders | Dedicated project address, not a personal one |
 | OD-12 | Legal advice on AI-generated code ownership and on UK GDPR special-category handling before any real users | Sections 8.3 and the brief | Obtain advice |
