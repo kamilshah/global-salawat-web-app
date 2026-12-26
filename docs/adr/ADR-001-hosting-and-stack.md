@@ -1,8 +1,8 @@
 # ADR-001: Hosting and tech stack
 
-> **Record of a retired trial (ported 26 December 2026).** This ADR and its architecture review were written for the closed Cloudflare trial on the branch `claude/small-test`, which the Owner has retired without merging. Treat all of it as **Proposed evidence, not an approved decision**. G-numbers below (G-003 to G-018) are recorded only on unmerged branches, not in the decision log on `main`. Paths such as the brief, source code, migrations and setup guide exist only on those branches. The Owner reports the trial Worker and database were deleted (unverified). Independent Checker review of this text found these corrections, which are **not** yet applied to the text below: the CPU measurement (23 ms) is a single reading with no raw evidence in the repository; the review omits an unexplained 44 ms P99; "Retried save: 5 reads" is the group case (personal is 2); the sign-in limiter finding, the deletion race and the migration failure were reproduced locally by the Checker, not on Cloudflare.
+> **Record of a retired trial (ported 26 December 2026).** This ADR and its architecture review were written for the closed Cloudflare trial on the branch `claude/small-test` (the architecture review section was added on `claude/adr-001-review` at commit `619a48d`), which the Owner has retired without merging. Treat all of it as **Proposed evidence, not an approved decision**. G-numbers below (G-003 to G-018) are recorded only on unmerged branches, not in the decision log on `main`. Paths such as the brief, source code, migrations and setup guide exist only on those branches. The Owner reports the trial Worker and database were deleted (unverified). Review of this text by Checker sessions (Claude models, reports not published in the repository) found these corrections, which are **not** yet applied to the text below.: the CPU measurement (23 ms) is a single reading with no raw evidence in the repository; the review omits an unexplained 44 ms P99; "Retried save: 5 reads" is the group case (personal is 2); the sign-in limiter finding, the deletion race and the migration failure were reproduced locally by the Checker, not on Cloudflare. Also unverified: all WhatsApp claims ("Do this", "Not suitable", "cannot count"), prices, provider limits and the cost figures (the alternatives are not costed). ADR-002 and ADR-003, named at the end, were planned for the old trial and may be renumbered after the restart.
 
-**Status:** Proposed; approved for a small test only (G-012)
+**Status:** Proposed; **not approved**. The retired trial was allowed as a small test (G-012, recorded only on unmerged branches)
 **Date:** 24 December 2026
 
 ## Context
@@ -85,9 +85,9 @@ The app therefore cannot count what people type in the group. Members count in t
 
 ## Open source
 The project can be open source. The code would be public; users' data and secrets would not.
-- **Licence (G-010):** AGPL-3.0, so anyone running a changed version must share their changes.
-- A public repository also gets branch protection on GitHub's free plan.
-- Before making it public: keep secrets out of the repository, and decide whether outside contributions are accepted.
+- **Licence (G-010, recorded only on an unmerged branch; `main` has no `LICENSE`, so no licence is in force):** AGPL-3.0 was proposed, so that anyone running a changed version must share their changes.
+- A public repository can use GitHub's branch protection and rulesets on the free plan. Having the file is not enforcement: the audit on `main` found none enforced (F-C1).
+- Written before the repository became public; the repository is now public. Before publishing: keep secrets out of the repository, and decide whether outside contributions are accepted.
 - A licence does not cover the project's name or logo.
 
 ## Consequences
