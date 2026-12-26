@@ -41,6 +41,7 @@
 
 | ID | Question | Options | Recommendation | Needed by | Source |
 |---|---|---|---|---|---|
+| OD-R29 | May the synthetic-data ledger spike (500 concurrent saves, replay after purge, deletion during a save, offline queue, reconciliation, sign-in CPU) start? G-012 and G-014 (branch only) covered only a bare sign-in page and counter, and a widening of it | Approve a bounded spike; keep it as design only; wait until Phase 2 decisions | Approve a bounded synthetic-data spike only after OD-R02, OD-R03 and OD-R08 are decided, with no spend and no production, reviewed by a Checker. Until then no spike code is written | Phase 3 | G-012, G-014 (branch only); issues 13, 14 |
 | OD-R27 | Session length and sign-in method, independent of cost. **Owner answer, 26 December:** G-016 stands (see PROJECT_HISTORY.md H12). Still open: how G-016 is implemented, shared-device protections (S8) and the sign-in method. | G-016 as recorded (signed in until sign-out; the browser keeps the cookie 400 days at most, renewed when the app is opened); shared-device protections; email only or email plus Google. The shorter and non-renewing lengths (7, 30, 90, 180 days) in the cost document are for information only: choosing one would **contradict G-016 and needs a new decision superseding it** | G-016 stands as the policy. What is open is its implementation and the shared-device protections (S8), then cost. **Do not change or fix the session length solely to make the free email tier work.** Email cost is a consequence to plan for | Phase 2, ADR-003 | G-016; cost document section 4; security review S8 |
 | OD-R13 | May a paid plan or paid email be adopted if evidence requires it? | None; Workers Paid; Workers Paid plus email | Pre-authorise Workers Paid ($5 a month) if sign-in CPU needs it, with a spend cap and an alert, **not before the spike shows it is needed**. Decide email separately | Phase 3 | AGENTS.md; cost document |
 | OD-R19 | Pilot size and audience | Invite-only, capped; open | Capped invited adults, for example 500, a switch-off. Adult-only is the **fallback scope** under OD-R02 and needs explicit Owner approval before it is used | Phase 3 | Cost document |
@@ -66,7 +67,7 @@ These let the work continue. None is an Owner decision.
 2. Ramadan 2027 begins on 7 or 8 February 2027, as stated in issue 17.
 3. The first release is the narrow scope in issue 17, not PR 4's five epics.
 4. Decisions G-002 to G-013 stand as the Owner's recorded decisions on a branch until re-recorded on `main`, except G-008 and G-009, which are under reconsideration because of the age direction. G-014 to G-018 are treated as questioned, following the audit, except G-016, which the Owner confirmed stands on 26 December (not yet re-recorded on `main`).
-5. The Owner's 26 December direction in issue 15 (minimal identity; self-declaration; age model) is the **current preferred direction [Direction]**. It is not approved and gives no implementation authority.
+5. The Owner's 26 December direction in issue 15 (minimal identity; the age model; the age-collection approach is not decided, OD-R05) is the **current preferred direction [Direction]**. It is not approved and gives no implementation authority.
 6. Usage figures: 10 per cent daily active (25 per cent in a Ramadan peak), 3 saves and 300 units per active user a day, 5 per cent of users register on the busiest day.
 7. Provider limits and prices are as stated in the cost document and unverified.
 8. Phase 1 reviewed the public repository only.
@@ -86,7 +87,6 @@ These let the work continue. None is an Owner decision.
 
 | ID | Question | Recommendation |
 |---|---|---|
-| OD-R29 | May the synthetic-data ledger spike (500 concurrent saves, replay after purge, deletion during a save, offline queue, reconciliation, sign-in CPU) start? G-012 and G-014 (branch only) covered only a bare sign-in page and counter, and a widening of it | Approve a bounded spike; keep it as design only; wait until Phase 2 decisions | Approve a bounded synthetic-data spike only after OD-R02, OD-R03 and OD-R08 are decided, with no spend and no production, reviewed by a Checker. Until then no spike code is written | Phase 3 | G-012, G-014 (branch only); issues 13, 14 |
 | OD-R28 | Approve each fill in `docs/restart/AGENTS_PLACEHOLDER_FILLS.md` (items 2, 3 and 4 change no authority; items 1, 5, 6 and 7 need explicit approval: 1 states scope, 5 to 7 are authority changes), or choose another route | A separate placeholders-only PR, reviewed by a Checker, after the Owner approves each fill |
 
 ## 4. Facts that need confirming

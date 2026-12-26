@@ -72,7 +72,7 @@ Provider facts (prices, free-tier limits, legal rules) that this session could n
 | docs/audit-followup-2026-12-26 | merged (PR 22) | Owner-reported changes after the audit | Done |
 | docs/adr-001-record | merged (PR 24) | ADR-001 as a record of the retired trial | Done |
 | docs/open-source-readiness | merged (PR 20) | Readiness audit | Done |
-| dependabot/github_actions/actions-321546ba53 | merged (PR 1) | Bump setup-node | Done |
+| dependabot/github_actions/actions-321546ba53 | merged (PR 1); branch since deleted | Bump setup-node | Done |
 
 ## 5. Pull requests
 
@@ -101,7 +101,7 @@ Provider facts (prices, free-tier limits, legal rules) that this session could n
 | 11 to 16 | ADR-001a to f | Open, Proposed | Provider limits; capacity model; synthetic proof of concept; count-write integrity; privacy, security, recovery; cost and alternatives |
 | 17 | Ramadan 2027 MVP | Open, Proposed | Narrow MVP, 8 to 12 person-weeks, checkpoints 4, 18, 25 January, readiness 1 February |
 
-**[Fact]** As first written, none of the 15 issues (2, 3, 5 to 17) was closed or marked `ready`. Since then issues 25 to 38 were created (21:20 to 21:22 UTC on 26 December): E1 stories, a decision register and a Checker handover, all Proposed, citing this baseline's OD IDs. They are **not** reviewed in this baseline. No issue is closed and no code issue exists.
+**[Fact]** As first written, none of the 15 issues (2, 3, 5 to 17) was closed or marked `ready`. Since then issues 25 to 38 were created (21:20 to 21:22 UTC on 26 December): E1 stories, a decision register and a Checker handover, all Proposed, citing this baseline's OD IDs. They are **not** reviewed in this baseline. No issue is closed. No code issue is ready or started (some E1 stories describe implementation work but are Proposed and not labelled `ready`).
 
 ## 7. Abandoned, incomplete and conflicting work
 

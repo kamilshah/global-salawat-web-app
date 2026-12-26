@@ -87,7 +87,7 @@ Separate the three kinds of statement:
 - **Owner decisions:** the session length itself, and whether email is the only route. Neither is made here.
 - **Authentication demand beyond email:** the base model's sign-in cost is the session check on each app open (counted in the 9 requests) and, if sessions renew, 2 rows written a day per active user. A sign-in itself costs one request, a few rows written and unmeasured CPU (the prototype's Google callback was one reading of 23 ms). The scenario table is also the sign-in count for each session length: 10,000 registered users at 30-day sessions is about 3,150 sign-ins a month, about 100 a day. Multiply by the per-sign-in cost once measured (issue 12).
 
-Formula: monthly returning emails = registered x 0.30 x (30 / session days + 0.05).
+Formula, for the **fixed-length rows only**: monthly returning emails = registered x 0.30 x (30 / session days + 0.05). The renewing G-016 row is just the 0.05 term: registered x 0.30 x 0.05.
 
 | Session length | 10,000 registered | % of 3,000 a month | 100,000 registered | % of 3,000 a month |
 |---|---|---|---|---|

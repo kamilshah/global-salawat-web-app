@@ -19,7 +19,7 @@
 |---|---|---|
 | 2.1 Reconcile governance | G-002 to G-013 re-recorded on `main` one by one (G-008 and G-009 follow OD-R02 instead); G-014 to G-018 re-asked; G-009 superseded or confirmed | OD-R01, OD-R02, OD-R15 |
 | 2.2 Choose the first-release scope | One page: must, defer, exclude | OD-R03 |
-| 2.3 Settle identity and age | Sign-in method; age declaration; 13 to 17 rule | OD-R04, OD-R05 |
+| 2.3 Settle identity and age | Sign-in method; whether and how age is collected; 13 to 17 rule | OD-R04, OD-R05 |
 | 2.4 Settle counting rules | Unit, caps, day boundary, global eligibility, corrections, retention | OD-R07 to OD-R10 |
 | 2.5 Settle the controller and legal route | Who is responsible; whether to buy a legal review | OD-R06 |
 | 2.6 Repository hygiene | Decide history, image, security contacts, repository settings | OD-R21, OD-R22 |
@@ -68,7 +68,7 @@ Planning figures **[Assumption]**; the capacity is unknown.
 |---|---|---|
 | 26 to 30 Dec | Phase 1 PR reviewed; Phase 2 decisions begin | Owner review |
 | By 4 Jan | Phase 2 decisions recorded; ledger and sign-in ADRs drafted; feasibility evidence; **named builder capacity** | Owner decisions; capacity |
-| By 11 Jan | Synthetic spike results; paid-plan decision; build starts | Evidence; approvals |
+| By 11 Jan | Synthetic spike results; paid-plan decision; build starts. The spike may not start until the Owner approves it (OD-R29), which itself waits on OD-R02, OD-R03 and OD-R08 | Evidence; approvals |
 | By 18 Jan | Core flows working on a **test** environment | Build capacity |
 | By 25 Jan | Independent review, restore rehearsal, privacy position, go or no-go | Reviewer; legal input |
 | 1 Feb | Readiness date, not launch | Approvals for each of: deploy, DNS, spend, real accounts |

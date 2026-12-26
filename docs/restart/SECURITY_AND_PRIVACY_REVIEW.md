@@ -16,7 +16,7 @@
 | Minimal identity: login identifier, authentication and session records, a user-supplied display name | **[Direction]**, Owner direction of 26 December | Issue 15 |
 | No real-world identity verification, no documents, no proof of address, no legal name, no date of birth by default | **[Direction]**, same | Issue 15 |
 | Email control proves a login channel only, not a person | **[Direction]**, same | Issue 15 |
-| Age by simple self-declaration | **[Direction]** | Issue 15 |
+| Age approach: **not decided** (an age-band declaration, year of birth, or none); any declaration is unverified and nothing is collected until the assessment and the Owner approve | **[Unresolved]** | Issue 15 and its addendum |
 | 13 to 17 may have their own accounts with age-appropriate privacy protections; under-13s through a parent-managed adult account, no child account or profile | **[Direction]** (the Owner's current preferred direction); **not approved** and does not supersede G-009; gated on the assessment and an explicit decision | Issue 15; PR 4 brief section 5; Owner review of PR 23 |
 | Accounts 18 or over | **[Agreed]** (branch only), not yet superseded; **[Under reconsideration]** | G-009 |
 | Children have no accounts; a parent counts for them | **[Agreed]** (branch only); consistent with the under-13 direction | G-008 |
