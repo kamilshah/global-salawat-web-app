@@ -90,7 +90,7 @@ All findings are from source reading or local synthetic probes. None was observe
 | S5 | Entry id reuse by another user returns success silently | Medium | Probe (PR 19) | Idempotency scoped to the user; conflict response |
 | S6 | Group admin view exposed all-time member totals, beyond G-013 | Medium | PR 19 section 5.3 | Match the visibility rule or change the rule |
 | S7 | A save during account deletion can leave a record for a deleted user | Medium | Reproduced by a second session (issue 2) | Check membership and user in the write transaction |
-| S8 | 400-day sessions on a shared device (G-016, **[Under reconsideration]**) | Medium | Source; risk not assessed | Explicit sign-out, session list and revoke, device warning |
+| S8 | Long-lived sessions on a shared device (G-016 stands per the Owner; the prototype used 400 days) | Medium | Source; risk not assessed | Explicit sign-out, session list and revoke, device warning |
 | S9 | Invite codes are permanent bearer links with no expiry | Low to Medium | Source | Expiry and revoke |
 | S10 | No security headers or content security policy set | Medium | Source; ADR review item 6 | Set and test |
 | S11 | Writes are protected by an Origin check only | Low | Source | Keep, add SameSite cookies and a CSRF review |

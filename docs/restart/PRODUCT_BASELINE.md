@@ -9,7 +9,7 @@
 | G-001 (on `main`) | [Agreed], with `[TBD]` fields still open |
 | G-002 to G-013 (unmerged branches only) | [Agreed] as recorded, not yet re-recorded on `main` |
 | G-008, G-009 (no child accounts; accounts 18 or over) | [Agreed] on a branch; **[Under reconsideration]** because of the Owner's current direction on age |
-| G-014 to G-018 | Questioned by the audit; re-ask individually. G-016 (400-day session) is **[Under reconsideration]** |
+| G-014 to G-018 | Questioned by the audit; re-ask individually. G-016 (stay signed in until sign-out) is **[Agreed]** on a branch and the Owner confirmed on 26 December that it stands; not yet re-recorded on `main` |
 | Issue 15 identity and age direction | **[Direction]**, 26 December |
 | Issue 17 narrow MVP | [Proposed] (a planning recommendation) |
 | The brief and epics in PR 4 | [Proposed]; PR 4 has a Checker FAIL |

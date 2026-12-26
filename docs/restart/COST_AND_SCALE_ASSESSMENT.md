@@ -76,7 +76,7 @@ Email sign-in links are a separate limit. The model assumes the busiest sign-up 
 | 100,000 | 5,000 | **Over** | 100,000 | **Over** |
 | 1,000,000 | 50,000 | **Over** | 1,000,000 | **Over** |
 
-Returning sign-ins and lost-link retries add to this. **Session length is not settled.** G-016 (a 400-day session) is recorded only on an unmerged branch and is **[Under reconsideration]**: the shared-device risk (S8) has not been assessed. This document must not be read as choosing a long session to make the free email limit work, and no scenario below is a recommendation.
+Returning sign-ins and lost-link retries add to this. **Session policy.** G-016 (stay signed in until the person signs out; the prototype used a 400-day session) is **[Agreed]** on an unmerged branch, and the Owner confirmed in the Builder's session on 26 December 2026, in reply to a direct question, that G-016 stands ("yes"). It is not yet re-recorded on `main`. The exact session length and the shared-device risk (S8) are still to be specified. The scenarios below are for information: they show the email cost of other lengths, they are not a recommendation, and the session policy was not chosen to make the free email limit work.
 
 ### Returning sign-in emails by session length
 
@@ -95,7 +95,7 @@ Formula: monthly returning emails = registered x 0.30 x (30 / session days + 0.0
 | 30 days | 3,150 | 105 | 31,500 | 1,050 |
 | 90 days | 1,150 | 38 | 11,500 | 383 |
 | 180 days | 650 | 22 | 6,500 | 217 |
-| 400 days (G-016, under reconsideration) | 375 | 12 | 3,750 | 125 |
+| 400 days (the prototype's G-016 session) | 375 | 12 | 3,750 | 125 |
 
 **What this shows.** Under these assumptions the free email allowance covers returning sign-ins for 10,000 registered users only if sessions last somewhat longer than 30 days (30 days gives 105 per cent), and it does not cover returning sign-ins at 100,000 registered users at any length shown. The result is sensitive to the assumed share of active users and to the 5 per cent figure. Shorter sessions are safer on shared devices and cost more email; that trade-off is an Owner and security decision, to be made on the security evidence, with the email plan, a second sign-in method or an invitation-limited pilot as the levers for cost. Daily peaks (for example a launch to a mailing list) are not modelled here.
 

@@ -41,11 +41,11 @@
 
 | ID | Question | Options | Recommendation | Needed by | Source |
 |---|---|---|---|---|---|
-| OD-R27 | Session length and sign-in method, independent of cost. **Question for the Owner:** does G-016 (stay signed in until sign-out, reconfirmed 26 December per a comment on PR 19) stand, or is it under reconsideration as your PR 23 review suggests? | Fixed days (7, 30, 90, 180, 400 shown in the cost document); renew on use or not; sign out on shared devices; email only or email plus Google | Decide on the security evidence (shared-device risk S8) first, then cost. **Do not choose a long session to make the free email tier work.** G-016 (400 days) is under reconsideration | Phase 2, ADR-003 | G-016; cost document section 4; security review S8 |
+| OD-R27 | Session length and sign-in method, independent of cost. **Owner answer, 26 December:** G-016 stands (see PROJECT_HISTORY.md H12). Still open: the exact session length, renewal, shared-device protections (S8) and the sign-in method. | Fixed days (7, 30, 90, 180, 400 shown in the cost document); renew on use or not; sign out on shared devices; email only or email plus Google | G-016 stands as the policy (the person stays signed in until sign-out). Specify the length, renewal and shared-device protections on the security evidence (S8); then cost. Email cost is a consequence to plan for, not a reason to change the policy without a new decision | Phase 2, ADR-003 | G-016; cost document section 4; security review S8 |
 | OD-R13 | May a paid plan or paid email be adopted if evidence requires it? | None; Workers Paid; Workers Paid plus email | Pre-authorise Workers Paid ($5 a month) if sign-in CPU needs it, with a spend cap and an alert, **not before the spike shows it is needed**. Decide email separately | Phase 3 | AGENTS.md; cost document |
 | OD-R19 | Pilot size and audience | Invite-only, capped; open | Capped invited adults, for example 500, a switch-off. Adult-only is the **fallback scope** under OD-R02 and needs explicit Owner approval before it is used | Phase 3 | Cost document |
 | OD-R20 | Recovery targets (RPO and RTO) | Daily export; point-in-time restore; none | Documented daily export to a store the Owner controls and a rehearsed restore | Phase 3 | Issue 15 |
-| OD-R16 | Independent review | Human reviewer; a different-model session; same model | A human or different-model review for anything touching sign-in, sessions, deletion and privacy | Phase 3 | Audit F-G9 |
+| OD-R16 | Independent review | Human reviewer; a different-model session; same model | A human or different-model review for anything touching sign-in, sessions, deletion and privacy. **Owner answer, 26 December:** a Claude Checker session is acceptable for PR 23 (the answer is scoped to that PR) | Phase 3 | Audit F-G9 |
 | OD-R25 | Ramadan option | A limited adult pilot; B read-only page and demo; C defer | A only if named capacity exists by 4 January and the legal route is chosen; otherwise B or C | By 4 Jan | Issue 17 |
 
 ### Content, repository and governance
@@ -65,7 +65,7 @@ These let the work continue. None is an Owner decision.
 1. The restart is a new application. The prototype is evidence only (PR 21).
 2. Ramadan 2027 begins on 7 or 8 February 2027, as stated in issue 17.
 3. The first release is the narrow scope in issue 17, not PR 4's five epics.
-4. Decisions G-002 to G-013 stand as the Owner's recorded decisions on a branch until re-recorded on `main`, except G-008 and G-009, which are under reconsideration because of the age direction. G-014 to G-018 are treated as questioned, following the audit; G-016 is under reconsideration.
+4. Decisions G-002 to G-013 stand as the Owner's recorded decisions on a branch until re-recorded on `main`, except G-008 and G-009, which are under reconsideration because of the age direction. G-014 to G-018 are treated as questioned, following the audit, except G-016, which the Owner confirmed stands on 26 December (not yet re-recorded on `main`).
 5. The Owner's 26 December direction in issue 15 (minimal identity; self-declaration; age model) is the **current preferred direction [Direction]**. It is not approved and gives no implementation authority.
 6. Usage figures: 10 per cent daily active (25 per cent in a Ramadan peak), 3 saves and 300 units per active user a day, 5 per cent of users register on the busiest day.
 7. Provider limits and prices are as stated in the cost document and unverified.
@@ -73,7 +73,7 @@ These let the work continue. None is an Owner decision.
 
 ## 3. AGENTS.md placeholders: proposed fills for Owner approval
 
-`AGENTS.md` still has `[TBD]` fields, and the rules say any change to those instructions needs the Owner's explicit approval and takes effect only when the Owner merges it. This baseline therefore **does not edit AGENTS.md**. PR 4 proposed fills, but its Checker found that it also weakens existing rules while saying it does not, so it is not a safe vehicle. Proposal for a separate, small PR that only fills placeholders and changes no authority, lifecycle, tier or gate:
+`AGENTS.md` still has `[TBD]` fields, and the rules say any change to those instructions needs the Owner's explicit approval and takes effect only when the Owner merges it. This baseline therefore **does not edit AGENTS.md**. PR 4 proposed fills, but its Checker found that it also weakens existing rules while saying it does not, so it is not a safe vehicle. **Ready-to-paste replacement text for each placeholder is in `docs/restart/AGENTS_PLACEHOLDER_FILLS.md`** (Owner asked for full text on 26 December). It is Proposed and not applied; items that add a hard rule are marked as authority changes. Summary of what each fill is, for a separate, small PR that only fills placeholders and changes no authority, lifecycle, tier or gate:
 
 | Placeholder | Proposed fill **[Proposed]** | Note |
 |---|---|---|
@@ -86,7 +86,7 @@ These let the work continue. None is an Owner decision.
 
 | ID | Question | Recommendation |
 |---|---|---|
-| OD-R28 | Approve the placeholder fills above, or choose another route | A separate placeholders-only PR, reviewed by a Checker, after the Owner approves each fill |
+| OD-R28 | Approve each fill in `docs/restart/AGENTS_PLACEHOLDER_FILLS.md` (items 1 to 5 change no authority; items 6 and 7 do), or choose another route | A separate placeholders-only PR, reviewed by a Checker, after the Owner approves each fill |
 
 ## 4. Facts that need confirming
 
