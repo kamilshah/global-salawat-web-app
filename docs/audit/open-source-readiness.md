@@ -6,6 +6,19 @@
 **Author:** Builder (an AI coding agent). This is the Builder's own work. It is **not** independent verification; the Checker review is requested separately (section 11.4).
 **Update after the Checker review (18:00 UTC):** the repository is now **public**. The Builder did not change visibility and only learned of it from the Checker. Everything this report calls an exposure "on a flip" is therefore **live**, and its "before publication" items are now urgent. The text below is otherwise unchanged and still describes the state of the evidence when it was gathered. Corrections found by the Checker are marked **[corrected]**.
 
+**Owner-reported changes after this audit (26 December 2026, evening).** These were reported to the Builder in conversation. The Builder could not see Cloudflare, Google or GitHub app settings, so each is **Owner-reported, not verified**, unless marked otherwise. This section was added in a follow-up PR; the findings below are otherwise the snapshot at audit time.
+
+| Change | Status | Effect on findings |
+|---|---|---|
+| Trial Cloudflare Worker and its D1 database deleted by the Owner | Owner-reported | F-D1 (production branch), F-D2 (database ID in `wrangler.jsonc`) and F-D3 (real names and emails in the test database) no longer describe a live deployment. The ID and the setup guide remain in public history. Whether the old `workers.dev` address stopped responding was not checked |
+| Cloudflare GitHub app access to the repository | **Not confirmed done.** The Owner was told how to remove it | F-C9 and the Cloudflare PR comments (F-S3) stay open until it is removed. The Cloudflare account ID in those comments is still public |
+| Google OAuth client and test users | **Not confirmed** | F-D7 stays open until the client is deleted or its secret rotated |
+| `salawat.jpg` deleted from `claude/small-test` (`9650351`), `claude/group-admin-fixes` (`fd26ddb`) and `claude/adr-001-review` (`619a48d`), by new commits (verified by the Builder: no file in those trees) | **Verified** (Builder made the commits) | F-A1 is **contained, not resolved**: the file stays in earlier commits, PR refs and any copies already taken, so it is still publicly retrievable. Purging it needs a history rewrite or a fresh repository (OD-1). The earlier commit `d15fcbd` still contains it |
+| `claude/small-test` retired without merging; record PR #21 opened and closed unmerged; branch **not** deleted | Verified by the Builder (PR state) | The audit's evidence pointers to `d15fcbd` still resolve. Decision is Owner-directed in conversation, not in the decision log |
+| PR #20 (this audit's first version) merged to `main` at `ab9dd80` | Verified | Checker verdict PASS on that head: documents accurate and qualified, not a readiness approval |
+
+Still open after these changes: no ruleset on `main`; private vulnerability reporting, secret scanning and push protection off; `[TBD]` security and conduct contacts; session links in 25 commits and the bodies of PRs #18 and #19; no `LICENSE` on `main`; the image's Canva terms unverified.
+
 **Status:** Evidence and recommendations. It is not an approval to publish, deploy, spend, change DNS or process real-user data. Nothing in it is an Owner decision.
 
 Secret values, full Cloudflare account identifiers, full database identifiers and full Claude session identifiers are deliberately **not** reproduced in this report. They are truncated or described by type.
