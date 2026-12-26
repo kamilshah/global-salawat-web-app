@@ -18,7 +18,7 @@ Secret values, full Cloudflare account identifiers, full database identifiers an
 
 > **Containment note.** Because the repository is already public, section 13 is now a *containment* list, not a pre-publication list. The first decision is whether it stays public while the exposures below are fixed, or is made private again (which limits further exposure but cannot recall copies). OD-1 below must be read with that in mind: option A ("fresh repository") now means *creating a clean public repository and retiring this one's public visibility*, not "stay private".
 
-**Do not change this repository's visibility to public as it stands.** The Owner has not been asked to, and this PR does not, change visibility.
+**At the time of the evidence the repository was private, and the recommendation was not to make it public as it stands. It has since been made public by the Owner (see the update above); this PR does not change visibility.** Read the rest as: what is exposed now, and what to contain.
 
 What the audit found, in one paragraph: no credential was found anywhere in the Git history or in the GitHub issue, PR and comment text, which is the best news in this report. But the repository is not safe to flip to public, because visibility exposes **every branch and every commit, not just `main`**. Those include an image whose redistribution rights the Owner has not confirmed (F-A1, High), a Claude session link in the commit message of the **only commit on `main`** and 23 others (F-P1), unfixed, publicly-describable security defects in a deployed test (F-D4), a Cloudflare production-branch designation on a Claude-authored branch (F-D1), branch protection that GitHub is not enforcing today (F-C1), and an application with no approved launch decision. Several of these cannot be fixed without rewriting history or creating a fresh repository, which the Builder is not permitted to do and the Owner must decide.
 
@@ -57,7 +57,7 @@ What the audit found, in one paragraph: no credential was found anywhere in the 
 | Item | Value | How obtained |
 |---|---|---|
 | Repository | `kamilshah/global-salawat-web-app` | GitHub API |
-| Visibility | **private** (`private: true`) | GitHub API, unauthenticated-style read through the session proxy |
+| Visibility | **private** at 17:23 UTC; **public from about 17:52 UTC** | GitHub API, unauthenticated-style read through the session proxy |
 | Default branch | `main` | GitHub API |
 | `main` SHA | `2a247db63c2774baaf6661b66dc6f12b3bfa3c69` ("Start from project template") | `git rev-parse` after full clone |
 | Clone completeness | Full (`--is-shallow-repository` = `false`), plus `refs/pull/{1,4,18,19}/head` fetched | `git` |
@@ -82,7 +82,7 @@ What the audit found, in one paragraph: no credential was found anywhere in the 
 | `claude/small-test` | `d15fcbd` | 23 | **Application code**, tests, migrations, `wrangler.jsonc`, `salawat.jpg`, `LICENSE`, `claude/small-test:docs/operations/TEST-SETUP.md`, decisions to G-018. Designated Cloudflare production branch | none |
 | `claude/group-admin-fixes` | `5e50a0e` | 24 | `claude/small-test` plus one commit (group handover and deletion) | none |
 | `claude/adr-001-review` | `2290d75` | 26 | `claude/group-admin-fixes` plus ADR-001 architecture review | #18 (draft) |
-| `origin/docs/independent-audit-2026-12-26` | `2b5bf8f` | 2 | One audit document | #19 (draft) |
+| `origin/docs/independent-audit-2026-12-26` | `2b5bf8f` at audit time (later `7db15d8`, 3 ahead) | 2 | One audit document | #19 (draft) |
 | `dependabot/github_actions/actions-321546ba53` | `88ed8a5` | 1 | One-line action pin bump | #1 |
 
 Ancestry was checked with `git merge-base --is-ancestor`: `claude/product-brief` ⊂ `claude/small-test` ⊂ `claude/group-admin-fixes` ⊂ `claude/adr-001-review`.
@@ -97,7 +97,7 @@ Where things live:
 | Deployment configuration | `wrangler.jsonc` and `claude/small-test:docs/operations/TEST-SETUP.md` on the three application branches |
 | CI | `.github/workflows/ci.yml` on all branches (extended on application branches) |
 
-### 2.3 What becomes public that is not on `main`
+### 2.3 What becomes public that is not on `main` (snapshot before publication; all of it is now live)
 
 Changing visibility publishes **all 36 commits not reachable from `main`**, all 9 branches, and `refs/pull/*/head` for each PR. Concretely:
 
@@ -157,7 +157,7 @@ Not verifiable from here: objects that exist on GitHub but are unreachable from 
 
 | Path | Apparent source | Existing attribution or licence | Redistribution rights confirmed? | Action |
 |---|---|---|---|---|
-| `claude/small-test:src/web/public/salawat.jpg` (JPEG, 1024×1280, 91,820 bytes, SHA-256 `ea29ae5f…96b8b7`; added by commit `8030116`; on `claude/small-test`, `claude/group-admin-fixes`, `claude/adr-001-review`; **not on `main`**) | Supplied by the Owner (decision G-018). Composite artwork: a green-domed mosque illustration, Arabic calligraphy, an English translation line and a textured paper background. Origin of each element is **unknown**. The artwork may be commissioned, stock, AI-generated or from a third party; this audit cannot tell | **None.** Metadata holds only a 2025-12-27 timestamp and a generic editor marker; no author, licence or source | **No.** G-018 itself says "re-use rights for the artwork are not confirmed". **Owner statements (26 Dec, in conversation, not recorded in the decision log):** the image "can be open source", is "royalty free", and was "created in Canva". These are the Owner's statements; the element-level licence terms (library illustration, fonts, any upload) and redistribution rights were **not** verified. Royalty-free use inside a design does not by itself permit redistributing the file or relicensing it under an open licence | **Do not publish.** See F-A1 |
+| `claude/small-test:src/web/public/salawat.jpg` (JPEG, 1024×1280, 91,820 bytes, SHA-256 `ea29ae5f…96b8b7`; added by commit `8030116`; on `claude/small-test`, `claude/group-admin-fixes`, `claude/adr-001-review`; **not on `main`**) | Supplied by the Owner (decision G-018). Composite artwork: a green-domed mosque illustration, Arabic calligraphy, an English translation line and a textured paper background. Origin of each element is **unverified**. The Owner says the image was created in Canva; which elements are library items, uploads or AI-generated is not known | **None.** Metadata holds only a 2025-12-27 timestamp and a generic editor marker; no author, licence or source | **No.** G-018 itself says "re-use rights for the artwork are not confirmed". **Owner statements (26 Dec, in conversation, not recorded in the decision log):** the image "can be open source", is "royalty free", and was "created in Canva". These are the Owner's statements; the element-level licence terms (library illustration, fonts, any upload) and redistribution rights were **not** verified. Royalty-free use inside a design does not by itself permit redistributing the file or relicensing it under an open licence | **Do not publish.** See F-A1 |
 | `LICENSE` (app branches only) | GNU AGPL v3 text | Free Software Foundation text | **Yes, as text.** I compared it with the SPDX `AGPL-3.0-only` reference text: identical after whitespace normalisation | None for the text; see section 8 for the licence decision |
 | Fonts, icons, audio, favicon | None tracked | | n/a | None |
 | Arabic, Quran, hadith, transliteration text | None in any text file | | n/a | None |
@@ -169,7 +169,7 @@ Not verifiable from here: objects that exist on GitHub but are unreachable from 
 - **Why it matters:** providing an image to a project does not grant an open-source redistribution licence. AGPL-3.0 on the code does not license this artwork. Publishing it, or leaving it in public history, may infringe the rights of whoever made the illustration, the calligraphy font or the translation.
 - **Religious content:** the image carries Arabic religious text and an English translation. The Builder did not alter it and has **not** verified the Arabic or translation (the project rule is that only text approved by the Owner or a named scholar is used). Who approved the wording is unrecorded (brief open question 4, still `[TBD]`).
 - **Recommended action (Owner approval required):**
-  0. **Owner statement recorded:** created in Canva, royalty-free, Owner willing to publish. Status: *provenance and redistribution terms unverified*. Until the Canva terms for each element are checked, keep the file out of the public source tree (serve it from private storage at deploy time, or replace it). The app may continue to display it.
+  0. **Owner statement recorded:** created in Canva, royalty-free, Owner willing to publish. Status: *provenance and redistribution terms unverified*. Until the Canva terms for each element are checked, keep the file out of the public source tree (serve it from private storage at deploy time, or replace it). Note it is **already public** in the history of three branches and in PR #18's ref, so this is containment, not prevention. Whether the app may keep displaying it also depends on the unchecked Canva terms (Canva's Content License Agreement: https://www.canva.com/policies/content-license-agreement/ ; the Builder did not read its full text, and a search summary suggests Pro content is licensed per design and not for standalone distribution).
   1. Establish provenance of each element (illustration, calligraphy or font, translation, background) and record it, or
   2. Replace with an asset whose licence is confirmed, or exclude it from the public tree and serve it from private storage at deploy time, and
   3. Decide how history is handled (section 2.3). The image is in history on three branches and would be public in any flip. A fresh repository avoids this without rewriting anything.
@@ -194,8 +194,8 @@ From `package-lock.json` on `claude/small-test` (`d15fcbd`), by SPDX string: MIT
 
 | ID | Finding | Where | Sev. | Status | Recommended action | Owner approval |
 |---|---|---|---|---|---|---|
-| F-P1 | **`Claude-Session: https://claude.ai/code/session_01Uhqs…` trailer on 24 commits at the time of audit, and the Checker found it on at least one later commit (`7db15d8`) and in the body of PR #19** (one session ID repeated), including **`2a247db`, the only commit on `main`**, so it is in every branch | Git commit messages | Medium; it blocks the flip-as-is route | Confirmed | Do not publish this history. Fresh repository (OD-1) or an Owner-approved history rewrite. I cannot judge whether that link is world-readable and did not open it | **Yes** |
-| F-P2 | **[corrected]** Further session links: a different one in the **body of PR #18**, and, per the Checker, another in the **body of PR #19** and in commit `7db15d8` (so 25 commits carry links, one more than first counted) | PR #18 and #19 descriptions; a later commit | Medium | Confirmed | Owner edits each body to remove the link (editing, not deleting, the PR). Not done by the Builder | **Yes** |
+| F-P1 | **`Claude-Session: https://claude.ai/code/session_01Uhqs…` trailer on 24 commits at the time of audit (one session ID repeated). The Checker found two further, different sessions' links elsewhere: see F-P2**, including **`2a247db`, the only commit on `main`**, so it is in every branch | Git commit messages | Medium; it blocks the flip-as-is route | Confirmed | Do not publish this history. Fresh repository (OD-1) or an Owner-approved history rewrite. I cannot judge whether that link is world-readable and did not open it | **Yes** |
+| F-P2 | **[corrected]** Further session links: a different one in the **body of PR #18**, and, per the Checker, another in the **body of PR #19** and in commit `7db15d8` (three distinct session IDs in total: the 24 commits; PR #18's body; and `7db15d8` plus PR #19's body. 25 commits now carry links) | PR #18 and #19 descriptions; a later commit | Medium | Confirmed | Owner edits each body to remove the link (editing, not deleting, the PR). Not done by the Builder | **Yes** |
 | F-P3 | Generic `https://claude.ai/code` footer link ("Generated by Claude Code") | Comments on #2 and #19 | Low | Confirmed | None; a public product URL, not a conversation | No |
 | F-P4 | `Co-Authored-By: Claude …` (with Anthropic's no-reply address) and `AI-Role` / `AI-Tool` trailers | Commits | Low | Confirmed | Harmless and consistent with the project's AI-disclosure rule. Owner decides whether to keep | No |
 | F-P5 | Decision-log rows cite and quote the Owner's words "in the Claude Code session of 24/25 December 2026", and G-002 names an affiliated organisation | `DECISIONS.md` on app branches | Low to Medium | Confirmed | Owner confirms the quotes may be public; the transcript is not in the repo | **Yes** |
@@ -228,19 +228,19 @@ Two workflows exist: `CI` (`.github/workflows/ci.yml`, file in repo) and `Depend
 
 | ID | Finding | Sev. | Status | Action | Owner approval |
 |---|---|---|---|---|---|
-| **F-C1** | **Branch protection and rulesets are not being enforced.** *(Checker, 18:00 UTC, after the repository became public: rulesets are `[]` and `main` reports "Branch not protected". Private vulnerability reporting, secret scanning, push protection and Dependabot alerts and security updates are all disabled. The access token the Checker used reports admin rights on the repository.)* `.github/rulesets/main.json` is a file; GitHub answered the ruleset and branch-protection API calls with "Upgrade to GitHub Pro or make this repository public to enable this feature". `setup-repo.sh` itself warns of this. So today nothing prevents a direct push to `main` or a force-push by any holder of write access, including AI sessions that carry a write token. ADR-001 states the same limitation. | High | Confirmed | Owner applies the ruleset **at the moment of publication**, before announcing the repository. Verify enforcement by reading the ruleset back and attempting a rejected push to a throwaway branch matching it, not by trusting the JSON | **Yes** |
+| **F-C1** | **Branch protection and rulesets are not being enforced.** *(Checker, 18:00 UTC, after the repository became public: rulesets are `[]` and `main` reports "Branch not protected". Private vulnerability reporting, secret scanning, push protection and Dependabot alerts and security updates are all disabled. The access token the Checker used reports admin rights on the repository.)* `.github/rulesets/main.json` is a file; GitHub answered the ruleset and branch-protection API calls with "Upgrade to GitHub Pro or make this repository public to enable this feature". `setup-repo.sh` itself warns of this. So today nothing prevents a direct push to `main` or a force-push by any holder of write access, including AI sessions that carry a write token. ADR-001 states the same limitation. | High | Confirmed | Owner applies the ruleset **now** (the repository is already public). Verify enforcement by reading the ruleset back and attempting a rejected push to a throwaway branch matching it, not by trusting the JSON | **Yes** |
 | F-C2 | The ruleset's condition is `~DEFAULT_BRANCH` only. The Cloudflare **production branch** (`claude/small-test`) and any future deploy branch are not covered, so a push there deploys without review | Medium | Confirmed | Add a second ruleset for the production or deploy branch; see 6.4 | Yes |
 | F-C3 | The ruleset requires 0 approving reviews, squash-only, linear history, required check `check`, no bypass actors, blocks deletion and force-push. This is sensible for a sole maintainer but is **not** a review policy | Low | Confirmed | See 6.4 | Yes |
 | F-C4 | App branches run `npm ci` (lifecycle scripts on) in CI. I installed with `--ignore-scripts` and the tests, type check and build all passed | Low | Confirmed | Consider `npm ci --ignore-scripts` in CI; it is a CI change, so Owner approval | Yes |
-| **F-C5** | **[corrected] While the repository was private, no CI run succeeded on a PR; since it became public the `check` job passes.** Original finding: no run had succeeded. 8 of 8 PR-triggered `CI` runs concluded `failure`. For the latest run (`2b5bf8f`) I read the check-run annotation, which says, verbatim: "The job was not started because recent account payments have failed or your spending limit needs to be increased." The only green run is Dependabot's own dynamic job on `main` | Medium | Confirmed | See 6.3. Until resolved, the required check `check` can never pass, so applying F-C1's ruleset as written would block every merge | Yes (account) |
+| **F-C5** | **[corrected] While the repository was private, no CI run succeeded on a PR; since it became public the `check` job passes (`npm test` is skipped for docs-only changes).** Snapshot before publication: 8 of 8 PR-triggered `CI` runs concluded `failure`. For the latest run (`2b5bf8f`) I read the check-run annotation, which says, verbatim: "The job was not started because recent account payments have failed or your spending limit needs to be increased." The only green run is Dependabot's own dynamic job on `main` | Medium | Confirmed | See 6.3. Until resolved, the required check `check` can never pass, so applying F-C1's ruleset as written would block every merge | Yes (account) |
 | F-C6 | Dependabot covers `github-actions` only (monthly). The app branches add npm dependencies; with no npm entry they would receive no version updates | Low | Confirmed | Add an `npm` entry when application code reaches `main`, and enable Dependabot alerts and security updates | Yes |
-| F-C7 | No code scanning or secret scanning is configured in the repository files; GitHub's secret scanning and push protection are free on public repositories but are settings | Low | Confirmed (files), Unverified (settings) | Enable on publication | Yes |
+| F-C7 | No code scanning or secret scanning is configured in the repository files; GitHub's secret scanning and push protection are free on public repositories but are settings | Low | Confirmed (files); **settings now read by the Checker: all disabled** | Enable on publication | Yes |
 | F-C8 | **Repository Actions settings could not be read** (the session proxy refuses `actions/permissions`; GitHub returned 403 for collaborators, rulesets, environments, secrets, webhooks, security alerts: HTTP 403). Not verified: default `GITHUB_TOKEN` permission, whether outside-contributor workflows need approval, allowed actions, secrets or variables defined, webhooks, deploy keys, collaborators | Medium | Unverified | Owner reads these settings (checklist, section 13) | Yes |
-| F-C9 | The **Cloudflare Workers Builds** GitHub App (`cloudflare-workers-and-pages[bot]`) is installed and posts a build status comment on each PR, with a "Failed / Not deployed" row for PR heads. Whether it builds, or is permitted to build, code from **fork** PRs, and what variables the build has, is unknown | Medium | Suspected | Owner checks the Worker's Builds settings: non-production branch builds, fork handling, build variables. Do not change from the repository | Yes |
+| F-C9 | The **Cloudflare Workers Builds** GitHub App (`cloudflare-workers-and-pages[bot]`) is installed and posts a build status comment on each PR, with a "Failed / Not deployed" row for PR heads. Whether it builds, or is permitted to build, code from **fork** PRs, and what variables the build has, is unknown. Builds of PR branches by the app are **confirmed** (PR heads were attempted and failed) | Medium | Confirmed (builds); fork behaviour unverified | Owner checks the Worker's Builds settings: non-production branch builds, fork handling, build variables. Do not change from the repository | Yes |
 | F-C10 | Issue and PR templates exist (`bug`, `story`; `epic` on a branch). The PR template demands an operating-model evidence block, which an outside contributor will not understand. There is no `config.yml` routing security reports away from public issues | Low | Confirmed | Add `config.yml` with a security-advisory contact link and a short outside-contributor note after Owner approval | Yes |
 | **F-C11** | **[added from the Checker review]** Now that the repository is public, strangers can open issues and comments that AI agents may read, while an agent's token can have admin rights and `main` is unprotected. Prompt-injection through public issue text is a realistic route to an unwanted push or setting change | Medium | Suspected | Limit agent tokens to the minimum (no admin, no direct push to `main`); keep agents to issues the Owner marks `ready` (the operating model already says so); consider GitHub interaction limits while the settings are fixed | Yes |
 
-### 6.3 The CI runner and billing problem
+### 6.3 The CI runner and billing problem (snapshot before publication; after the repository became public the `check` job runs and passes)
 
 What the evidence shows:
 
@@ -249,14 +249,14 @@ What the evidence shows:
 - **Whether publication would fix it: not verified.** GitHub's published pricing says standard GitHub-hosted runners are free for public repositories, which suggests that Actions on a public repository would no longer consume the private-repository allowance or a spending budget. But the message mentions *failed payments*, and an account-wide payment hold might still block job start even for public repositories. The Builder could not test this, did not read the billing page, and will not claim either outcome. **The only reliable evidence is a CI run after the repository becomes public, or a read of the Billing and plans page by the account owner.**
 - **Do not** add paid or larger runners, self-hosted runners or paid services to work around this. This PR adds none.
 - Recommended order for the Owner: (1) look at Billing and plans for the cause; (2) if it is the spending limit or a failed payment, decide whether to fix it, since that is a spending decision; (3) do not depend on publication to fix it, and do not apply a ruleset requiring `check` until a run has passed (or accept a documented, time-limited Owner bypass).
-- Until CI can run, every "tests passed" claim in this repository's PRs rests on someone's local run. Section 11 records what I ran myself.
+- *Snapshot before publication.* While CI could not run, every "tests passed" claim in this repository's PRs rests on someone's local run. Section 11 records what I ran myself.
 
 ### 6.4 Recommended protection policy
 
 | Control | `main` | Deploy or production branch (when one exists) |
 |---|---|---|
 | Require pull request | Yes | Yes. Never push directly |
-| Required checks | `check` (once CI can run) | Same |
+| Required checks | `check` (CI now runs on the public repository) | Same |
 | Direct pushes | None | None |
 | Force-push and deletion | Blocked | Blocked |
 | Linear history, squash-only | Yes (already in the JSON) | Yes |
@@ -360,7 +360,7 @@ All 19 items are open; there are no closed issues or PRs. Comments were read (11
 | 11 to 16 | ADR-001a to f evidence tasks | Proposed; scoped to G-012 | **Leave unchanged** | |
 | 17 | T-3 Ramadan 2027 MVP | Proposed planning; external Ramadan date cited with a source and caveat; 8 to 12 person-week estimate with a delivery-risk warning | **Leave unchanged.** Keep the caveat; make clear it is a recommendation, not scope | Honest about uncertainty |
 | 18 | PR T-1 architecture review | Body contains a **private session link** (F-P2); describes unfixed defects; Cloudflare bot comment (F-S3) | **Edit the body** to remove the link; leave the rest | Private link; everything else is accurate |
-| 19 | PR independent audit (#19) | Draft; the Checker reported FAIL on two heads; docs check failing; unresolved items | **Leave unchanged until the Owner decides** to merge, supersede or close it, but **edit its body to remove the session link the Checker found**. Do not delete | It is the Owner's record; this audit supplements it |
+| 19 | PR independent audit (#19) | Draft; the Checker reported FAIL on two heads; its docs check was failing at audit time (fixed in a later commit); unresolved items | **Leave unchanged until the Owner decides** to merge, supersede or close it, but **edit its body to remove the session link the Checker found**. Do not delete | It is the Owner's record; this audit supplements it |
 
 Statements to watch across items: none claim legal, privacy or security compliance. Several correctly say "not approved", "Proposed", "not a legal approval". Keep that.
 
@@ -419,7 +419,7 @@ Environment: Node `v22.24.0`, npm 10.9.9, Linux container, 26 December 2026. "Pa
 | 10 | `claude/group-admin-fixes` (`5e50a0e`), `claude/adr-001-review` (`2290d75`) | Not run | **Not tested** by the Builder |
 | 11 | Dependency licence audit | Lockfile SPDX tally only (section 4); no licence-checker tool or legal review | **Partial** |
 | 12 | Application behaviour on Cloudflare, live site, Google console, GitHub repository settings (Actions, rulesets, alerts, collaborators, secrets), Cloudflare dashboard, Actions logs | Not reachable from this environment (proxy refusal or HTTP 403) | **Blocked** |
-| 13 | GitHub Actions `CI` | Not runnable | **Blocked** by the account billing gate (6.3). **Not claimed as passed anywhere** |
+| 13 | GitHub Actions `CI` | Not runnable while private | **Blocked** by the account billing gate at audit time (6.3); the Checker later reports `check` passing once public (tests skipped for docs-only changes). **Not claimed as passed anywhere** |
 
 ### 11.2 Reproduce
 
@@ -481,7 +481,7 @@ This PR changes only documentation files. The head commit and the result of `npm
 - [ ] **Blocks.** Public history contains no `Claude-Session` link (fresh repository, or approved rewrite).
 - [ ] Re-run Gitleaks over the exact tree and history that will be published; read the result.
 - [ ] Run the privacy scan and `npm run check` on the exact public head.
-- [ ] Edit PR #18's description to remove the session link (if issues and PRs are kept).
+- [ ] Edit the descriptions of PRs #18 and #19 to remove the session links (if issues and PRs are kept). Commits `7db15d8` and the 24 earlier ones also carry links.
 - [ ] Decide whether to hide the Cloudflare bot comments (account ID).
 - [ ] Add `LICENSE` and a copyright notice, only after OD-3.
 

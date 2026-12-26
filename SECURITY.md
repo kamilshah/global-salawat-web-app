@@ -11,7 +11,7 @@ Please report a vulnerability **privately**. Do not open a public issue, pull re
 1. Use GitHub: **Security → Report a vulnerability** on this repository. If that option is not shown, private reporting has not been switched on yet. In that case, do not post details publicly; use the contact below.
 2. Contact: [TBD: the Owner must add a monitored security contact; none exists yet].
 
-**At the time of writing (26 December 2026) private reporting is switched off and no contact is set, so there is no working private route.** The Owner needs to enable it. Until then, if you find something serious, avoid posting exploit details in public issues, and try the repository owner's public GitHub profile.
+**At the time of writing (26 December 2026) private reporting is switched off and no contact is set, so there is no working private route.** The Owner needs to enable it. Until then, if you find something serious, avoid posting exploit details in public issues.
 
 Please include what you found, how to reproduce it, and what you think the impact is. Use synthetic data only. Never include personal data, real credentials or someone else's secrets in a report, issue, PR, log or test fixture.
 

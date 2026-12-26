@@ -19,7 +19,7 @@ That description is the Owner's intent as recorded in the **proposed** [product 
 | Outside contributions | **Not yet accepted.** See [CONTRIBUTING.md](CONTRIBUTING.md) |
 | CI | A workflow runs the privacy scan and docs check on pull requests. It could not start while the repository was private (an account billing restriction) and has run since it became public. For docs-only changes the unit tests are skipped. Do not read a green check as approval |
 
-The [open-source readiness audit](docs/audit/open-source-readiness.md) records, with evidence, what must happen before this repository is made public.
+The [open-source readiness audit](docs/audit/open-source-readiness.md) records, with evidence, what the Owner needs to fix now that this repository is public, and what was found.
 
 ## What currently works
 
