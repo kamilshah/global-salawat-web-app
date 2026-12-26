@@ -41,7 +41,7 @@
 
 | ID | Question | Options | Recommendation | Needed by | Source |
 |---|---|---|---|---|---|
-| OD-R27 | Session length and sign-in method, independent of cost. **Owner answer, 26 December:** G-016 stands (see PROJECT_HISTORY.md H12). Still open: the exact session length, renewal, shared-device protections (S8) and the sign-in method. | Fixed days (7, 30, 90, 180, 400 shown in the cost document); renew on use or not; sign out on shared devices; email only or email plus Google | G-016 stands as the policy (the person stays signed in until sign-out). Specify the length, renewal and shared-device protections on the security evidence (S8); then cost. Email cost is a consequence to plan for, not a reason to change the policy without a new decision | Phase 2, ADR-003 | G-016; cost document section 4; security review S8 |
+| OD-R27 | Session length and sign-in method, independent of cost. **Owner answer, 26 December:** G-016 stands (see PROJECT_HISTORY.md H12). Still open: how G-016 is implemented, shared-device protections (S8) and the sign-in method. | G-016 as recorded (signed in until sign-out; the browser keeps the cookie 400 days at most, renewed when the app is opened); shared-device protections; email only or email plus Google. The shorter and non-renewing lengths (7, 30, 90, 180 days) in the cost document are for information only: choosing one would **contradict G-016 and needs a new decision superseding it** | G-016 stands as the policy. What is open is its implementation and the shared-device protections (S8), then cost. **Do not change or fix the session length solely to make the free email tier work.** Email cost is a consequence to plan for | Phase 2, ADR-003 | G-016; cost document section 4; security review S8 |
 | OD-R13 | May a paid plan or paid email be adopted if evidence requires it? | None; Workers Paid; Workers Paid plus email | Pre-authorise Workers Paid ($5 a month) if sign-in CPU needs it, with a spend cap and an alert, **not before the spike shows it is needed**. Decide email separately | Phase 3 | AGENTS.md; cost document |
 | OD-R19 | Pilot size and audience | Invite-only, capped; open | Capped invited adults, for example 500, a switch-off. Adult-only is the **fallback scope** under OD-R02 and needs explicit Owner approval before it is used | Phase 3 | Cost document |
 | OD-R20 | Recovery targets (RPO and RTO) | Daily export; point-in-time restore; none | Documented daily export to a store the Owner controls and a rehearsed restore | Phase 3 | Issue 15 |
@@ -86,7 +86,7 @@ These let the work continue. None is an Owner decision.
 
 | ID | Question | Recommendation |
 |---|---|---|
-| OD-R28 | Approve each fill in `docs/restart/AGENTS_PLACEHOLDER_FILLS.md` (items 1 to 5 change no authority; items 6 and 7 do), or choose another route | A separate placeholders-only PR, reviewed by a Checker, after the Owner approves each fill |
+| OD-R28 | Approve each fill in `docs/restart/AGENTS_PLACEHOLDER_FILLS.md` (items 2, 3 and 4 change no authority; items 1, 5, 6 and 7 need explicit approval: 1 states scope, 5 to 7 are authority changes), or choose another route | A separate placeholders-only PR, reviewed by a Checker, after the Owner approves each fill |
 
 ## 4. Facts that need confirming
 

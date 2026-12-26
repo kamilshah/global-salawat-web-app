@@ -76,7 +76,7 @@ Email sign-in links are a separate limit. The model assumes the busiest sign-up 
 | 100,000 | 5,000 | **Over** | 100,000 | **Over** |
 | 1,000,000 | 50,000 | **Over** | 1,000,000 | **Over** |
 
-Returning sign-ins and lost-link retries add to this. **Session policy.** G-016 (stay signed in until the person signs out; the prototype used a 400-day session) is **[Agreed]** on an unmerged branch, and the Owner confirmed in the Builder's session on 26 December 2026, in reply to a direct question, that G-016 stands ("yes"). It is not yet re-recorded on `main`. The exact session length and the shared-device risk (S8) are still to be specified. The scenarios below are for information: they show the email cost of other lengths, they are not a recommendation, and the session policy was not chosen to make the free email limit work.
+Returning sign-ins and lost-link retries add to this. **Session policy.** G-016 (stay signed in until the person signs out; the prototype used a 400-day session) is **[Agreed]** on an unmerged branch, and the Owner confirmed in the Builder's session on 26 December 2026, in reply to a direct question, that G-016 stands ("yes"). It is not yet re-recorded on `main`. G-016 as recorded keeps the cookie for 400 days at most, renewed when the app is opened, so a shorter or non-renewing session would need a new decision superseding it. How G-016 is implemented and the shared-device risk (S8) are still to be specified. The scenarios below are for information: they show the email cost of other lengths, they are not a recommendation, and this document does not rely on the session policy to make the free email limit work.
 
 ### Returning sign-in emails by session length
 
