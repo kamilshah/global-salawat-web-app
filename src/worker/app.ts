@@ -74,7 +74,7 @@ export function createApp(getUser: GetUser = fromSession) {
 
   app.get('/api/entries', async (c) => {
     const { results } = await c.env.DB.prepare(
-      `SELECT e.id, e.n, e.day, g.name AS groupName FROM entry e LEFT JOIN grp g ON g.id = e.group_id
+      `SELECT e.id, e.n, e.day, CASE WHEN e.group_id IS NOT NULL AND g.id IS NULL THEN 'deleted group' ELSE g.name END AS groupName FROM entry e LEFT JOIN grp g ON g.id = e.group_id
        WHERE e.user_id = ?1 AND e.deleted = 0 AND e.day >= ?2 ORDER BY e.rowid DESC LIMIT 50`,
     ).bind(c.get('user').id, windowStart()).all();
     return c.json(results);
@@ -144,6 +144,7 @@ export function createApp(getUser: GetUser = fromSession) {
   });
 
   // Leave a group, or (admins) remove someone. What was already given stays in the group total.
+  // The last person to leave deletes the group, so an old invite link cannot bring back a group with no admin.
   app.delete('/api/groups/:id/members/:userId', async (c) => {
     const db = c.env.DB;
     const groupId = c.req.param('id');
@@ -151,13 +152,28 @@ export function createApp(getUser: GetUser = fromSession) {
     const role = await roleIn(db, groupId, c.get('user').id);
     if (!role || (target !== c.get('user').id && role !== 'admin')) return c.json({ error: 'Not found' }, 404);
     // A group with other people in it must keep an admin.
-    const res = await db.prepare(
-      `DELETE FROM member WHERE group_id = ?1 AND user_id = ?2 AND NOT (
-         role = 'admin'
-         AND (SELECT COUNT(*) FROM member WHERE group_id = ?1 AND role = 'admin') = 1
-         AND (SELECT COUNT(*) FROM member WHERE group_id = ?1) > 1)`,
-    ).bind(groupId, target).run();
-    return res.meta.changes ? c.json({ ok: true }) : c.json({ error: 'A group needs an admin' }, 409);
+    const empty = 'NOT EXISTS (SELECT 1 FROM member WHERE group_id = ?1)';
+    // One transaction, so nobody can join between the leaving and the deleting.
+    const [res] = await db.batch([
+      db.prepare(
+        `DELETE FROM member WHERE group_id = ?1 AND user_id = ?2 AND NOT (
+           role = 'admin'
+           AND (SELECT COUNT(*) FROM member WHERE group_id = ?1 AND role = 'admin') = 1
+           AND (SELECT COUNT(*) FROM member WHERE group_id = ?1) > 1)`,
+      ).bind(groupId, target),
+      db.prepare(`DELETE FROM total WHERE scope = 'g:' || ?1 AND ${empty}`).bind(groupId),
+      db.prepare(`DELETE FROM grp WHERE id = ?1 AND ${empty}`).bind(groupId),
+    ]);
+    return res!.meta.changes ? c.json({ ok: true }) : c.json({ error: 'A group needs an admin' }, 409);
+  });
+
+  // An admin can make another member an admin, who can then see members' counts (G-013).
+  app.post('/api/groups/:id/members/:userId/admin', async (c) => {
+    const db = c.env.DB;
+    const groupId = c.req.param('id');
+    if ((await roleIn(db, groupId, c.get('user').id)) !== 'admin') return c.json({ error: 'Not found' }, 404);
+    const res = await db.prepare("UPDATE member SET role = 'admin' WHERE group_id = ?1 AND user_id = ?2").bind(groupId, c.req.param('userId')).run();
+    return res.meta.changes ? c.json({ ok: true }) : c.json({ error: 'Not found' }, 404);
   });
 
   app.post('/api/groups/:id/invite', async (c) => {

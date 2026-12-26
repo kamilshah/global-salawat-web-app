@@ -70,7 +70,14 @@ export function GroupCard({ group, onChange }: { group: Group; onChange: () => v
               <li key={m.userId}>
                 <strong>{m.name}</strong>{m.role === 'admin' ? ' (admin)' : ''}: {format(m.total)}
                 <br />{m.lastDay ? `Last added ${m.lastDay}` : 'Nothing in the last month'}
-                {m.role !== 'admin' && <button onClick={() => remove(m.userId, `Remove ${m.name} from ${group.name}?`)}>Remove</button>}
+                {m.role !== 'admin' && <>
+                  <button onClick={() => run(async () => {
+                    if (!confirm(`Make ${m.name} an admin of ${group.name}? They will see each member's name and count, and can remove members.`)) return;
+                    await api(`/api/groups/${group.id}/members/${m.userId}/admin`, 'POST');
+                    await loadMembers();
+                  })}>Make admin</button>
+                  <button onClick={() => remove(m.userId, `Remove ${m.name} from ${group.name}?`)}>Remove</button>
+                </>}
               </li>
             ))}
           </ul>
@@ -81,7 +88,7 @@ export function GroupCard({ group, onChange }: { group: Group; onChange: () => v
           })}>Reset invite link</button>
         </>}
       </>}
-      <button onClick={() => remove('me', `Leave ${group.name}?`)}>Leave group</button>
+      <button onClick={() => remove('me', `Leave ${group.name}? If you are the only member, the group will be deleted.`)}>Leave group</button>
       <p role="alert">{error}</p>
     </section>
   );

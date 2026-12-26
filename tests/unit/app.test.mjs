@@ -165,3 +165,28 @@ test('a failed sign-in comes back to the app, and there are 10 minutes to finish
   assert.equal(back.status, 302);
   assert.match(back.headers.get('location') ?? '', new RegExp(`^${ORIGIN}/\\?error=`));
 });
+
+test('the last person leaving deletes the group, so its old link stops working', async () => {
+  const id = await newGroup();
+  const invite = (await groupOf(one, id)).invite;
+  const entry = { id: crypto.randomUUID(), n: 9, group: id };
+  await save(one, entry);
+  const before = (await totals(one)).global;
+  assert.equal((await call(one, 'DELETE', `/api/groups/${id}/members/me`)).status, 200);
+  assert.equal((await call(two, 'POST', `/api/invites/${invite}`, { consent: true })).status, 404);
+  assert.equal((await totals(one)).global, before);
+  const listed = await (await call(one, 'GET', '/api/entries')).json();
+  assert.equal(listed.find((e) => e.id === entry.id).groupName, 'deleted group');
+});
+
+test('G-013: only an admin can make a member an admin, and can then leave', async () => {
+  const id = await newGroup();
+  await join(two, id);
+  const promote = (by, userId) => call(by, 'POST', `/api/groups/${id}/members/${userId}/admin`);
+  assert.equal((await promote(two, 'u2')).status, 404);
+  assert.equal((await promote(one, 'nobody')).status, 404);
+  assert.equal((await promote(one, 'u2')).status, 200);
+  assert.equal((await groupOf(two, id)).role, 'admin');
+  assert.equal((await call(one, 'DELETE', `/api/groups/${id}/members/me`)).status, 200);
+  assert.equal((await groupOf(two, id)).role, 'admin');
+});
