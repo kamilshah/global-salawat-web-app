@@ -67,7 +67,10 @@ The experience should be simple for users, reliable behind the scenes and flexib
 
 ## 5. Data, privacy and retention
 
-- Current recorded decisions: accounts are for people aged 18 or over; no child accounts. A parent may count for a child using the parent's own account without creating a child profile.
+- Existing recorded G-009 says accounts are for people aged 18 or over. The Owner's preferred proposed revision is to remove the blanket 18+ restriction: people aged 13–17 may have their own accounts, subject to the assessment below; children under 13 do not have accounts and participate through a parent/guardian's own account. This proposed revision does not supersede G-009 until the Owner makes and records a formal decision.
+- For under-13 participation, the parent/guardian records the child's recitation through the adult's own account. Do not create a child login or separate child profile, or collect the child's name, date of birth or other identifying details merely to record counts.
+- Do not collect a full date of birth or identity documents. The age-entry method is unresolved: compare year of birth with an age-band declaration (under 13 / 13–17 / 18+) for necessity, accuracy, data minimisation and retention. Neither is approved for collection yet.
+- Any 13–17 account capability is conditional on the privacy and child-safety assessment, including age-appropriate privacy defaults, group visibility, contact and interaction risks, reporting/moderation, UK GDPR Article 6/9 analysis, Children's Code applicability and Online Safety Act applicability. This brief is not legal approval or implementation authorisation.
 - Recitation records linked to a person can reveal religious belief. Treat them as sensitive/special-category data.
 - Collect only what is needed for sign-in, display, group membership, counting, corrections and requested features.
 - Personal counts are visible to the individual. Group administrators may see contributions to their own group only where the member has been told and agreed. Other members and the public see totals only.
