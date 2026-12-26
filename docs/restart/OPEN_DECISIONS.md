@@ -1,0 +1,81 @@
+# Open decisions
+
+**Phase 1 restart baseline, document 7 of 7.** Labels are defined in PROJECT_HISTORY.md. Every recommendation here is **[Rec]**. **No decision below is made, and none is marked approved.** IDs use the prefix OD-R so they do not collide with the OD-1 to OD-14 list in the readiness audit (`docs/audit/open-source-readiness.md`).
+
+## 1. Decisions the Owner needs to make
+
+"Needed by" refers to the phases in RECOMMENDED_ROADMAP.md.
+
+### Product and scope
+
+| ID | Question | Options | Recommendation | Needed by | Source |
+|---|---|---|---|---|---|
+| OD-R01 | Confirm a restart from scratch, and which recorded decisions carry over | Carry G-002 to G-013 as the baseline; re-ask all; start with none | Carry G-002 to G-013, re-record each on `main` as its own row; re-ask G-014 to G-018 (OD-R15) | Phase 2 | PR 21; audit OD-10 |
+| OD-R02 | Replace G-009 (accounts 18 or over) with the 13 to 17 model, keep it, or use 18+ for a pilot only | Keep 18+; supersede for all; 18+ pilot then widen | 18+ by self-declaration for the first pilot, with the teen journey specified and gated. Record a new row that names G-009 | Phase 2 | Issue 15; issue 17; G-009 |
+| OD-R03 | First-release scope | Counter and global total only; plus intention; plus groups; all five epics | Counter, personal totals, global total, corrections, offline. Defer groups and everything else unless named indispensable | Phase 2 | Issue 17; PR 4 |
+| OD-R12 | Intention (purpose): free text, fixed choices, or none at first | Defer; fixed list; short private text | Defer to a second slice; if included, private only, short, never shown to anyone else | Phase 2 | Brief; issue 15 |
+| OD-R26 | Can someone count without signing in? | No; local only, no sync; yes, anonymous | No for the first release. Public reading of the global total needs no sign-in | Phase 2 | Older brief open question 2 |
+| OD-R17 | Languages at launch | English; English plus others | English; plan text for translation | Phase 2 | Older brief |
+| OD-R18 | Accessibility standard | WCAG 2.2 AA; lower | WCAG 2.2 AA as the target | Phase 2 | Brief principle |
+
+### Identity, privacy and legal
+
+| ID | Question | Options | Recommendation | Needed by | Source |
+|---|---|---|---|---|---|
+| OD-R04 | Sign-in method | Email link only; Google only; both | Email as the primary route (Owner direction). Decide whether Google is a second route after measuring the email limits (see cost document). Record that this changes G-003 only if Google is dropped | Phase 2, ADR-003 | G-003; issue 15 |
+| OD-R05 | Age entry | Self-declaration (checkbox or band); year of birth; none | Declaration, described honestly as unverified; store only if a need is shown | Phase 2 | Issue 15 |
+| OD-R06 | Controller and legal route | Owner personally; a new organisation; the Trust | Decide early. If personal, tell users (G-004). Buy a short legal review of L1 to L7 before real users | Phase 2 | G-004; security review |
+| OD-R11 | Visibility rules: display name; what group admins see | Names to admins only; nicknames; all-time versus window | Names visible to the person and, if groups ship, group admins only; admin figures follow the retention window | Phase 2, if groups | G-013; PR 19 5.3 |
+| OD-R23 | Real data in tests; treatment of anything already stored | Synthetic accounts only; named adult testers with a notice; none | Synthetic only until the privacy gates are met; the Owner checks whether the retired trial held real names and emails and records the outcome | Now | Issue 2; audit F-D3 |
+
+### Counting rules
+
+| ID | Question | Options | Recommendation | Needed by | Source |
+|---|---|---|---|---|---|
+| OD-R07 | Unit, caps and day boundary | One tap equals one; caps per save and per day; UTC, account zone or device zone | Cap per save and per user per day (values set after the spike); store the device's local date and zone with each entry | ADR-002 | Prototype findings |
+| OD-R08 | Retention, aggregation and deletion | Keep rows about a month then monthly totals; keep an anonymised daily global series; how long to keep operation ids | Month then monthly totals (G-005), an anonymised global series, operation ids for a fixed period with client expiry | ADR-002 | G-005; ADR review item 3 |
+| OD-R09 | Global eligibility and attribution | Count only member-entered Salawat; include admin-entered opening totals | Member-entered only; opening totals shown separately if ever allowed | ADR-002 | Epics E1.5, E1.6 |
+| OD-R10 | Correction policy | Window equal to retention; unlimited; support only | Compensating entries within the window; after it, a support route with no ledger edit | ADR-002 | G-005; brief |
+
+### Platform, cost and operations
+
+| ID | Question | Options | Recommendation | Needed by | Source |
+|---|---|---|---|---|---|
+| OD-R13 | May a paid plan or paid email be adopted if evidence requires it? | None; Workers Paid; Workers Paid plus email | Pre-authorise Workers Paid ($5 a month) if sign-in CPU needs it, with a spend cap and an alert, **not before the spike shows it is needed**. Decide email separately | Phase 3 | AGENTS.md; cost document |
+| OD-R19 | Pilot size and audience | Invite-only, capped; open | Capped invited adults, for example 500, a switch-off | Phase 3 | Cost document |
+| OD-R20 | Recovery targets (RPO and RTO) | Daily export; point-in-time restore; none | Documented daily export to a store the Owner controls and a rehearsed restore | Phase 3 | Issue 15 |
+| OD-R16 | Independent review | Human reviewer; a different-model session; same model | A human or different-model review for anything touching sign-in, sessions, deletion and privacy | Phase 3 | Audit F-G9 |
+| OD-R25 | Ramadan option | A limited adult pilot; B read-only page and demo; C defer | A only if named capacity exists by 4 January and the legal route is chosen; otherwise B or C | By 4 Jan | Issue 17 |
+
+### Content, repository and governance
+
+| ID | Question | Options | Recommendation | Needed by | Source |
+|---|---|---|---|---|---|
+| OD-R14 | Who approves religious wording and Arabic text | Owner; named scholar; none (no text in app) | A named approver before any text is typed. Until then none | Phase 2 | Brief section 8 |
+| OD-R15 | G-014 to G-018 | Accept each; re-ask each; discard | Re-ask each in a PR of its own; G-018 depends on the image rights | Phase 2 | Audit section 6 |
+| OD-R21 | Repository history, the salawat image, the project name and branding | Keep history; fresh repository; exclude the image until rights are shown | Exclude the image; decide on history now because it holds the image and conversation links; settle name and branding rights before launch | Phase 2 | G-018; audit F-A1, F-P1 |
+| OD-R22 | Immediate hygiene actions already in the audit | Do them; defer | Do them in parallel with Phase 2: confirm the Cloudflare GitHub app is removed; delete or rotate the Google OAuth client; apply the repository ruleset; turn on secret scanning, push protection and private vulnerability reporting; replace `[TBD]` contacts with a project address | Now | Audit OD-5, OD-8, OD-11, OD-14; PR 22 |
+| OD-R24 | The two older private repositories | Review them for requirements; ignore | Owner decides; if reviewed, summarise only non-sensitive facts into the baseline. This review did not read them | Phase 2 | PROJECT_HISTORY.md |
+
+## 2. Analytical assumptions made in Phase 1
+
+These let the work continue. None is an Owner decision.
+
+1. The restart is a new application. The prototype is evidence only (PR 21).
+2. Ramadan 2027 begins on 7 or 8 February 2027, as stated in issue 17.
+3. The first release is the narrow scope in issue 17, not PR 4's five epics.
+4. Decisions G-002 to G-013 stand as the Owner's stated preferences until re-recorded; G-014 to G-018 are treated as questioned, following the audit.
+5. The Owner's 26 December direction in issue 15 (minimal identity; self-declaration; age model) is the preferred direction, still Proposed.
+6. Usage figures: 10 per cent daily active (25 per cent in a Ramadan peak), 3 saves and 300 units per active user a day, 5 per cent of users register on the busiest day.
+7. Provider limits and prices are as stated in the cost document and unverified.
+8. Phase 1 reviewed the public repository only.
+
+## 3. Facts that need confirming
+
+| Fact | Why it matters |
+|---|---|
+| Whether the trial Worker, database, GitHub app and OAuth client are really gone | Exposure and any stored personal data |
+| Whether any real name or email was stored | Incident assessment (OD-R23) |
+| Whether the claimed free-tier limits and prices still hold | Cost conclusions |
+| Whether Ramadan 2027 starts on the date used | Calendar |
+| Whether CI still runs on the public repository after the billing restriction | Review gates |

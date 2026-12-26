@@ -1,0 +1,133 @@
+# Project history
+
+**Phase 1 restart baseline, document 1 of 7.** Evidence snapshot of 26 December 2026. It records what happened; it approves nothing.
+
+## Labels used in all restart documents
+
+| Label | Meaning |
+|---|---|
+| **[Fact]** | Observed in the repository, an issue, a PR or a command this review ran. Evidence is cited |
+| **[Agreed]** | A decision the Owner has stated in an attributable conversation and recorded as a row in the decision log. Where the row is not on `main`, the text says so |
+| **[Proposed]** | Suggested in a brief, plan, ADR, issue or this review. Not approved |
+| **[Unresolved]** | An open question with no recorded answer |
+| **[Rec]** | This review's recommendation. Advice only |
+| **[Assumption]** | An analytical assumption made here so work could continue. Listed in OPEN_DECISIONS.md |
+
+Provider facts (prices, free-tier limits, legal rules) that this session could not check against a primary source are marked **[unverified]**. The session's network blocked the Cloudflare documentation host, so no provider page was read.
+
+## 1. Scope and method
+
+- **[Fact]** The public repository is `kamilshah/global-salawat-web-app`. The task treats it as the historical record of the previous implementation.
+- **[Fact]** Examined: all 11 remote branches and 49 commits across them; 7 pull requests (1, 4, 18, 19, 20, 21, 22); 15 issues (2, 3, 5 to 17) and their comments; the decision log on each branch; ADR-001; the product brief and epic plan; the two audit documents; the application source, migrations and tests on the most advanced branch.
+- **[Fact]** On commit `619a48d` (branch claude/adr-001-review) this review ran `npm ci` and `npm run check`. Type check, 17 of 17 tests, docs check and privacy scan passed. This shows the prototype's own tests pass locally; it says nothing about live behaviour.
+- **[Gap]** Two older private repositories associated with the Owner's accounts exist (last pushes in March 2024 and January 2026). They were **not** inspected: the task names the public repository, and their content must not be summarised in a public PR. Whether they hold earlier requirements is unknown. See OPEN_DECISIONS.md, OD-R24.
+- **[Gap]** Cloudflare, Google and GitHub settings, the deployed test's contents and live behaviour were not visible. Provider documentation could not be read.
+
+## 2. Timeline
+
+| Date (2026) | Event | Evidence |
+|---|---|---|
+| 24 Dec | Repository created from a project template. Operating Model, Builder/Checker contracts, privacy scan and docs check arrive on `main` | `2a247db` |
+| 24 Dec | Product brief and rules proposed; decisions G-002 to G-004 (separate project, Google or emailed-link sign-in, Owner personally responsible for data) | `69c8fee`, `8dd8a06`, `f763938` |
+| 24 Dec | ADR-001 proposed: Cloudflare Workers, D1, Hono, React, Better Auth, Resend | `059aa7f` |
+| 24 Dec | G-005 to G-013: retention, groups, one group per count, children counted by a parent, 18+, AGPL-3.0, lifetime totals, "approve the stack for a small test" (G-012), admin visibility | `2cf1ebe` to `589aec6` |
+| 24 Dec | Closed test built: Google sign-in, counter, WhatsApp share; then groups, invites, admin view, corrections (G-014). Deployed to Cloudflare Workers with a D1 database | `3289282`, `20906ee`, `8d6f4e2` |
+| 25 Dec | Test extended: sign out, account deletion, 400-day sessions, group handover, image above the counter (G-015 to G-018). CPU results recorded: sign-in callback 23 ms against a 10 ms free limit | `84ead1c`, `11b4f60`, `6d3b6e8`, `04905a2`, `8030116` |
+| 25 Dec | Governance: project instructions, proposed product brief with five epics and an epic-scoped story plan (PR 4); master tracker (issue 3) | `3e0d598`, `f81b969`, `f6685cd`, `3a325c8`, `49201ec` |
+| 26 Dec | Group-admin fixes on the test branch (hand over a group, delete on last leave) | `5e50a0e` |
+| 26 Dec | Epics E0 to E4 (issues 6 to 10), ADR-001 evidence tasks (issues 11 to 16), Ramadan 2027 MVP planning issue (17) created, all labelled Proposed | issue 3 tracker |
+| 26 Dec | Age-model proposal: 13 to 17 own accounts, under-13 through a parent | `d8b494d`, issue 15 |
+| 26 Dec | Architecture review of ADR-001 (PR 18), independent audit (PR 19), open-source readiness audit (PR 20, merged to `main`), Owner-reported follow-ups (PR 22). Repository becomes public (reported by the Checker) | `3c75fe1`, `5fd830f`, `c3706c0`, `f7fe199` |
+| 26 Dec | Cloudflare trial branch retired without merging (PR 21, closed). Owner states the intent to **restart from scratch**. Trial Worker and database reported deleted by the Owner (unverified) | PR 21 body; `f7fe199` |
+
+## 3. What is on `main` today
+
+**[Fact]** `main` is at `c3706c0`. It contains:
+
+- Process: Operating Model, Builder and Checker contracts, open-source-first guidance, issue and PR templates, a ruleset file (not shown to be enforced), CI that runs the privacy scan and docs check, three guardrail tests.
+- Documents: README, AGENTS.md, CONTRIBUTING, SECURITY and Code of Conduct (contact fields still `[TBD]`), the open-source readiness audit, a status and roadmap snapshot.
+- A decision log with **one row** (G-001, with `[TBD]` fields).
+- **No application code, no migrations, no product brief, no ADR-001, no licence file.**
+
+**[Fact]** Every decision G-002 to G-018, the ADR, the brief and all application code exist only on unmerged branches.
+
+## 4. Branch inventory
+
+| Branch | Position against `main` | Content | Disposition **[Rec]** |
+|---|---|---|---|
+| main | 0 / 0 | Template, governance, audit | Keep |
+| claude/adr-001-review | 27 ahead, 7 behind | Everything in group-admin-fixes plus the ADR-001 architecture review (PR 18, base group-admin-fixes) | Keep as read-only evidence. Do not merge |
+| claude/group-admin-fixes | 25 ahead, 7 behind | Prototype with group handover and delete-on-last-leave | Keep as evidence |
+| claude/small-test | 24 ahead, 7 behind | The Cloudflare trial. Closed unmerged (PR 21). Still named as the Cloudflare production branch in the setup guide | Keep as evidence; Owner to confirm the Cloudflare link is gone |
+| claude/product-brief | 11 ahead | Brief, decisions G-002 to G-013. Ancestor of small-test | Superseded; salvage the decision text only |
+| T-1-product-governance | 7 ahead, 7 behind | PR 4: brief, epic plan, agent instructions, age-model proposal | Salvage as input to Phase 2; do not merge as is |
+| T-1-adr-001-expanded-review | equals the template commit | Empty | Housekeeping candidate |
+| docs/independent-audit-2026-12-26 | 3 ahead | PR 19 audit; Checker verdict FAIL on an earlier head, fixes made, last recheck still FAIL on two docs-check problems | Fold into this baseline; close PR 19 or finish its fixes (Owner) |
+| docs/audit-followup-2026-12-26 | 1 ahead of `main` | PR 22: Owner-reported changes after the audit | Review and merge or close (Owner) |
+| docs/open-source-readiness | merged (PR 20) | Readiness audit | Done |
+| dependabot/github_actions/actions-321546ba53 | 1 ahead | Bump setup-node (PR 1) | Low risk; Owner merge |
+
+## 5. Pull requests
+
+| PR | State | Summary | Note |
+|---|---|---|---|
+| 1 | Open | Dependabot: setup-node 7.1.0 to 7.2.0 | One-line change |
+| 4 | Open, draft | Brief, five-epic plan, instructions | CI failed on billing, not on code; evidence block is for an older SHA; its brief puts groups, custom types, shared library and Dua in the core release, which conflicts with issue 17 |
+| 18 | Open | ADR-001 architecture review, based on group-admin-fixes | AI-written, reviewed by the same model family; says so itself |
+| 19 | Open | Independent repository and deployment audit | Checker FAIL, then partial fixes, recheck still FAIL |
+| 20 | Merged | Open-source readiness audit | Checker PASS on its head |
+| 21 | Closed | Record of the trial branch | Records the restart-from-scratch intent |
+| 22 | Open, draft | Owner-reported post-audit changes | Pending |
+
+**[Fact]** Pull request CI did not start while the repository was private, because of an account billing or spending restriction (annotations on PRs 4 and 19). After the repository became public it ran and passed on PR 20 (reported by the Checker). It is not evidence that the code failed.
+
+## 6. Issues
+
+| Issue | Title (short) | State | Content |
+|---|---|---|---|
+| 2 | ADR-001 stack review | Open | Two review comments, the second correcting the first (sign-in rate limit) |
+| 3 | Master tracker | Open | Index of decisions and owner actions; never to be closed |
+| 5 | Project instructions and plan | Open | Governance task linked to PR 4 |
+| 6 to 10 | Epics E0 to E4 | Open, Proposed | Foundation; counting and global total; groups; recitation types and library; Dua requests |
+| 11 to 16 | ADR-001a to f | Open, Proposed | Provider limits; capacity model; synthetic proof of concept; count-write integrity; privacy, security, recovery; cost and alternatives |
+| 17 | Ramadan 2027 MVP | Open, Proposed | Narrow MVP, 8 to 12 person-weeks, checkpoints 4, 18, 25 January, readiness 1 February |
+
+**[Fact]** None of the 15 issues is closed and none is marked `ready`. No code issue exists.
+
+## 7. Abandoned, incomplete and conflicting work
+
+| # | Item | Type | Evidence |
+|---|---|---|---|
+| H1 | The prototype is unmerged and its trial deployment was retired | Abandoned | PR 21 |
+| H2 | G-002 to G-018 are not in the authoritative log; `main` holds G-001 with placeholders | Conflict | `docs/governance/DECISIONS.md` on `main` against the branches; audit F-G1 |
+| H3 | Age: G-008 and G-009 record "no child accounts, 18+"; the Owner's later preference is 13 to 17 own accounts and under-13 through a parent. Nothing has superseded G-009 | Conflict | Issue 15; BRIEF section 5 on T-1-product-governance |
+| H4 | Scope: PR 4 has five epics in the core release; issue 17 recommends a counter and global total only | Conflict | PR 4; issue 17 |
+| H5 | Retention G-005 is stated but not enforced: old entries are hidden, never aggregated or deleted | Incomplete | PR 19 section 5.1; this review confirmed in the source |
+| H6 | G-012 allowed synthetic data; sign-in stored real names and emails | Conflict | Issue 2 comment; audit F-D3 |
+| H7 | ADR-001 is Proposed, approved only for the small test, with its own review marking it "do not accept as written" | Incomplete | ADR-001 and the review in it |
+| H8 | PR 19 unresolved Checker FAIL; PR 4 stale evidence; PR 18 session link in its body | Incomplete | PR 19 comments; audit F-P2 |
+| H9 | Email-link sign-in was decided (G-003) but never built; no email provider configured | Incomplete | Source; audit F-D8 |
+| H10 | Nothing was ever built for: purposes/intentions, other recitation types, Surah Yasin, Khatam, offline page loading or service worker, a public global total endpoint, aggregation job | Not started | Source search on `619a48d`: no match |
+| H11 | `salawat.jpg` rights unconfirmed; image still in history | Open risk | G-018; audit F-A1; `f7fe199` |
+
+## 8. Keep, rewrite or discard
+
+| Item | Verdict **[Rec]** | Reason |
+|---|---|---|
+| Operating Model, Builder/Checker, risk tiers, decision log format | **Keep**, reconcile the decision log | Worked: the audits caught real defects. The ceremony is heavy for one Owner; revisit proportionality in Phase 2 |
+| Privacy scan, docs check, CI | **Keep** | Cheap and effective |
+| AGENTS.md hard rules (no real data, no secrets, no paid services without approval) | **Keep**; complete the `[TBD]` fields | Rules held up |
+| Decisions G-002 to G-013 | **Keep as the baseline**, re-record individually on `main` | They are the Owner's stated preferences |
+| G-014 to G-018 | **Re-ask individually** | They were scoped to a test or made by the Builder; the audit questions blanket acceptance |
+| G-009 (18+) | **Resolve explicitly** | Conflicts with the stated direction |
+| Product brief on `claude/product-brief` | **Rewrite** in Phase 2 | Group-first, WhatsApp-led; the Owner's later brief is counter-and-global-first |
+| PR 4 brief and epics | **Use as input; rewrite** | Broad; includes unapproved features |
+| ADR-001 platform choice | **Re-evaluate**, not inherit | See TECHNICAL_LEARNINGS.md |
+| Count write path (one transaction, running sums, id check) | **Discard the design; keep the lessons** | No ledger, retention conflicts with idempotency, no corrections trail |
+| Better Auth integration and its configuration | **Re-evaluate** | One CPU reading over the free limit; limiter off by default; unrequested complexity |
+| Group and admin code | **Defer; keep as reference** | Out of the proposed first release; carries privacy findings |
+| Front end counter and WhatsApp share text | **Rewrite**, keep the interaction idea | localStorage queue is not user-scoped; no offline shell |
+| Prototype tests | **Keep as test ideas** | Useful cases; rewrite against the new design |
+| Setup guide for the trial | **Discard** | Names a production branch for a test; trial retired |
+| `salawat.jpg` | **Exclude** until rights are confirmed | G-018 |
+| Repository history | **Owner decision**: keep, or start a fresh repository | History holds the image, session links and an account-linked identifier |
