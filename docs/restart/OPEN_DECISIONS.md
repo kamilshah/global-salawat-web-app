@@ -11,7 +11,7 @@
 | ID | Question | Options | Recommendation | Needed by | Source |
 |---|---|---|---|---|---|
 | OD-R01 | Confirm a restart from scratch, and which recorded decisions carry over | Carry G-002 to G-013 as the baseline; re-ask all; start with none | Carry G-002 to G-013, re-record each on `main` as its own row; re-ask G-014 to G-018 (OD-R15) | Phase 2 | PR 21; audit OD-10 |
-| OD-R02 | Replace G-009 (accounts 18 or over) with the 13 to 17 model, keep it, or use 18+ for a pilot only | Keep 18+; supersede for all; 18+ pilot then widen | 18+ by self-declaration for the first pilot, with the teen journey specified and gated. Record a new row that names G-009 | Phase 2 | Issue 15; issue 17; G-009 |
+| OD-R02 | Age model. **Current Owner direction [Direction]**: 13 to 17 may have their own accounts with age-appropriate privacy protections; under-13s take part through a parent-managed adult account, with no child account or profile; teen registration is gated on the privacy, legal and child-safety assessment and an explicit Owner decision. **Recorded decision**: G-008 and G-009 (no child accounts, 18+), on a branch only, now under reconsideration | Record the direction and supersede G-009 (teen registration still gated); keep G-009 as the rule; use an adult-only (18+) pilot as an approved fallback only | Record the direction as the preferred position and record a new row naming G-009 when the Owner decides. Specify the teen journey but do not enable it. An adult-only pilot is a **fallback that needs explicit Owner approval**, not the default. This is not authorisation to enable teen registration | Phase 2 | Issue 15; issue 17; G-009; Owner review of PR 23 |
 | OD-R03 | First-release scope | Counter and global total only; plus intention; plus groups; all five epics | Counter, personal totals, global total, corrections, offline. Defer groups and everything else unless named indispensable | Phase 2 | Issue 17; PR 4 |
 | OD-R12 | Intention (purpose): free text, fixed choices, or none at first | Defer; fixed list; short private text | Defer to a second slice; if included, private only, short, never shown to anyone else | Phase 2 | Brief; issue 15 |
 | OD-R26 | Can someone count without signing in? | No; local only, no sync; yes, anonymous | No for the first release. Public reading of the global total needs no sign-in | Phase 2 | Older brief open question 2 |
@@ -33,7 +33,7 @@
 | ID | Question | Options | Recommendation | Needed by | Source |
 |---|---|---|---|---|---|
 | OD-R07 | Unit, caps and day boundary | One tap equals one; caps per save and per day; UTC, account zone or device zone | Cap per save and per user per day (values set after the spike); store the device's local date and zone with each entry | ADR-002 | Prototype findings |
-| OD-R08 | Retention, aggregation and deletion | Keep rows about a month then monthly totals; keep an anonymised daily global series; how long to keep operation ids | Month then monthly totals (G-005), an anonymised global series, operation ids for a fixed period with client expiry | ADR-002 | G-005; ADR review item 3 |
+| OD-R08 | Retention, aggregation, deletion and anonymisation, across five categories (personal records; pseudonymised records and keys; anonymised aggregates; replay-prevention records; backups, exports and logs) | Keep per-user monthly totals; keep only global aggregates that pass the anonymity checks; coarser or delayed publication; remove a deleted person from aggregates or retain their count | Define each category and its deletion effect first (TECHNICAL_LEARNINGS.md section 3A). Do not call data anonymous until reversal, singling-out and differencing checks pass. Prefer not to create per-user monthly records after the window. **Needs independent review before any implementation** | ADR-002 | G-005 (Agreed, branch only); ADR review item 3; Owner review of PR 23 |
 | OD-R09 | Global eligibility and attribution | Count only member-entered Salawat; include admin-entered opening totals | Member-entered only; opening totals shown separately if ever allowed | ADR-002 | Epics E1.5, E1.6 |
 | OD-R10 | Correction policy | Window equal to retention; unlimited; support only | Compensating entries within the window; after it, a support route with no ledger edit | ADR-002 | G-005; brief |
 
@@ -41,6 +41,7 @@
 
 | ID | Question | Options | Recommendation | Needed by | Source |
 |---|---|---|---|---|---|
+| OD-R27 | Session length and sign-in method, independent of cost | Fixed days (7, 30, 90, 180, 400 shown in the cost document); renew on use or not; sign out on shared devices; email only or email plus Google | Decide on the security evidence (shared-device risk S8) first, then cost. **Do not choose a long session to make the free email tier work.** G-016 (400 days) is under reconsideration | Phase 2, ADR-003 | G-016; cost document section 4; security review S8 |
 | OD-R13 | May a paid plan or paid email be adopted if evidence requires it? | None; Workers Paid; Workers Paid plus email | Pre-authorise Workers Paid ($5 a month) if sign-in CPU needs it, with a spend cap and an alert, **not before the spike shows it is needed**. Decide email separately | Phase 3 | AGENTS.md; cost document |
 | OD-R19 | Pilot size and audience | Invite-only, capped; open | Capped invited adults, for example 500, a switch-off | Phase 3 | Cost document |
 | OD-R20 | Recovery targets (RPO and RTO) | Daily export; point-in-time restore; none | Documented daily export to a store the Owner controls and a rehearsed restore | Phase 3 | Issue 15 |
@@ -64,13 +65,30 @@ These let the work continue. None is an Owner decision.
 1. The restart is a new application. The prototype is evidence only (PR 21).
 2. Ramadan 2027 begins on 7 or 8 February 2027, as stated in issue 17.
 3. The first release is the narrow scope in issue 17, not PR 4's five epics.
-4. Decisions G-002 to G-013 stand as the Owner's stated preferences until re-recorded; G-014 to G-018 are treated as questioned, following the audit.
-5. The Owner's 26 December direction in issue 15 (minimal identity; self-declaration; age model) is the preferred direction, still Proposed.
+4. Decisions G-002 to G-013 stand as the Owner's recorded decisions on a branch until re-recorded on `main`, except G-008 and G-009, which are under reconsideration because of the age direction. G-014 to G-018 are treated as questioned, following the audit; G-016 is under reconsideration.
+5. The Owner's 26 December direction in issue 15 (minimal identity; self-declaration; age model) is the **current preferred direction [Direction]**. It is not approved and gives no implementation authority.
 6. Usage figures: 10 per cent daily active (25 per cent in a Ramadan peak), 3 saves and 300 units per active user a day, 5 per cent of users register on the busiest day.
 7. Provider limits and prices are as stated in the cost document and unverified.
 8. Phase 1 reviewed the public repository only.
 
-## 3. Facts that need confirming
+## 3. AGENTS.md placeholders: proposed fills for Owner approval
+
+`AGENTS.md` still has `[TBD]` fields, and the rules say any change to those instructions needs the Owner's explicit approval and takes effect only when the Owner merges it. This baseline therefore **does not edit AGENTS.md**. PR 4 proposed fills, but its Checker found that it also weakens existing rules while saying it does not, so it is not a safe vehicle. Proposal for a separate, small PR that only fills placeholders and changes no authority, lifecycle, tier or gate:
+
+| Placeholder | Proposed fill **[Proposed]** | Note |
+|---|---|---|
+| Project description | One line from the Owner's own description of the restart (counter, personal totals, public global total) and an explicit out-of-scope list from OPEN_DECISIONS.md | Owner words, not reconstructed here |
+| Tracker issue `[TBD: #n]` | Issue 3 | Issue 3 exists and is open per the Checker on PR 4 |
+| Documents table by task | Link each area to the matching document once Phase 2 ADRs exist | Depends on Phase 2 |
+| Project-specific hard rule 6 | Candidates for the Owner: no religious text typed or changed without a named approver (OD-R14); no real personal data before the privacy gates; no teen registration without the recorded decision | A new hard rule is an authority change: Owner decides |
+| Commands | Add dev, build, type check and lint when an application exists | None exist now |
+| Stop-and-ask areas | Candidates: religious content; age and child-safety features; changes to deletion or retention | Owner decides |
+
+| ID | Question | Recommendation |
+|---|---|---|
+| OD-R28 | Approve the placeholder fills above, or choose another route | A separate placeholders-only PR, reviewed by a Checker, after the Owner approves each fill |
+
+## 4. Facts that need confirming
 
 | Fact | Why it matters |
 |---|---|

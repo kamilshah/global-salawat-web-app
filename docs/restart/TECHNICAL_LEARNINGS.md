@@ -30,7 +30,7 @@
 - Saves are validated to 1 to 100,000 units each, with no per-user or per-day limit; 50 saves of 100,000 were all accepted (Checker probe, PR 19).
 - The "day" is the server's UTC date.
 - Retention (G-005) is not enforced: entries older than the window are hidden from the list but kept.
-- Account deletion removes personal rows; global and group totals keep their counts. A save in flight during deletion can leave a row for a deleted user (reproduced by a second session, issue 2).
+- Account deletion removes personal rows; global and group totals keep their counts. That retention was not shown to be unlinkable (see section 3A). A save in flight during deletion can leave a row for a deleted user (reproduced by a second session, issue 2).
 
 **[Rec]** Replace this with a **ledger and derived counters** design, to be settled in an ADR before any code:
 
@@ -38,12 +38,55 @@
 2. Idempotency key is **(user id, client operation id)**, unique. A request with the same key and the same body returns the original result; the same key with a different body returns a conflict.
 3. Corrections are new rows with negative units that point to the original. Never edit or hide the original.
 4. Derived counters (user per day, user lifetime, group, global) change in the same transaction as the ledger insert, and a reconciliation query can recompute them from the ledger.
-5. Keep idempotency keys for a fixed period (for example 30 days), and make the client discard operations older than that, so a late replay is rejected rather than recounted. This separates "keep personal detail for a month" (G-005) from "never count twice".
-6. Aggregation: roll individual rows into per user per type per month totals after the window, plus an **anonymised** daily global series, so a global figure survives deletion of a person. The exact design is an Owner and privacy decision (OD-R08).
+5. Keep idempotency keys (these are personal while they contain a user id, category 4 in section 3A) for a fixed period (for example 30 days), and make the client discard operations older than that, so a late replay is rejected rather than recounted. This separates "keep personal detail for a month" (G-005) from "never count twice".
+6. Aggregation: after the window, roll individual rows into aggregates so that a global figure can survive deletion of a person. **Do not assume** that per-user monthly totals or a daily global series are anonymous: see section 3A, which defines five categories, how deletion affects each, and the tests an aggregate must pass before it is called anonymous. The exact design is an Owner and privacy decision (OD-R08) and needs independent review before it is implemented.
 7. Server limits: per save, per user per day, per minute; sanity checks on rate of units per second.
 8. Authorisation is checked **inside** the write (membership at write time), so a deletion or a group exit cannot race the save.
 
 **[Unresolved]** A single global counter row is a hot spot. At a modelled 31 to 60 saves a second at 1 million registered users in a Ramadan peak, one D1 database serialises writes. **[Rec]** keep the design that updates a small number of rows per save and load-test it (issues 13 and 14); if needed, batch client side and increment the global counter in coalesced steps, or move the counters to a coordinating component. Do not choose the component before measuring.
+
+## 3A. Deletion, aggregation and anonymisation: what must be defined
+
+**Status: [Unresolved] and [Rec].** This section states what the design must define and where the earlier text over-claimed. **Nothing here may be implemented until the design and its privacy implications have been independently reviewed** (OD-R08, OD-R16). It is not a legal conclusion: whether any retained data is anonymous or personal is a question for a qualified adviser (security review L3, L8).
+
+**Correction to earlier wording.** Item 6 above and the product baseline said that monthly totals "keep counts without a name" and that a global series is "anonymised". That is not demonstrated. A monthly total kept **per user** is linked to the user for as long as the user identifier is kept, so it is personal data, not an anonymous aggregate. Data should be called anonymous only where the design shows it cannot be linked back to a person, reversed, or used to single one out, taking into account the other data held and what an observer could learn.
+
+### The five categories
+
+| # | Category | Examples in this design | Identifies a person? | On account deletion **[Rec]** | Open question |
+|---|---|---|---|---|---|
+| 1 | **Personal contribution records** | Ledger rows with user id, units, time, optional intention; per-user daily and lifetime counters | Yes: directly linked to the account, and a count of religious recitations is potentially special-category data | Delete (or irreversibly unlink) in the same operation as the account, including any in flight (the prototype's save-during-deletion race must be closed in the write transaction) | Whether to keep any row for a short period for abuse or legal reasons, and for how long |
+| 2 | **Pseudonymised records and linkage keys** | Per-user monthly totals after the retention window; the user id, an internal key or hash used to join records; an anonymised-looking id that can be matched back | Yes, **personal data**: a pseudonym is reversible while the key or the original id exists | Delete the user id and every key that can link the record to a person; after that, treat the record as category 3 only if the checks below hold | Whether per-user monthly totals are needed at all. If they are not, do not create them |
+| 3 | **Genuinely anonymised aggregates** | Global total and global daily or monthly series; counts across many people with no per-person link | Only if the design demonstrates it | Retain **only if** the checks below pass; otherwise treat as personal data and delete or coarsen | Minimum group size, the granularity of the series, and the singling-out test |
+| 4 | **Idempotency and replay-prevention records** | (user id, client operation id) pairs and their outcomes | Yes while they contain a user id | Delete with the account. After the expiry period they are not needed; clients must discard older operations so a late replay is rejected, not recounted | The fixed expiry period; behaviour of a replay that arrives after expiry |
+| 5 | **Backups, exports and logs** | Database backups, point-in-time restore, weekly exports, operational logs | Yes: they hold categories 1, 2 and 4 until they expire | Deletion propagates only by **expiry**, unless the provider can delete a record from a backup. Define the maximum life of each copy and how a restored database is re-purged against a deletion list before use | The actual backup retention and whether a deletion list can be held without keeping personal data |
+
+### Checks before anything is called anonymous
+
+For category 3 data the design must answer, with evidence:
+
+1. **Reversal.** Can anyone, with the database or with the database plus other data the project holds, recompute a person's contribution from the aggregates?
+2. **Singling out.** Does any published or retained figure rest on so few people that one person's contribution is visible (for example a global figure on a quiet day, or a small bucket)? State a minimum number of contributors per published figure, or publish at a coarser granularity.
+3. **Differencing.** If the public total is readable repeatedly, can an observer take the difference between two readings, or between the total before and after a deletion, and learn an individual's amount? Coarser or delayed publication, or noise, are options to evaluate.
+4. **Residual links.** Do category 2, 4 or 5 data, or logs, still join to the aggregate? Is the deleted person's total removed from the aggregate (changing history) or retained (a figure that includes their count)? The Owner and an adviser must choose; either has consequences for the global total's integrity and for erasure.
+5. **Change over time.** Retaining a person's contribution inside a total after deletion is a decision about retention, not proof that the total is anonymous.
+
+### Effect of account deletion by category (summary)
+
+| Category | Deleted | Retained | Retained only if |
+|---|---|---|---|
+| 1 Personal records | Yes | No | Not retained |
+| 2 Pseudonymised records and keys | Yes (the keys); records become category 3 or are deleted | Only as category 3 | The checks above pass |
+| 3 Anonymised aggregates | Not deleted | Yes | The checks above pass |
+| 4 Replay records | Yes | No | Not retained |
+| 5 Backups, exports, logs | By expiry | Until expiry | The expiry period and re-purge procedure are specified |
+
+### Consequences for the earlier design items
+
+- Item 6 (aggregation) is **not** settled. Prefer to design so that no per-user monthly record is created after the window, and keep only global aggregates that meet the checks, rather than keeping per-user monthly totals and relying on removal of the name.
+- G-005 (individual rows about a month, then monthly totals) was recorded before this analysis. It is **[Agreed]** on a branch and is silent on these points; the Owner may wish to re-record it with them.
+- Reconciliation (R9) proves the personal and global totals against **accepted entries** inside the retention window. After aggregation, reconciliation can only prove that aggregates equal the sum of what was aggregated, not re-derive it per person. State that limit in the design.
+- A deletion test belongs in the first spike: delete a synthetic account during a save, after aggregation, and after a restore, and show that nothing links back.
 
 ## 4. Offline synchronisation
 

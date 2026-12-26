@@ -54,7 +54,7 @@ Optional only if the gates pass: intention (R13), then groups (R14, R15).
 
 ### Phase 5: Hardening and pilot
 
-Independent security and privacy review, restore rehearsal, accessibility check, abuse and quota drills, Checker sign-off on the release candidate, Owner go or no-go, then a **limited pilot**: invited adults, capped number, a way to switch it off.
+Independent security and privacy review, restore rehearsal, accessibility check, abuse and quota drills, Checker sign-off on the release candidate, Owner go or no-go, then a **limited pilot**: invited adults, capped number, a way to switch it off. The adult-only limit is a **fallback pilot scope that needs explicit Owner approval**, not a decision: the Owner's current direction is that 13 to 17 may have their own accounts once the assessment is complete and an explicit decision is recorded (OD-R02).
 
 ### Phase 6 onwards: fast follows
 
@@ -78,7 +78,7 @@ Planning figures **[Assumption]**; the capacity is unknown.
 
 | Option | Description | Risk |
 |---|---|---|
-| A. Limited adult pilot during Ramadan | Counter, personal totals and global total only; invited adults, a capped number; no groups, no free text | Needs the legal route chosen early; tight schedule; still needs the full integrity and privacy gates |
+| A. Limited adult pilot during Ramadan (fallback scope; needs explicit Owner approval) | Counter, personal totals and global total only; invited adults, a capped number; no groups, no free text | Needs the legal route chosen early; tight schedule; still needs the full integrity and privacy gates |
 | B. Public read-only Global Salawat page plus a synthetic demo | Shows the idea and the total of seeded or manual data; no accounts | Does not test real counting; a displayed total with no real source must be labelled |
 | C. Defer to after Ramadan 2027 | Do it properly; set a later date in Phase 2 | Misses the highest-demand month |
 

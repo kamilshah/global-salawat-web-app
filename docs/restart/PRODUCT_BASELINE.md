@@ -1,6 +1,18 @@
 # Product baseline
 
-**Phase 1 restart baseline, document 2 of 7.** Labels are defined in PROJECT_HISTORY.md. Nothing here is approved unless marked **[Agreed]**, and an **[Agreed]** row that is not on `main` is called out.
+**Phase 1 restart baseline, document 2 of 7.** Labels are defined in PROJECT_HISTORY.md. Nothing here is approved unless marked **[Agreed]**, and an **[Agreed]** row that is not on `main` is called out. A **[Direction]** is the Owner's current preference and is not implementation authority; an **[Under reconsideration]** decision is not an established basis; everything marked **[Rec]** is this review's advice.
+
+**Status of the sources, in one place**
+
+| Source | Status |
+|---|---|
+| G-001 (on `main`) | [Agreed], with `[TBD]` fields still open |
+| G-002 to G-013 (unmerged branches only) | [Agreed] as recorded, not yet re-recorded on `main` |
+| G-008, G-009 (no child accounts; accounts 18 or over) | [Agreed] on a branch; **[Under reconsideration]** because of the Owner's current direction on age |
+| G-014 to G-018 | Questioned by the audit; re-ask individually. G-016 (400-day session) is **[Under reconsideration]** |
+| Issue 15 identity and age direction | **[Direction]**, 26 December |
+| Issue 17 narrow MVP | [Proposed] (a planning recommendation) |
+| The brief and epics in PR 4 | [Proposed]; PR 4 has a Checker FAIL |
 
 ## 1. Product in one paragraph
 
@@ -32,28 +44,30 @@ This is the reconstruction **[Rec]** to take into Phase 2. Priority: M must, S s
 
 | ID | Requirement | Priority | Basis |
 |---|---|---|---|
-| R1 | Sign up and sign in by email, with a user-chosen display name | M | Owner direction (issue 15); G-003 allows Google too |
-| R2 | Age self-declaration at sign-up, no date of birth, no documents | M | Issue 15 direction |
-| R3 | Tap counter for Salawat; manual number entry | M | Brief; issue 17 |
-| R4 | Personal daily and lifetime totals | M | Brief; G-011 |
-| R5 | Public Global Salawat total, readable without signing in | M | Brief |
-| R6 | Server-authoritative saves with client operation ids; retries never double count | M | Brief; issue 17 |
-| R7 | Offline: counts queue on the device, show as pending until confirmed, sync later; queue belongs to one user | M | Brief; prototype defect |
-| R8 | Correct a contribution with a traceable compensating entry | M | Brief; issue 17 |
-| R9 | Reconciliation: personal, group and global totals prove against accepted entries and corrections | M | Epic E1.7 |
-| R10 | Delete account; totals keep counts without a name | M | G-015 (branch only), UK GDPR |
-| R11 | Privacy notice and just-in-time explanations | M | Brief section 5 |
-| R12 | Abuse limits: per-save, per-user per-day and rate limits | M | Prototype accepted 50 saves of 100,000 |
-| R13 | Optional short intention on a count, private by default | S | Brief. Defer if schedule is tight, because it adds free text |
-| R14 | Groups: create, join by invite, group total, one group per count | S | G-006, G-007. Issue 17 says defer unless indispensable |
-| R15 | Group admin sees member contributions after the member agrees | S, only with R14 | G-013 (branch only) |
+| R1 | Sign up and sign in by email, with a user-chosen display name | M | **[Direction]** (issue 15); G-003 (Agreed, branch only) allows Google too |
+| R2 | Age self-declaration at sign-up, no date of birth, no documents | M | **[Direction]** (issue 15). Declaration is unverified and must be described that way |
+| R3 | Tap counter for Salawat; manual number entry | M | [Proposed] brief; issue 17 |
+| R4 | Personal daily and lifetime totals | M | [Proposed] brief; G-011 (Agreed, branch only: lifetime) |
+| R5 | Public Global Salawat total, readable without signing in. **An aggregate-only read surface**: it returns only the aggregate figure (and optionally when it was last updated). It must never expose personal contribution records, user or account information, display names, per-user or per-group figures, or anything from which an individual's contributions can be derived | M | [Proposed] brief; the privacy constraint is this review's requirement **[Rec]** |
+| R6 | Server-authoritative saves with client operation ids; retries never double count | M | [Proposed] brief; issue 17 |
+| R7 | Offline: counts queue on the device, show as pending until confirmed, sync later; queue belongs to one user | M | [Proposed] brief; prototype defect |
+| R8 | Correct a contribution with a traceable compensating entry | M | [Proposed] brief; issue 17 |
+| R9 | Reconciliation for the first release: **personal** totals and the **global** aggregate prove against accepted entries and corrections. No group figure exists in the first release, so none is reconciled | M | Epic E1.7, narrowed here **[Rec]** |
+| R9b | Group reconciliation: group totals prove against accepted entries. **Only if** an approved group scope exists; it depends on R14 and is not part of the first release | S, only with R14 | Epic E1.7; depends on an Owner decision on group scope |
+| R10 | Delete account. What happens to each category of stored data (personal records, pseudonymised records and linkage keys, anonymised aggregates, replay-prevention records, backups and exports) is specified in TECHNICAL_LEARNINGS.md section 3A. Retained totals are **not** called anonymous unless the design shows they cannot be linked back or singled out | M | G-015 (re-ask; branch only); UK GDPR questions in the security review. Design needs independent review before any build |
+| R11 | Privacy notice and just-in-time explanations | M | [Proposed] brief section 5 |
+| R12 | Abuse limits: per-save, per-user per-day and rate limits | M | Prototype accepted 50 saves of 100,000 [Fact] |
+| R13 | Optional short intention on a count, private by default | S | [Proposed] brief. Defer if schedule is tight, because it adds free text |
+| R14 | Groups: create, join by invite, group total, one group per count | S, **deferred by default**: not a dependency of any M requirement | G-006, G-007 (Agreed, branch only). Issue 17 says defer unless indispensable. Needs an approved group scope first |
+| R15 | Group admin sees member contributions after the member agrees | S, only with R14 | G-013 (Agreed, branch only) |
 | R16 | WhatsApp share of a total as text, no automation | C | ADR-001; brief |
 | R17 | Public group discovery, group recitation types, shared library, audio | X | Issue 17 defers |
 | R18 | Dua requests | X | Needs moderation; issue 17 defers |
 | R19 | Surah Yasin; Quran Khatam | X for the first release; fast follows | Preferences P11 |
 | R20 | Chat, comments, feed, leaderboards, donations, reminders by message | X | Brief section 8 |
-| R21 | Under-13: no account; a parent counts on their own account | M, as copy and flow rules only | G-008; issue 15 |
-| R22 | 13 to 17 own accounts | **Gated**: not before the child-safety assessment and an Owner decision superseding G-009 | Issue 15, issue 17 |
+| R21 | Under-13: no separate account or profile; participation is through a **parent-managed adult account**. The flow must not ask for a child's name or details | M, as copy and flow rules only | G-008 (Agreed, branch only; consistent); issue 15 **[Direction]** |
+| R22 | 13 to 17 may have their own accounts, with age-appropriate privacy protections (high privacy defaults, minimal data, no direct messaging, no public profile) | **Gated**: teen registration is **not** enabled until the privacy, legal and child-safety assessment is complete **and** the Owner records an explicit decision superseding G-009. This row is **not** authorisation to enable it | Issue 15 and the Owner review of PR 23 **[Direction]**; issue 17 |
+| R22a | Fallback: an **adult-only (18+) pilot** | Retained only as a fallback; needs explicit Owner approval before use. It is not the default | G-009 (under reconsideration); issue 17 |
 
 ## 4. Definitions the Owner must settle
 
@@ -61,7 +75,7 @@ This is the reconstruction **[Rec]** to take into Phase 2. Priority: M must, S s
 
 1. **What counts as a Salawat unit.** One tap equals one salawat? Does a manual entry have a cap per entry and per day? (The prototype capped each save at 100,000 and nothing else.)
 2. **Day boundary.** The prototype used the server's UTC date. A person in Indonesia or the United States will see a "day" that differs from theirs. Options: device local time recorded with each entry; account time zone; UTC with disclosure.
-3. **Global eligibility.** Personal and group counts both feed the total. Do admin-entered opening totals count? Does a deleted account's history remain? **[Rec]** exclude opening totals from the global figure unless separately approved, because they cannot be checked and may duplicate member entries.
+3. **Global eligibility.** In the first release only personal, member-entered Salawat feeds the global total. Whether admin-entered opening totals (a group feature) would ever count, and whether a deleted account's history remains in aggregates, are open (see TECHNICAL_LEARNINGS.md section 3A). **[Rec]** exclude opening totals from the global figure unless separately approved, because they cannot be checked and may duplicate member entries.
 4. **Correction window.** G-005 limits corrections to about a month. Does a correction after aggregation exist at all?
 5. **Intention.** Free text or fixed choices? Who can see it? Is it kept after the count?
 6. **Name display.** Who sees a display name, and is it ever shown publicly?

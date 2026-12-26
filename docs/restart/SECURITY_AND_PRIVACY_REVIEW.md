@@ -17,9 +17,9 @@
 | No real-world identity verification, no documents, no proof of address, no legal name, no date of birth by default | **[Proposed]**, same | Issue 15 |
 | Email control proves a login channel only, not a person | **[Proposed]**, same | Issue 15 |
 | Age by simple self-declaration | **[Proposed]** | Issue 15 |
-| 13 to 17 own accounts; under-13 through a parent's account; no child profile | **[Proposed]**; conflicts with G-009 | Issue 15; PR 4 brief section 5 |
-| Accounts 18 or over | **[Agreed]** (branch only), not superseded | G-009 |
-| Children have no accounts; a parent counts for them | **[Agreed]** (branch only) | G-008 |
+| 13 to 17 may have their own accounts with age-appropriate privacy protections; under-13s through a parent-managed adult account, no child account or profile | **[Direction]** (the Owner's current preferred direction); **not approved** and does not supersede G-009; gated on the assessment and an explicit decision | Issue 15; PR 4 brief section 5; Owner review of PR 23 |
+| Accounts 18 or over | **[Agreed]** (branch only), not yet superseded; **[Under reconsideration]** | G-009 |
+| Children have no accounts; a parent counts for them | **[Agreed]** (branch only); consistent with the under-13 direction | G-008 |
 
 **[Rec]** The minimal model is sound and should stay. Two honest limits to put in the privacy notice: a display name is unverified, and a declared age is not verified age. A declared age band will not stop a determined child; this is a risk to accept knowingly, not a control.
 
@@ -31,11 +31,11 @@
 | Display name | Show the person their own name; group admins (if groups) | Personal, unverified | Yes (may be a nickname) | As above |
 | Age band or declaration | Eligibility | Personal | Yes | **[Unresolved]** whether the answer is stored or only checked once |
 | Session record | Stay signed in | Security | Yes | Until sign-out or expiry; prototype stored no IP address or device string |
-| Contributions (ledger) | Counting, corrections, totals | **Special category** if linked to a person (religious belief) | Yes | Individual rows about a month, then monthly totals (G-005); anonymised global series |
+| Contributions (ledger) | Counting, corrections, totals | **Special category** if linked to a person (religious belief) | Yes | Individual rows about a month (G-005, Agreed on a branch), then aggregates. What is kept after that, whether it is personal or anonymous, and how deletion affects it are **[Unresolved]**: see TECHNICAL_LEARNINGS.md section 3A |
 | Intention | Optional purpose | Possibly special category free text | No | **[Unresolved]** |
 | Consents and notices shown | Evidence | Personal | If groups | With account |
 | Operational logs | Errors, abuse | Personal if IP | Minimal | Short, **[Unresolved]** |
-| Backups and exports | Recovery | All of the above | Yes | **[Unresolved]**; must cover deleted users |
+| Backups and exports | Recovery | All of the above | Yes | **[Unresolved]**; deletion reaches them only by expiry unless specified otherwise (TECHNICAL_LEARNINGS.md section 3A) |
 
 Not collected, and to stay that way unless a separate decision is made: legal name, date of birth, address, telephone, location, device identifiers, contacts, photos, third-party profile data and Google tokens (the prototype discarded these at write).
 
@@ -52,7 +52,7 @@ Every row is **[Unresolved]** and none is answered by this review.
 | L5 | Does the Children's Code (age-appropriate design) apply, given that 13 to 17 are intended users? | Sets privacy-by-default, minimisation, nudges, profiling duties |
 | L6 | Does the Online Safety Act apply? It depends on features. A counter alone may not be in scope; groups with shared names, public groups, free-text intentions or Dua requests may be | Duties on illegal content, children's risk assessment, reporting |
 | L7 | Parental authorisation for under-18s: needed for any specific processing? The UK age of consent for information society services is 13 under the Data Protection Act 2018 (verify). This differs from a blanket rule for all under-18s | Shapes the 13 to 17 journey |
-| L8 | Retention: exact window (G-005 says about a month), aggregation level, treatment of backups and logs | Needed before any implementation |
+| L8 | Retention: exact window (G-005 says about a month), aggregation level, whether any retained aggregate is anonymous or personal (TECHNICAL_LEARNINGS.md section 3A), treatment of backups and logs | Needed before any implementation |
 | L9 | Data subject rights process: access, rectification, erasure, restriction, objection, portability; how identity is checked without collecting identity | Must exist before real users |
 | L10 | Processors and transfers: Cloudflare, an email provider, any monitoring provider; contract terms on the free plan; international transfer mechanism; processing location versus storage region | The `eu` D1 setting covers storage only |
 | L11 | Breach detection, record keeping and notification path for a single-person operation | The Owner is on call by default |
@@ -64,9 +64,9 @@ Every row is **[Unresolved]** and none is answered by this review.
 
 ## 3. Age and child safety
 
-**[Fact]** Three positions exist and none supersedes another: G-008 and G-009 (no child accounts; 18+) are the only recorded decisions; the proposal removes the 18+ rule for 13 to 17; issue 17 says teenage registration must not start until the assessment in issue 15 is complete, and that any adult-only pilot needs an explicit Owner decision.
+**[Fact]** Three positions exist and none supersedes another yet. G-008 and G-009 (no child accounts; 18+) are the only **recorded** decisions, on a branch. The Owner's **current preferred direction [Direction]** is: 13 to 17 may have their own accounts with age-appropriate privacy protections; under-13s take part through a parent-managed adult account, with no separate child account or profile; teen registration stays gated on completion of the relevant privacy, legal and child-safety assessment and an explicit Owner decision. Issue 17 says teenage registration must not start until the assessment in issue 15 is complete, and that any adult-only pilot needs an explicit Owner decision.
 
-**[Rec]** Treat the first pilot as **18+ by self-declaration** unless the Owner decides otherwise, because that is the only position that is recorded, and describe it honestly as a declaration. Specify, but do not enable, the 13 to 17 journey. Do not silently adopt the adult-only rule or the teen rule.
+**[Rec]** Record the Owner's direction as the current preferred direction and distinguish it from the older recorded decision (G-009, **[Under reconsideration]**). **Specify, but do not enable, the 13 to 17 journey.** An adult-only (18+) pilot remains available only as a **fallback that needs explicit Owner approval**; this review does not select it. This is not authorisation to enable teen registration, and it does not adopt either rule silently.
 
 | Feature | Child-safety view **[Rec]** | Gate |
 |---|---|---|
@@ -90,7 +90,7 @@ All findings are from source reading or local synthetic probes. None was observe
 | S5 | Entry id reuse by another user returns success silently | Medium | Probe (PR 19) | Idempotency scoped to the user; conflict response |
 | S6 | Group admin view exposed all-time member totals, beyond G-013 | Medium | PR 19 section 5.3 | Match the visibility rule or change the rule |
 | S7 | A save during account deletion can leave a record for a deleted user | Medium | Reproduced by a second session (issue 2) | Check membership and user in the write transaction |
-| S8 | 400-day sessions on a shared device | Medium | G-016 reconfirmed; risk not assessed | Explicit sign-out, session list and revoke, device warning |
+| S8 | 400-day sessions on a shared device (G-016, **[Under reconsideration]**) | Medium | Source; risk not assessed | Explicit sign-out, session list and revoke, device warning |
 | S9 | Invite codes are permanent bearer links with no expiry | Low to Medium | Source | Expiry and revoke |
 | S10 | No security headers or content security policy set | Medium | Source; ADR review item 6 | Set and test |
 | S11 | Writes are protected by an Origin check only | Low | Source | Keep, add SameSite cookies and a CSRF review |
@@ -141,4 +141,4 @@ Allow-list default that admits nobody if empty; Google tokens, IP and device str
 
 ## 8. Verdict
 
-**[Rec]** The minimal identity model is viable. The prototype's data protection position was not adequate for real users (ADR review: FAIL), mainly because the legal basis, processor position, retention, backups and age model are undecided. None of that blocks Phase 2, which is where the Owner decides it. All of it blocks real users.
+**[Rec]** The minimal identity model is viable. The prototype's data protection position was not adequate for real users (ADR review: FAIL), mainly because the legal basis, processor position, retention, deletion and anonymisation design, backups and age model are undecided. None of that blocks Phase 2, which is where the Owner decides it. All of it blocks real users.
