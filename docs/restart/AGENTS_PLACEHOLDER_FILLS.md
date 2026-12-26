@@ -18,6 +18,8 @@ Replace `Issue [TBD: #n]` with `Issue #3`. Issue 3 exists and is open (confirmed
 
 ## 3. Documents for the task (section 1 table)
 
+**Note for the Owner:** this makes documents that are still Proposed required reading for agents. Approve it knowingly, and only once the baseline is merged.
+
 Replace the `[TBD: area]` row with these rows. They point at the Phase 1 baseline, which is itself [Proposed] until the Owner accepts it:
 
 | Task | Read |
@@ -47,7 +49,7 @@ Replace `[TBD: project rules, for example tenant isolation, religious or legal t
 
 6a. **Religious text:** do not type, translate, transliterate, reorder or alter any religious text or recitation wording. It enters the project only from an approver the Owner names, with the source recorded (OD-R14).
 6b. **Public total:** the public global total is an aggregate-only read surface. It never returns personal contribution records, account information, display names or per-person or per-group figures.
-6c. **Age gating:** do not enable registration for anyone under 18 until the Owner has recorded a decision that supersedes G-009 and the child-safety assessment is complete.
+6c. **Age gating:** do not enable registration for anyone under 18 until the Owner has recorded a decision that supersedes G-009 and the child-safety assessment is complete. Even then, no account is created for anyone under 13: under-13s take part only through a parent-managed adult account.
 6d. **No anonymity claims:** do not describe stored data as anonymous unless the design shows it cannot be linked back, reversed or used to single out a person (`docs/restart/TECHNICAL_LEARNINGS.md` section 3A).
 
 Basis: Owner review of PR 23; `docs/restart/SECURITY_AND_PRIVACY_REVIEW.md` sections 1 and 3. Rule 6c reflects the Owner's current direction that teen registration is gated; the Owner may phrase it differently.

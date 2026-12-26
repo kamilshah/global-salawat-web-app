@@ -159,5 +159,5 @@ For category 3 data the design must answer, with evidence:
 
 1. Settle the ledger ADR (accounting, idempotency, corrections, retention, deletion).
 2. Settle the sign-in ADR with measured CPU for each step.
-3. Prove both with a synthetic-data spike inside the existing G-012 authority, including 500 concurrent saves, replays after purge, deletion during a save, and reconciliation.
+3. Prove both with a synthetic-data spike, including 500 concurrent saves, replays after purge, deletion during a save, and reconciliation. **This needs a new Owner decision (OD-R29):** G-012 (branch only) approved only a bare sign-in page and counter to measure the free CPU limit, and G-014 was needed to widen it.
 4. Decide environments and release flow.

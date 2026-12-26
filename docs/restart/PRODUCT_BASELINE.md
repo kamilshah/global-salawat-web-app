@@ -45,7 +45,7 @@ This is the reconstruction **[Rec]** to take into Phase 2. Priority: M must, S s
 | ID | Requirement | Priority | Basis |
 |---|---|---|---|
 | R1 | Sign up and sign in with an email address and a user-chosen display name | M | Minimal identity is **[Direction]** (issue 15). Email as the *method* is **[Proposed]**: issue 15 names no method and G-003 (Agreed, branch only) allows Google too (OD-R04) |
-| R2 | Age self-declaration at sign-up, no date of birth, no documents | M | **[Direction]** (issue 15). Declaration is unverified and must be described that way |
+| R2 | Age: no date of birth and no documents. **Whether and how age is collected is not decided.** Issue 15 compares an age-band declaration (under 13, 13 to 17, 18 or over) with year of birth, and says not to collect either until the assessment explains why it is necessary and the Owner approves. Until then no age field is built. Any declaration must be described as unverified | M for the decision, not the field | **[Direction]** (issue 15). Declaration is unverified and must be described that way |
 | R3 | Tap counter for Salawat; manual number entry | M | [Proposed] brief; issue 17 |
 | R4 | Personal daily and lifetime totals | M | [Proposed] brief; G-011 (Agreed, branch only: lifetime) |
 | R5 | Public Global Salawat total, readable without signing in. **An aggregate-only read surface**: it returns only the aggregate figure (and optionally when it was last updated). It must never expose personal contribution records, user or account information, display names, per-user or per-group figures, or anything from which an individual's contributions can be derived | M | [Proposed] brief; the privacy constraint is this review's requirement **[Rec]** |

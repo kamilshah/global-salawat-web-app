@@ -29,9 +29,9 @@
 |---|---|---|---|---|
 | Email address | Sign-in channel; sign-in links | Personal | Yes | Life of account; deleted with it |
 | Display name | Show the person their own name; group admins (if groups) | Personal, unverified | Yes (may be a nickname) | As above |
-| Age band or declaration | Eligibility | Personal | Yes | **[Unresolved]** whether the answer is stored or only checked once |
+| Age band or declaration | Eligibility | Personal | **Not decided**: issue 15 says not to collect an age band or year of birth until the assessment explains why and the Owner approves | **[Unresolved]** whether it is collected at all, and whether stored or only checked once |
 | Session record | Stay signed in | Security | Yes | Until sign-out or expiry; prototype stored no IP address or device string |
-| Contributions (ledger) | Counting, corrections, totals | **Special category** if linked to a person (religious belief) | Yes | Individual rows about a month (G-005, Agreed on a branch), then aggregates. What is kept after that, whether it is personal or anonymous, and how deletion affects it are **[Unresolved]**: see TECHNICAL_LEARNINGS.md section 3A |
+| Contributions (ledger) | Counting, corrections, totals | Treated as **special category** (religious belief) if linked to a person: a working assumption, as issue 15 says such data may reveal religious belief, to be confirmed by an adviser | Yes | Individual rows about a month (G-005, Agreed on a branch), then aggregates. What is kept after that, whether it is personal or anonymous, and how deletion affects it are **[Unresolved]**: see TECHNICAL_LEARNINGS.md section 3A |
 | Intention | Optional purpose | Possibly special category free text | No | **[Unresolved]** |
 | Consents and notices shown | Evidence | Personal | If groups | With account |
 | Operational logs | Errors, abuse | Personal if IP | Minimal | Short, **[Unresolved]** |

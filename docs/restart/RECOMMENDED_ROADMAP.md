@@ -17,7 +17,7 @@
 
 | Step | Output | Depends on |
 |---|---|---|
-| 2.1 Reconcile governance | G-002 to G-013 re-recorded on `main` one by one; G-014 to G-018 re-asked; G-009 superseded or confirmed | OD-R01, OD-R02, OD-R15 |
+| 2.1 Reconcile governance | G-002 to G-013 re-recorded on `main` one by one (G-008 and G-009 follow OD-R02 instead); G-014 to G-018 re-asked; G-009 superseded or confirmed | OD-R01, OD-R02, OD-R15 |
 | 2.2 Choose the first-release scope | One page: must, defer, exclude | OD-R03 |
 | 2.3 Settle identity and age | Sign-in method; age declaration; 13 to 17 rule | OD-R04, OD-R05 |
 | 2.4 Settle counting rules | Unit, caps, day boundary, global eligibility, corrections, retention | OD-R07 to OD-R10 |
@@ -28,7 +28,7 @@
 
 ### Phase 3: Technical foundations (can overlap the end of Phase 2)
 
-Evidence tasks inside the existing G-012 authority only (synthetic data, no spend, no production):
+Evidence tasks that **need a new Owner decision before they start** (OD-R29). The existing G-012 (on a branch only) approved a bare sign-in page and counter on the ADR-001 stack to measure the free CPU limit, with synthetic data; G-014 was needed to widen it. It does not cover a ledger spike, so nothing below may be built until the Owner approves it. When approved: synthetic data only, no spend, no production:
 
 1. **ADR-002 Counting ledger** (accounting, idempotency, corrections, retention, deletion, reconciliation).
 2. **ADR-003 Sign-in** (method, email provider, rate limits, measured CPU for every step).
@@ -36,18 +36,18 @@ Evidence tasks inside the existing G-012 authority only (synthetic data, no spen
 4. A **synthetic spike** that exercises 500 concurrent saves, replay after purge, deletion during a save, offline queue per user, reconciliation, and CPU readings with ten or more samples.
 5. **Verify provider limits** from primary sources and update COST_AND_SCALE_ASSESSMENT.md (issue 11).
 
-**Exit gate (go or no-go for building):** the ledger design reconciles under test; sign-in CPU and email behaviour are measured; the Owner has decided on any paid plan needed.
+**Exit gate (go or no-go for building):** the ledger design reconciles under test; **the deletion, aggregation and anonymisation design (TECHNICAL_LEARNINGS.md section 3A) has been independently reviewed**; sign-in CPU and email behaviour are measured; the age-collection approach and age model are decided (OD-R02, OD-R05); the Owner has decided on any paid plan needed.
 
 ### Phase 4: Build the first release
 
 Order **[Proposed]**, smallest safe slices, each a separate pull request with tests that fail if the change is reverted:
 
 1. App shell, accessibility baseline, public Global Salawat page showing a number.
-2. Sign-in (email), display name, age declaration, session, sign-out.
-3. Ledger and counters: save, retry safety, caps, personal totals.
+2. Sign-in, display name, session, sign-out; age collection only if the Owner has approved it (OD-R05).
+3. Ledger and counters: save, retry safety, caps, personal totals (after the independent design review in the exit gate).
 4. Offline queue and pending states.
 5. Corrections and reconciliation job.
-6. Account deletion and export.
+6. Account deletion and export (only to the independently reviewed lifecycle design in the exit gate).
 7. Privacy notice, just-in-time text, security headers, monitoring, runbook.
 
 Optional only if the gates pass: intention (R13), then groups (R14, R15).
@@ -58,7 +58,7 @@ Independent security and privacy review, restore rehearsal, accessibility check,
 
 ### Phase 6 onwards: fast follows
 
-Public groups and admin tools if not shipped; other recitation types through a type table; Surah Yasin (needs approved text and its own total); Quran Khatam as a structured workflow; 13 to 17 accounts once safeguards are in place; Dua requests only after moderation exists.
+Public groups and admin tools if not shipped; other recitation types through a type table; Surah Yasin (needs approved text and its own total); Quran Khatam as a structured workflow; 13 to 17 accounts only after the privacy, legal and child-safety assessment is complete **and** the Owner records an explicit decision superseding G-009 (R22); Dua requests only after moderation exists.
 
 ## 3. Calendar against the Ramadan target
 

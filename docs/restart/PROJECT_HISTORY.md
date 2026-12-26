@@ -22,9 +22,9 @@ Provider facts (prices, free-tier limits, legal rules) that this session could n
 **Refreshed on 26 December 2026 against `main` at `5d419ef`.** Since the first draft, PRs 22 and 24 were merged, PR 18 was closed unmerged, PR 1 was merged, and PR 23 (this baseline) was opened. Sections 3 to 5 and 7 reflect that. Provenance of each statement is otherwise unchanged.
 
 - **[Fact]** The public repository is `kamilshah/global-salawat-web-app`. The task treats it as the historical record of the previous implementation.
-- **[Fact]** Examined: all 11 remote branches and 49 commits across them; the 7 pull requests that existed at first writing (1, 4, 18, 19, 20, 21, 22); 15 issues (2, 3, 5 to 17) and their comments; the decision log on each branch; ADR-001; the product brief and epic plan; the two audit documents; the application source, migrations and tests on the most advanced branch.
+- **[Fact]** Examined: all 11 remote branches and 49 commits across them; the 7 pull requests that existed at first writing (1, 4, 18, 19, 20, 21, 22); the 15 issues that existed at first writing (2, 3, 5 to 17) and their comments (issues 25 to 38 were created afterwards and were not examined); the decision log on each branch; ADR-001; the product brief and epic plan; the two audit documents; the application source, migrations and tests on the most advanced branch.
 - **[Fact]** On commit `619a48d` (branch claude/adr-001-review) this review ran `npm ci` and `npm run check`. Type check, 17 of 17 tests, docs check and privacy scan passed. This shows the prototype's own tests pass locally; it says nothing about live behaviour.
-- **[Gap]** Two older private repositories associated with the Owner's accounts exist (last pushes in March 2024 and January 2026). They were **not** inspected: the task names the public repository, and their content must not be summarised in a public PR. Whether they hold earlier requirements is unknown. See OPEN_DECISIONS.md, OD-R24.
+- **[Gap]** Two older private repositories associated with the Owner's accounts exist (not dated here). They were **not** inspected: the task names the public repository, and their content must not be summarised in a public PR. Whether they hold earlier requirements is unknown. See OPEN_DECISIONS.md, OD-R24.
 - **[Gap]** Cloudflare, Google and GitHub settings, the deployed test's contents and live behaviour were not visible. Provider documentation could not be read.
 
 ## 2. Timeline
@@ -101,7 +101,7 @@ Provider facts (prices, free-tier limits, legal rules) that this session could n
 | 11 to 16 | ADR-001a to f | Open, Proposed | Provider limits; capacity model; synthetic proof of concept; count-write integrity; privacy, security, recovery; cost and alternatives |
 | 17 | Ramadan 2027 MVP | Open, Proposed | Narrow MVP, 8 to 12 person-weeks, checkpoints 4, 18, 25 January, readiness 1 February |
 
-**[Fact]** None of the 15 issues is closed and none is marked `ready`. No code issue exists.
+**[Fact]** As first written, none of the 15 issues (2, 3, 5 to 17) was closed or marked `ready`. Since then issues 25 to 38 were created (21:20 to 21:22 UTC on 26 December): E1 stories, a decision register and a Checker handover, all Proposed, citing this baseline's OD IDs. They are **not** reviewed in this baseline. No issue is closed and no code issue exists.
 
 ## 7. Abandoned, incomplete and conflicting work
 
@@ -127,7 +127,7 @@ Provider facts (prices, free-tier limits, legal rules) that this session could n
 | Operating Model, Builder/Checker, risk tiers, decision log format | **Keep**, reconcile the decision log | Worked: the audits caught real defects. The ceremony is heavy for one Owner; revisit proportionality in Phase 2 |
 | Privacy scan, docs check, CI | **Keep** | Cheap and effective |
 | AGENTS.md hard rules (no real data, no secrets, no paid services without approval) | **Keep**; complete the `[TBD]` fields | Rules held up |
-| Decisions G-002 to G-013 | **Keep as the baseline**, re-record individually on `main` | They are the Owner's stated preferences |
+| Decisions G-002 to G-013 | **Keep as the baseline**, re-record individually on `main`, **except G-008 and G-009, which follow OD-R02** | They are the Owner's stated preferences; the age pair is under reconsideration |
 | G-014 to G-018 | **Re-ask individually** | They were scoped to a test or made by the Builder; the audit questions blanket acceptance. G-016 is the exception: the Owner confirmed on 26 December that it stands, so it is a basis for design, with its implementation and shared-device protections still to be specified |
 | G-009 (18+) | **Resolve explicitly**; treat as under reconsideration | Conflicts with the Owner's current direction; an adult-only pilot is a fallback needing explicit approval |
 | Product brief on `claude/product-brief` | **Rewrite** in Phase 2 | Group-first, WhatsApp-led; the Owner's later brief is counter-and-global-first |

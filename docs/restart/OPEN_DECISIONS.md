@@ -23,7 +23,7 @@
 | ID | Question | Options | Recommendation | Needed by | Source |
 |---|---|---|---|---|---|
 | OD-R04 | Sign-in method | Email link only; Google only; both | Email as the primary route **[Proposed]**: the Phase 1 brief given to this review is understood to prefer it, but issue 15 names only a "login email or provider subject identifier" and G-003 allows both, so no repository source records a method decision. Decide whether Google is a second route after measuring the email limits (see cost document). Record that this changes G-003 only if Google is dropped | Phase 2, ADR-003 | G-003; issue 15 |
-| OD-R05 | Age entry | Self-declaration (checkbox or band); year of birth; none | Declaration, described honestly as unverified; store only if a need is shown | Phase 2 | Issue 15 |
+| OD-R05 | Age entry. Issue 15 says not to collect an age band or a year of birth until the assessment explains why it is necessary and the Owner approves | Age-band declaration (under 13, 13 to 17, 18 or over) without birth year; year of birth; none | Compare the two as issue 15 asks. If any age is collected, an unverified declaration, stored only if a need is shown. Nothing is built until the Owner approves | Phase 2 | Issue 15 (including its addendum on age band and year of birth) |
 | OD-R06 | Controller and legal route | Owner personally; a new organisation; the Trust | Decide early. If personal, tell users (G-004). Buy a short legal review of L1 to L7 before real users | Phase 2 | G-004; security review |
 | OD-R11 | Visibility rules: display name; what group admins see | Names to admins only; nicknames; all-time versus window | Names visible to the person and, if groups ship, group admins only; admin figures follow the retention window | Phase 2, if groups | G-013; PR 19 5.3 |
 | OD-R23 | Real data in tests; treatment of anything already stored | Synthetic accounts only; named adult testers with a notice; none | Synthetic only until the privacy gates are met; the Owner checks whether the retired trial held real names and emails and records the outcome | Now | Issue 2; audit F-D3 |
@@ -77,15 +77,16 @@ These let the work continue. None is an Owner decision.
 
 | Placeholder | Proposed fill **[Proposed]** | Note |
 |---|---|---|
-| Project description | One line from the Owner's own description of the restart (counter, personal totals, public global total) and an explicit out-of-scope list from OPEN_DECISIONS.md | Owner words, not reconstructed here |
+| Project description | A description reconstructed by this review from PRODUCT_BASELINE.md (counter, personal totals, public global total) and an out-of-scope list pending OD-R03 | The Owner should replace it with their own words if they prefer; it is not the Owner's text |
 | Tracker issue `[TBD: #n]` | Issue 3 | Issue 3 exists and is open per the Checker on PR 4 |
 | Documents table by task | Link each area to the matching document once Phase 2 ADRs exist | Depends on Phase 2 |
-| Project-specific hard rule 6 | Candidates for the Owner: no religious text typed or changed without a named approver (OD-R14); no real personal data before the privacy gates; no teen registration without the recorded decision | A new hard rule is an authority change: Owner decides |
+| Project-specific hard rule 6 | Candidates for the Owner: see item 6 in the placeholder file (religious text from a named approver; public total aggregate-only; no registration under 18 without a recorded decision; no anonymity claims without the checks) | A new hard rule is an authority change: Owner decides |
 | Commands | Add dev, build, type check and lint when an application exists | None exist now |
-| Stop-and-ask areas | Candidates: religious content; age and child-safety features; changes to deletion or retention | Owner decides |
+| Stop-and-ask areas | Candidates: religious content; age and child-safety features; deletion or retention; anything shown on the public total (see item 5 of the placeholder file) | Owner decides; an authority change |
 
 | ID | Question | Recommendation |
 |---|---|---|
+| OD-R29 | May the synthetic-data ledger spike (500 concurrent saves, replay after purge, deletion during a save, offline queue, reconciliation, sign-in CPU) start? G-012 and G-014 (branch only) covered only a bare sign-in page and counter, and a widening of it | Approve a bounded spike; keep it as design only; wait until Phase 2 decisions | Approve a bounded synthetic-data spike only after OD-R02, OD-R03 and OD-R08 are decided, with no spend and no production, reviewed by a Checker. Until then no spike code is written | Phase 3 | G-012, G-014 (branch only); issues 13, 14 |
 | OD-R28 | Approve each fill in `docs/restart/AGENTS_PLACEHOLDER_FILLS.md` (items 2, 3 and 4 change no authority; items 1, 5, 6 and 7 need explicit approval: 1 states scope, 5 to 7 are authority changes), or choose another route | A separate placeholders-only PR, reviewed by a Checker, after the Owner approves each fill |
 
 ## 4. Facts that need confirming
