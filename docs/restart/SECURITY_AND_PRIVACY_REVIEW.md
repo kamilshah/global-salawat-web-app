@@ -13,10 +13,10 @@
 | Separate project, not a Mercy Welfare Trust project | **[Agreed]** (branch only) | G-002 |
 | Sign-in by Google or emailed link | **[Agreed]** as a method (branch only); no provider or cost approved | G-003 |
 | Owner is personally responsible for users' data for now; may move to an organisation | **[Agreed]** (branch only) | G-004 |
-| Minimal identity: login identifier, authentication and session records, a user-supplied display name | **[Proposed]**, Owner direction of 26 December | Issue 15 |
-| No real-world identity verification, no documents, no proof of address, no legal name, no date of birth by default | **[Proposed]**, same | Issue 15 |
-| Email control proves a login channel only, not a person | **[Proposed]**, same | Issue 15 |
-| Age by simple self-declaration | **[Proposed]** | Issue 15 |
+| Minimal identity: login identifier, authentication and session records, a user-supplied display name | **[Direction]**, Owner direction of 26 December | Issue 15 |
+| No real-world identity verification, no documents, no proof of address, no legal name, no date of birth by default | **[Direction]**, same | Issue 15 |
+| Email control proves a login channel only, not a person | **[Direction]**, same | Issue 15 |
+| Age by simple self-declaration | **[Direction]** | Issue 15 |
 | 13 to 17 may have their own accounts with age-appropriate privacy protections; under-13s through a parent-managed adult account, no child account or profile | **[Direction]** (the Owner's current preferred direction); **not approved** and does not supersede G-009; gated on the assessment and an explicit decision | Issue 15; PR 4 brief section 5; Owner review of PR 23 |
 | Accounts 18 or over | **[Agreed]** (branch only), not yet superseded; **[Under reconsideration]** | G-009 |
 | Children have no accounts; a parent counts for them | **[Agreed]** (branch only); consistent with the under-13 direction | G-008 |
@@ -47,7 +47,7 @@ Every row is **[Unresolved]** and none is answered by this review.
 |---|---|---|
 | L1 | Who is the controller: the Owner personally (G-004), a new organisation, or the Trust? Is there a processor or joint-controller relationship? | Determines duties, registration with the data protection regulator and fee, liability |
 | L2 | Article 6 lawful basis for each purpose | Consent may not be the best basis; consent has to be withdrawable and freely given |
-| L3 | Article 9 condition for counts linked to a person, which can reveal religious belief; and whether explicit consent is the appropriate condition | Without one, processing sensitive data is unlawful |
+| L3 | Article 9 condition for counts linked to a person, which can reveal religious belief; and whether explicit consent is the appropriate condition | If no Article 9 condition applies, processing special-category data would be unlawful; the adviser decides whether one applies |
 | L4 | Is a DPIA required, and if not clearly required, is one prudent? **[Rec]** do one before any real user | Religious data, possible children, groups |
 | L5 | Does the Children's Code (age-appropriate design) apply, given that 13 to 17 are intended users? | Sets privacy-by-default, minimisation, nudges, profiling duties |
 | L6 | Does the Online Safety Act apply? It depends on features. A counter alone may not be in scope; groups with shared names, public groups, free-text intentions or Dua requests may be | Duties on illegal content, children's risk assessment, reporting |
@@ -94,7 +94,7 @@ All findings are from source reading or local synthetic probes. None was observe
 | S9 | Invite codes are permanent bearer links with no expiry | Low to Medium | Source | Expiry and revoke |
 | S10 | No security headers or content security policy set | Medium | Source; ADR review item 6 | Set and test |
 | S11 | Writes are protected by an Origin check only | Low | Source | Keep, add SameSite cookies and a CSRF review |
-| S12 | The Worker's own account and database identifiers are in public history | Low | audit F-S2, F-S3 | Identifiers, not credentials; decide on history |
+| S12 | The Worker's database identifier is in public Git history (`wrangler.jsonc`); the Cloudflare account identifier is in public PR comments, not Git history | Low | audit F-S2, F-S3 | Identifiers, not credentials; decide on history |
 | S13 | Cloudflare GitHub app, Google OAuth client and test users may remain | Medium | audit F-C9, F-D7; `f7fe199` | Owner actions (OD-R22) |
 | S14 | Repository settings not enforced: no ruleset, secret scanning, push protection or private vulnerability reporting; contact fields `[TBD]` | Medium | audit F-C1, F-C7 | Owner actions (OD-R22) |
 

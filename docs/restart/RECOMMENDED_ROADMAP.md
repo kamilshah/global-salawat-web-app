@@ -7,7 +7,7 @@
 - **[Fact]** There is no application on `main`, no approved architecture and no approved first-release scope. The decision log on `main` has one row.
 - **[Fact]** The Owner has said the project restarts from scratch (PR 21). Previous work is evidence.
 - **[Fact]** Ramadan 2027 is expected to start on the evening of 7 February, first fast 8 February (issue 17; **[unverified]**). Issue 17 proposes an internal readiness target of 1 February, with checkpoints on 4, 18 and 25 January.
-- **[Fact]** Today is 26 December 2026. From today to 1 February is **37 days**.
+- **[Fact]** Today is 26 December 2026. From today to 1 February (the internal readiness target) is **37 days**, and to the expected start of Ramadan on 7 February is **43 days**.
 
 ## 2. Recommended sequence
 
@@ -74,7 +74,7 @@ Planning figures **[Assumption]**; the capacity is unknown.
 | 1 Feb | Readiness date, not launch | Approvals for each of: deploy, DNS, spend, real accounts |
 | 7 to 8 Feb | Ramadan begins | |
 
-**[Rec]** Be honest about feasibility. Issue 17 estimates 8 to 12 engineering person-weeks for the narrow scope and says one engineer is unlikely to finish safely by 1 February. This review agrees, and adds three things: the project restarts from nothing; legal, privacy and safeguarding decisions are not made; and the first paid trigger (email) affects launch week itself. **A public launch before Ramadan is unlikely to be safe.** Realistic options, in order of preference:
+**[Rec]** Be honest about feasibility. Issue 17 estimates 8 to 12 engineering person-weeks for the narrow scope and says one engineer is unlikely to finish safely by 1 February. This review agrees, and adds three things: the project restarts from nothing; legal, privacy and safeguarding decisions are not made; and the first paid trigger (email) affects launch week itself. **A public launch before Ramadan is unlikely to be safe.** Realistic options. The order shown is this review's ranking **[Rec]**; option A is available only as an **adult-only fallback that needs explicit Owner approval** (OD-R02, OD-R25), and no option is chosen here:
 
 | Option | Description | Risk |
 |---|---|---|

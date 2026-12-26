@@ -11,7 +11,7 @@
 | Workers Free: requests a day | 100,000 | ADR-001 |
 | Workers Free: CPU per request | 10 ms | ADR-001 |
 | D1 Free: rows written a day | 100,000 | ADR review item 7 (cites D1 pricing) |
-| D1 Free: rows read a day | 5,000,000 | Recollection **[unverified]**. Verify against current Cloudflare documentation and record the page and date before any conclusion rests on it (issue 11) |
+| D1 Free: rows read a day | 5,000,000 | Recollection by the Builder, **[unverified]** by the Builder. A Checker session reports (26 December, not re-read by the Builder) that Cloudflare's official documentation source on GitHub (`cloudflare/cloudflare-docs`, production branch) gives Free: 5 million rows read and 100,000 written a day and 500 MB a database; Paid: 25 billion read and 50 million written a month, $1.00 per million written, 10 GB a database; Time Travel 7 days (Free) and 30 days (Paid). Record the page and date from a primary read before any decision rests on it (issue 11) |
 | D1 Free: database size | 500 MB | ADR-001 (36 MB for 5,000 saves a day over 31 days, 234 bytes an entry) |
 | Workers Paid | $5 a month base; 10 million requests and 30 million CPU ms included; overage $0.30 per million requests, $0.02 per million CPU ms | ADR-001 gives the $5; the rest is recollection **[unverified]** |
 | D1 Paid | 50 million rows written and 25 billion read a month included; writes $1 per million beyond; 10 GB per database | Recollection **[unverified]** |
@@ -31,7 +31,7 @@ Do not mix these. Costs follow **requests and writes**, which follow **active us
 | Daily active users (DAU) | Opened the app that day. Base case **10 per cent** of registered; Ramadan peak case **25 per cent** |
 | Contribution volume | Saves (batched submissions) and units (recitations). Base: 3 saves a day per active user, 300 units a day per active user |
 
-Per active user and day, the model uses 2 app opens at 3 requests each (session check, totals, public total) plus 3 saves = **9 requests**; **20 rows written** (3 saves at 6, plus 2 for session renewal); **27 rows read [Assumption, not derived from a measurement]**; **4 ms CPU a request**. It assumes taps are batched into saves, as the prototype did; one request per tap would multiply requests by 100 or more and is rejected.
+Per active user and day, the model uses 2 app opens at 3 requests each (session check, totals, public total) plus 3 saves = **9 requests**; **20 rows written** (3 saves at 6, plus 2 for daily session renewal, which is a G-016-style assumption; without renewal it is 18 rows and the write limit moves from about 5,000 to about 5,560 active users); **27 rows read [Assumption, not derived from a measurement]**; **4 ms CPU a request**. It assumes taps are batched into saves, as the prototype did; one request per tap, at 300 taps per active user, would take requests from 9 to about 306 per active user a day (about 34 times) and is rejected.
 
 ## 3. Results: free-tier use per day
 
@@ -85,6 +85,7 @@ Separate the three kinds of statement:
 - **Measured:** nothing. No email flow was ever built or measured.
 - **Assumptions [Assumption]:** the active user is active throughout the month (an **upper bound** per person); 30 per cent of registered users are active in a month; each session lasts a fixed number of days from sign-in and does not renew on use; a further 5 per cent of active users sign in again each month for other reasons (new device, cleared browser, lost link). Sign-up emails are excluded and come on top.
 - **Owner decisions:** the session length itself, and whether email is the only route. Neither is made here.
+- **Authentication demand beyond email:** the base model's sign-in cost is the session check on each app open (counted in the 9 requests) and, if sessions renew, 2 rows written a day per active user. A sign-in itself costs one request, a few rows written and unmeasured CPU (the prototype's Google callback was one reading of 23 ms). The scenario table is also the sign-in count for each session length: 10,000 registered users at 30-day sessions is about 3,150 sign-ins a month, about 100 a day. Multiply by the per-sign-in cost once measured (issue 12).
 
 Formula: monthly returning emails = registered x 0.30 x (30 / session days + 0.05).
 
@@ -120,7 +121,7 @@ Add: email provider about $0 to $20 a month to 100,000 users; $20 to $100 or mor
 | Trigger | Occurs at (base case, registered) | Behaviour on the free plan | Response |
 |---|---|---|---|
 | Sign-in CPU above 10 ms | Any volume | Possible request failures; one reading so far | Measure ten or more readings; likely adopt Workers Paid ($5) |
-| Email 100 a day | About 2,000 sign-ups a month if even, much sooner if a launch spike | Sign-in links stop | Paid email plan, Google alongside, or invite-only pilot |
+| Email 100 a day (3,000 a month) | About 3,000 sign-ups a month if spread evenly, and much sooner if a launch spike brings 100 in a day | Sign-in links stop | Paid email plan, Google alongside, or invite-only pilot |
 | D1 writes 100,000 a day | About 50,000 (20,000 at Ramadan peak) | Writes fail until the daily reset | Paid plan; reduce rows per save; fewer session writes |
 | Requests 100,000 a day | About 110,000 (45,000 at peak) | Requests fail | Paid plan; cache the public total at the edge |
 | D1 rows read 5,000,000 a day | About 1,850,000 (740,000 at peak) | Reads fail until the daily reset | Paid plan; cache the public total; fewer rows per read. Figures **[unverified]** |
@@ -134,8 +135,8 @@ Add: email provider about $0 to $20 a month to 100,000 users; $20 to $100 or mor
 
 - Doubling saves per user doubles D1 writes and storage but not email.
 - Dropping rows written per save from 6 to 3 (fewer indexes, simpler ledger) roughly halves the write curve and moves the write cliff from about 5,000 to about 9,000 active users.
-- Making the session renewal weekly instead of daily saves about 2 of the 20 writes a day.
-- One request per tap would exceed every free limit above 100 users. Batching is a hard requirement.
+- Making the session renewal weekly instead of daily saves about 2 of the 20 writes a day; no renewal at all saves the 2 (see section 2).
+- One request per tap (about 306 requests and about 600 rows written per active user a day) would exceed the free write limit at about 170 active users and the free request limit at about 330. Batching is a hard requirement.
 - Retention: if individual entries are kept for a year instead of a month, 100,000 registered users would need about 2.6 GB.
 
 ## 8. Assumptions and gaps

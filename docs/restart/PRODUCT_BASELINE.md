@@ -44,7 +44,7 @@ This is the reconstruction **[Rec]** to take into Phase 2. Priority: M must, S s
 
 | ID | Requirement | Priority | Basis |
 |---|---|---|---|
-| R1 | Sign up and sign in by email, with a user-chosen display name | M | **[Direction]** (issue 15); G-003 (Agreed, branch only) allows Google too |
+| R1 | Sign up and sign in with an email address and a user-chosen display name | M | Minimal identity is **[Direction]** (issue 15). Email as the *method* is **[Proposed]**: issue 15 names no method and G-003 (Agreed, branch only) allows Google too (OD-R04) |
 | R2 | Age self-declaration at sign-up, no date of birth, no documents | M | **[Direction]** (issue 15). Declaration is unverified and must be described that way |
 | R3 | Tap counter for Salawat; manual number entry | M | [Proposed] brief; issue 17 |
 | R4 | Personal daily and lifetime totals | M | [Proposed] brief; G-011 (Agreed, branch only: lifetime) |

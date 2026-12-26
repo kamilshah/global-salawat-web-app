@@ -10,7 +10,7 @@
 
 | ID | Question | Options | Recommendation | Needed by | Source |
 |---|---|---|---|---|---|
-| OD-R01 | Confirm a restart from scratch, and which recorded decisions carry over | Carry G-002 to G-013 as the baseline; re-ask all; start with none | Carry G-002 to G-013, re-record each on `main` as its own row; re-ask G-014 to G-018 (OD-R15) | Phase 2 | PR 21; audit OD-10 |
+| OD-R01 | Confirm a restart from scratch, and which recorded decisions carry over | Carry G-002 to G-013 as the baseline; re-ask all; start with none | Carry G-002 to G-013, re-record each on `main` as its own row, **except G-008 and G-009, which follow OD-R02**; re-ask G-014 to G-018 (OD-R15) | Phase 2 | PR 21; audit OD-10 |
 | OD-R02 | Age model. **Current Owner direction [Direction]**: 13 to 17 may have their own accounts with age-appropriate privacy protections; under-13s take part through a parent-managed adult account, with no child account or profile; teen registration is gated on the privacy, legal and child-safety assessment and an explicit Owner decision. **Recorded decision**: G-008 and G-009 (no child accounts, 18+), on a branch only, now under reconsideration | Record the direction and supersede G-009 (teen registration still gated); keep G-009 as the rule; use an adult-only (18+) pilot as an approved fallback only | Record the direction as the preferred position and record a new row naming G-009 when the Owner decides. Specify the teen journey but do not enable it. An adult-only pilot is a **fallback that needs explicit Owner approval**, not the default. This is not authorisation to enable teen registration | Phase 2 | Issue 15; issue 17; G-009; Owner review of PR 23 |
 | OD-R03 | First-release scope | Counter and global total only; plus intention; plus groups; all five epics | Counter, personal totals, global total, corrections, offline. Defer groups and everything else unless named indispensable | Phase 2 | Issue 17; PR 4 |
 | OD-R12 | Intention (purpose): free text, fixed choices, or none at first | Defer; fixed list; short private text | Defer to a second slice; if included, private only, short, never shown to anyone else | Phase 2 | Brief; issue 15 |
@@ -22,7 +22,7 @@
 
 | ID | Question | Options | Recommendation | Needed by | Source |
 |---|---|---|---|---|---|
-| OD-R04 | Sign-in method | Email link only; Google only; both | Email as the primary route (Owner direction). Decide whether Google is a second route after measuring the email limits (see cost document). Record that this changes G-003 only if Google is dropped | Phase 2, ADR-003 | G-003; issue 15 |
+| OD-R04 | Sign-in method | Email link only; Google only; both | Email as the primary route **[Proposed]**: the Phase 1 brief given to this review is understood to prefer it, but issue 15 names only a "login email or provider subject identifier" and G-003 allows both, so no repository source records a method decision. Decide whether Google is a second route after measuring the email limits (see cost document). Record that this changes G-003 only if Google is dropped | Phase 2, ADR-003 | G-003; issue 15 |
 | OD-R05 | Age entry | Self-declaration (checkbox or band); year of birth; none | Declaration, described honestly as unverified; store only if a need is shown | Phase 2 | Issue 15 |
 | OD-R06 | Controller and legal route | Owner personally; a new organisation; the Trust | Decide early. If personal, tell users (G-004). Buy a short legal review of L1 to L7 before real users | Phase 2 | G-004; security review |
 | OD-R11 | Visibility rules: display name; what group admins see | Names to admins only; nicknames; all-time versus window | Names visible to the person and, if groups ship, group admins only; admin figures follow the retention window | Phase 2, if groups | G-013; PR 19 5.3 |
@@ -41,9 +41,9 @@
 
 | ID | Question | Options | Recommendation | Needed by | Source |
 |---|---|---|---|---|---|
-| OD-R27 | Session length and sign-in method, independent of cost | Fixed days (7, 30, 90, 180, 400 shown in the cost document); renew on use or not; sign out on shared devices; email only or email plus Google | Decide on the security evidence (shared-device risk S8) first, then cost. **Do not choose a long session to make the free email tier work.** G-016 (400 days) is under reconsideration | Phase 2, ADR-003 | G-016; cost document section 4; security review S8 |
+| OD-R27 | Session length and sign-in method, independent of cost. **Question for the Owner:** does G-016 (stay signed in until sign-out, reconfirmed 26 December per a comment on PR 19) stand, or is it under reconsideration as your PR 23 review suggests? | Fixed days (7, 30, 90, 180, 400 shown in the cost document); renew on use or not; sign out on shared devices; email only or email plus Google | Decide on the security evidence (shared-device risk S8) first, then cost. **Do not choose a long session to make the free email tier work.** G-016 (400 days) is under reconsideration | Phase 2, ADR-003 | G-016; cost document section 4; security review S8 |
 | OD-R13 | May a paid plan or paid email be adopted if evidence requires it? | None; Workers Paid; Workers Paid plus email | Pre-authorise Workers Paid ($5 a month) if sign-in CPU needs it, with a spend cap and an alert, **not before the spike shows it is needed**. Decide email separately | Phase 3 | AGENTS.md; cost document |
-| OD-R19 | Pilot size and audience | Invite-only, capped; open | Capped invited adults, for example 500, a switch-off | Phase 3 | Cost document |
+| OD-R19 | Pilot size and audience | Invite-only, capped; open | Capped invited adults, for example 500, a switch-off. Adult-only is the **fallback scope** under OD-R02 and needs explicit Owner approval before it is used | Phase 3 | Cost document |
 | OD-R20 | Recovery targets (RPO and RTO) | Daily export; point-in-time restore; none | Documented daily export to a store the Owner controls and a rehearsed restore | Phase 3 | Issue 15 |
 | OD-R16 | Independent review | Human reviewer; a different-model session; same model | A human or different-model review for anything touching sign-in, sessions, deletion and privacy | Phase 3 | Audit F-G9 |
 | OD-R25 | Ramadan option | A limited adult pilot; B read-only page and demo; C defer | A only if named capacity exists by 4 January and the legal route is chosen; otherwise B or C | By 4 Jan | Issue 17 |
@@ -96,4 +96,4 @@ These let the work continue. None is an Owner decision.
 | Whether any real name or email was stored | Incident assessment (OD-R23) |
 | Whether the claimed free-tier limits and prices still hold | Cost conclusions |
 | Whether Ramadan 2027 starts on the date used | Calendar |
-| Whether CI still runs on the public repository after the billing restriction | Review gates |
+| Whether the account billing restriction has been lifted. CI has run and passed on the public repository (PRs 18, 19, 20, 22, 23, 24), but `npm test` is skipped for docs-only changes, so no test result comes from CI for those PRs | Review gates |

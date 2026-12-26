@@ -36,7 +36,7 @@ Provider facts (prices, free-tier limits, legal rules) that this session could n
 | 24 Dec | ADR-001 proposed: Cloudflare Workers, D1, Hono, React, Better Auth, Resend | `059aa7f` |
 | 24 Dec | G-005 to G-013: retention, groups, one group per count, children counted by a parent, 18+, AGPL-3.0, lifetime totals, "approve the stack for a small test" (G-012), admin visibility | `2cf1ebe` to `589aec6` |
 | 24 Dec | Closed test built: Google sign-in, counter, WhatsApp share; then groups, invites, admin view, corrections (G-014). Deployed to Cloudflare Workers with a D1 database | `3289282`, `20906ee`, `8d6f4e2` |
-| 25 Dec | Test extended: sign out, account deletion, 400-day sessions, group handover, image above the counter (G-015 to G-018). CPU results recorded: sign-in callback 23 ms against a 10 ms free limit | `84ead1c`, `11b4f60`, `6d3b6e8`, `04905a2`, `8030116` |
+| 25 Dec | Test extended: sign out, account deletion, 400-day sessions (G-016; see section 7, H12), group handover, image above the counter (G-015 to G-018). CPU results recorded: sign-in callback 23 ms against a 10 ms free limit | `84ead1c`, `11b4f60`, `6d3b6e8`, `04905a2`, `8030116` |
 | 25 Dec | Governance: project instructions, proposed product brief with five epics and an epic-scoped story plan (PR 4); master tracker (issue 3) | `3e0d598`, `f81b969`, `f6685cd`, `3a325c8`, `49201ec` |
 | 26 Dec | Group-admin fixes on the test branch (hand over a group, delete on last leave) | `5e50a0e` |
 | 26 Dec | Epics E0 to E4 (issues 6 to 10), ADR-001 evidence tasks (issues 11 to 16), Ramadan 2027 MVP planning issue (17) created, all labelled Proposed | issue 3 tracker |
@@ -68,7 +68,7 @@ Provider facts (prices, free-tier limits, legal rules) that this session could n
 | claude/product-brief | 11 ahead, 16 behind | Brief, decisions G-002 to G-013. Ancestor of small-test | Superseded; salvage the decision text only |
 | T-1-product-governance | 7 ahead, 16 behind | PR 4: brief, epic plan, agent instructions, age-model proposal | Salvage as input to Phase 2; do not merge as is |
 | T-1-adr-001-expanded-review | equals the template commit | Empty | Housekeeping candidate |
-| docs/independent-audit-2026-12-26 | 3 ahead, 16 behind | PR 19 audit; Checker verdict FAIL on an earlier head, fixes made, last recheck still FAIL on two docs-check problems | Fold into this baseline; close PR 19 or finish its fixes (Owner) |
+| docs/independent-audit-2026-12-26 | 3 ahead, 16 behind | PR 19 audit; two Checker FAILs on earlier heads, fixes made; its docs check now passes locally and in CI on `7db15d8`. The latest Checker report (a separate session, 26 Dec) is a narrow FAIL because the document is stale (deployment-freeze advice, repository now public) | Fold into this baseline; add a dated addendum or leave unmerged as a record (Owner) |
 | docs/audit-followup-2026-12-26 | merged (PR 22) | Owner-reported changes after the audit | Done |
 | docs/adr-001-record | merged (PR 24) | ADR-001 as a record of the retired trial | Done |
 | docs/open-source-readiness | merged (PR 20) | Readiness audit | Done |
@@ -80,7 +80,7 @@ Provider facts (prices, free-tier limits, legal rules) that this session could n
 |---|---|---|---|
 | 1 | Merged | Dependabot: setup-node 7.1.0 to 7.2.0 | One-line change; merged. The PR 1 Checker report had not reached this session when this was written |
 | 4 | Open, draft | Brief, five-epic plan, instructions | Checker FAIL on `d8b494d`: `AGENTS.md` changes weaken rules while the body says none change; cited decisions are not on `main`; stale evidence. Its brief puts groups, custom types, shared library and Dua in the core release, which conflicts with issue 17 |
-| 18 | Closed, unmerged | ADR-001 architecture review, based on group-admin-fixes | Checker FAIL (stale evidence, undisclosed image deletion). Text ported by PR 24. Body still holds a session link (Owner to edit) |
+| 18 | Closed, unmerged | ADR-001 architecture review, based on group-admin-fixes | Checker FAIL (stale evidence, undisclosed image deletion). Text ported by PR 24. Body still holds a session link, as does PR 19's body (Owner to edit both) |
 | 19 | Open, draft | Independent repository and deployment audit | Latest Checker verdict: narrow FAIL because stale (deployment-freeze advice, repository now public). Needs a dated addendum or to stay unmerged as a record |
 | 20 | Merged | Open-source readiness audit | Checker PASS on its head |
 | 21 | Closed | Record of the trial branch | Records the restart-from-scratch intent |
@@ -114,10 +114,11 @@ Provider facts (prices, free-tier limits, legal rules) that this session could n
 | H5 | Retention G-005 is stated but not enforced: old entries are hidden, never aggregated or deleted | Incomplete | PR 19 section 5.1; this review confirmed in the source |
 | H6 | G-012 allowed synthetic data; sign-in stored real names and emails | Conflict | Issue 2 comment; audit F-D3 |
 | H7 | ADR-001 is Proposed, approved only for the small test, with its own review marking it "do not accept as written" | Incomplete | ADR-001 and the review in it |
-| H8 | PR 19 stale after a Checker FAIL; PR 4 Checker FAIL; PR 18 closed with a session link still in its body | Incomplete | PR comments; audit F-P2 |
-| H9 | Email-link sign-in was decided (G-003) but never built; no email provider configured | Incomplete | Source; audit F-D8 |
+| H8 | PR 19 stale after a Checker FAIL; PR 4 Checker FAIL; PRs 18 and 19 carry a session link in their bodies. The Checker verdicts named for PRs 4, 18, 19, 20 and 22 were reported to the Builder by Checker sessions and are not all posted as comments, so a reader cannot check each on GitHub | Incomplete | PR comments; audit F-P2 |
+| H9 | Email-link sign-in was decided (G-003). It worked only in a local, throwaway prototype of 24 December (ADR-001 prototype table) and was **not built into the closed test**; no email provider was configured | Incomplete | ADR-001; source; audit F-D8 |
 | H10 | Nothing was ever built for: purposes/intentions, other recitation types, Surah Yasin, Khatam, offline page loading or service worker, a public global total endpoint, aggregation job | Not started | Source search on `619a48d`: no match |
 | H11 | `salawat.jpg` rights unconfirmed; image still in history | Open risk | G-018; audit F-A1; `f7fe199` |
+| H12 | G-016 (stay signed in, 400-day session): recorded on a branch. A Checker comment on PR 19 (26 December, about 17:08 UTC) records that the Owner **reconfirmed** it that day, and the reply at about 17:09 repeats it. The Owner's later review of PR 23 asks that it not be treated as established. Status here: **[Under reconsideration]** until the Owner says which stands (OD-R27) | Conflict | PR 19 comments; Owner review of PR 23 |
 
 ## 8. Keep, rewrite or discard
 
