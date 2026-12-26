@@ -106,7 +106,7 @@ The project can be open source. The code would be public; users' data and secret
 
 **Recommendation:** keep the platform (Workers, static assets, D1, Hono, React), but do not accept this ADR as written.
 
-Reviewed at commit `5e50a0e`. Tests ran locally with synthetic data. Nothing was measured on Cloudflare.
+Reviewed at commit `5e50a0e`, then corrected after a second, separate Claude session checked it. Tests ran locally with synthetic data. Nothing was measured on Cloudflare.
 
 ### Issue #2 questions
 
@@ -117,18 +117,18 @@ Reviewed at commit `5e50a0e`. Tests ran locally with synthetic data. Nothing was
 | Are the WhatsApp conclusions right? | NOT TESTED | Meta's pages were not checked |
 | Is D1 suitable for running totals with many saves at once? | NOT TESTED in this review | One transaction with an ID check is sound. The 500-save result above is local |
 | Is there a cheaper or simpler option? | NOT TESTED | Alternatives are not costed |
-| Are the data protection points adequate? | FAIL | No lawful basis, processors, transfers, backup retention or deletion design |
-| Licence | Closed | Decided by G-010 |
+| Are the data protection points adequate? | FAIL | No lawful basis, processors, transfers or backup retention. Account deletion is designed (G-015, G-017) |
+| Licence | Closed | Decided by G-010. Re-use rights for the image are still unconfirmed (G-018) |
 
 ### Findings
 
-1. **Critical: the sign-in rate limit is shared by everyone.** Better Auth allows 3 sign-in requests in 10 seconds. It does not read the address header [Workers requests carry](https://better-auth.com/docs/guides/cloudflare) unless told to. In a local production-mode run, six sign-ins from six addresses returned `200 200 200 429 429 429`. Setting `advanced.ipAddress.ipAddressHeaders` to `['cf-connecting-ip']` let all six through and still limited a single address. Whether the deployed test runs in production mode is unconfirmed. The counter is also [held in memory](https://better-auth.com/docs/concepts/rate-limit), so it is not reliable across Worker instances, and people on one network share an address.
-2. **Critical: sign-in exceeds the free CPU limit.** Recommended: budget for Workers Paid (about $5 a month), which needs the Owner's approval. Alternatives, both unmeasured: a smaller Google-only sign-in (we would own security-critical code) or an outside identity provider (another processor).
-3. **Critical: the count model is not decided here.** Totals cannot be rebuilt after account deletion, and there is no rule for how long operation IDs are kept. A retry arriving after the planned purge would be counted again. There is no cap or rate limit on saves. This needs its own ADR.
+1. **High: there is no sign-in rate limit in the built app.** Better Auth turns its limiter on only when `NODE_ENV` is `production`, and nothing in the repository sets it. In the built bundle, run locally, ten sign-in starts in a row all returned 200. Each start writes to D1, so anonymous requests can use up the daily write allowance. The deployed test was not checked. Turning the limiter on alone is not enough: it would then put all users in one bucket, because it does not read the address header [Workers requests carry](https://better-auth.com/docs/guides/cloudflare) unless told to. Set both `rateLimit.enabled: true` and `advanced.ipAddress.ipAddressHeaders: ['cf-connecting-ip']`, then add shared storage or a Cloudflare rate limit, because the counter is [held in memory](https://better-auth.com/docs/concepts/rate-limit).
+2. **High: the one sign-in CPU reading exceeds the free limit** (the request still succeeded). Recommended: budget for Workers Paid (about $5 a month), which needs the Owner's approval. Alternatives, both unmeasured: a smaller Google-only sign-in (we would own security-critical code) or an outside identity provider (another processor).
+3. **Critical: the count model is not decided here.** Totals cannot be rebuilt after account deletion, and there is no rule for how long operation IDs are kept. A retry arriving after the planned purge would be counted again. A save is capped at 100,000, but there is no limit per person or over time. This needs its own ADR.
 4. **High: the data location is narrower than it sounds.** The `eu` setting covers the database. [Workers anywhere can reach it](https://developers.cloudflare.com/d1/configuration/data-location/), so the privacy notice must not say data is only processed in the EU.
 5. **High: described above but not built:** home-screen app and offline use, emailed-link sign-in, bot check on sign-in links, and the monthly aggregation and purge.
 6. **High: not covered:** separate test and production environments; releases from `main`; migration history (the setup guide runs SQL by hand, so a later `migrations apply` is likely to fail); restore drill and export; behaviour when a quota is exhausted; monitoring; `Cache-Control` and security headers; caching of a public total.
-7. **Low: capacity is better than estimated.** Measured locally:
+7. **Low: rows written per save are lower than estimated.** Measured locally (clean-up writes come on top):
 
 | Request | Rows read | Rows written |
 |---|---|---|
@@ -140,11 +140,13 @@ Reviewed at commit `5e50a0e`. Tests ran locally with synthetic data. Nothing was
 | Remove an entry | 18 | 5 |
 
 At [100,000 rows written a day](https://developers.cloudflare.com/d1/platform/pricing/), that is about 16,000 personal or 12,000 group saves, before sign-ins and clean-up.
+8. **Medium: a save in flight during account deletion can leave a record for the deleted user.** Check the user and membership inside the write transaction. Deleting a group also leaves member totals whose keys contain user IDs.
+9. **High: signing in to the test stores real names and email addresses.** The counts are test numbers and the setup guide asks for agreement, but G-012 says synthetic data and AGENTS.md rule 1 bars real user data in tests. The Owner should decide whether this is allowed.
 
 ### Suggested revision
 
 - **ADR-001, platform:** add environments, releases, recovery, failure behaviour and the trigger for the paid plan.
-- **ADR-002, sign-in:** method, rate limiting, session length. Google only for a pilot would change G-003 for that period, which is the Owner's decision.
+- **ADR-002, sign-in:** method and rate limiting (session length is set by G-016). Google only for a pilot would change G-003 for that period, which is the Owner's decision.
 - **ADR-003, counts:** operations ledger, derived totals, ID retention, corrections, deletion and reconciliation.
 
-**Accept when:** CPU for every sign-in step is measured on Cloudflare with enough readings to show the spread; the rate limit is tested there; duplicate, retry, correction and deletion tests reconcile; and a restore has worked.
+**Accept when:** CPU for every sign-in step is measured on Cloudflare with enough readings to show the spread; the rate limit is tested there; duplicate, retry, correction and deletion tests reconcile; a restore has worked; and the lawful basis, Article 9 condition, privacy notice and DPIA question are settled before real users.
