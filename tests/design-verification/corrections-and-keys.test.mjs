@@ -34,16 +34,19 @@ test('corrections: two corrections each valid alone but jointly over the remaini
 // ---- key expiry: arithmetic of the post-expiry rule (#25 TD-03). All times in ms of real (server) time.
 const D = 86_400_000, MAX_OP_AGE = 14 * D, SKEW = 5 * 60_000, KEY_RETENTION = MAX_OP_AGE + SKEW + 7 * D, MIN_KR = MAX_OP_AGE + SKEW + 7 * D;
 const bounds = (claimedAge) => claimedAge < -SKEW ? 'OP_INVALID_TIME' : claimedAge > MAX_OP_AGE ? 'OP_TOO_OLD' : 'OK';
-test('key expiry: honest client with a consistent device clock is rejected OP_TOO_OLD on any retry at or after key expiry', () => {
+test('key expiry: a consistent-clock retry at or after key expiry is rejected OP_TOO_OLD, with margin (original age from -CLOCK_SKEW, retry exactly at expiry included)', () => {
   assert.ok(KEY_RETENTION >= MIN_KR);
   let seed = 7; const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
   for (let n = 0; n < 20_000; n++) {
     const offset = Math.floor((rnd() - 0.5) * 4 * 365 * D);              // device clock error, constant (consistent)
-    const T0 = 1.8e12 + Math.floor(rnd() * 1e9), age0 = Math.floor(rnd() * MAX_OP_AGE), occ = T0 - age0;   // honest: occurred before accepted
-    const retry = T0 + KEY_RETENTION + Math.floor(rnd() * 400 * D);       // key (expires_at = T0 + KEY_RETENTION) has expired
+    const T0 = 1.8e12 + Math.floor(rnd() * 1e9);
+    const age0 = n % 5 === 0 ? -SKEW : Math.floor(-SKEW + rnd() * (MAX_OP_AGE + SKEW)); // original claimed age in [-SKEW, MAX_OP_AGE]
+    const occ = T0 - age0;
+    const retry = n % 7 === 0 ? T0 + KEY_RETENTION : T0 + KEY_RETENTION + Math.floor(rnd() * 400 * D); // exactly at expires_at, or later
     const claimedAge = (retry + offset) - (occ + offset);
     assert.equal(bounds(claimedAge), 'OP_TOO_OLD');
-    assert.ok(claimedAge >= KEY_RETENTION);
+    assert.ok(claimedAge >= KEY_RETENTION - SKEW, 'precise lower bound is KEY_RETENTION - CLOCK_SKEW');
+    assert.ok(claimedAge - MAX_OP_AGE >= 7 * D, 'at least the 7-day slack beyond MAX_OP_AGE');
   }
 });
 test('key expiry: an honest client that stops at its local expiry always retries while the key is still held', () => {

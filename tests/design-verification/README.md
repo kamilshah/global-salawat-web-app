@@ -15,7 +15,7 @@ npm run check                               # everything, as CI does
 ```
 
 ## Limits (read before relying on it)
-- Authority: Owner decision OD-B (local synthetic spike, #37), under the Owner's instruction of 27 Dec 2026 on #25. It is not a row in the decision log.
+- Authority: the Owner's instruction of 27 Dec 2026 to verify #25 (synthetic, local, test-only). OD-B (#37) covers a local synthetic ledger spike; whether it also covers design-verification tests is for the Owner to confirm. Not a row in the decision log. No PR is open for this branch.
 - Tests of the design, not of an implementation. The rules under test are small re-statements of #25; the oracles are independent of them, but a mistake in the shared reading of the spec would be shared.
 - Serial and single-process: says nothing about D1, concurrency, CPU, quotas or Cloudflare.
 - Time zones: the platform's tz data (Node/ICU), 2027-2028 only; the production runtime's data may differ. TM-01 (#25) specifies the transition-based CI check that would guard this.
