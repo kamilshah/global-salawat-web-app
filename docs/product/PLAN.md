@@ -2,7 +2,7 @@
 
 **Status: Proposed. An index, not a decision.** It records where the current product scope and the Owner decisions it relies on live, so nobody has to rebuild them from comments. It approves nothing, marks nothing `ready` and authorises no implementation, spend, deployment or real data. If this page and an issue or the decision log disagree, the issue or the decision log wins and this page is wrong.
 
-Written by an AI Builder (Claude Code, Epic 0 session) for issue #5. Read the live issues before relying on any row; they are still being edited.
+Written by an AI Builder (Claude Code, Epic 0 session) for issue #5. Read the live issues before relying on any row; they are still being edited. **Facts about issue and PR state below were read on 2026-12-27 (UTC) and may have changed.** This PR does not edit the `AGENTS.md` section 1 table, which still says no `docs/product/` folder exists on `main`; once this page is merged that one row is out of date until the Owner approves an `AGENTS.md` change (only the Owner may approve changes to `AGENTS.md`). Until then, read that row as describing the state before this page.
 
 ## 1. What the product is
 
@@ -46,7 +46,7 @@ Also recorded in #37 (section 3a and comment 8122279635): O-11 (three gates G1-c
 | E3 Recitation types and shared library | [#9](https://github.com/kamilshah/global-salawat-web-app/issues/9) | Proposed | No: deferral proposed in #17, not approved |
 | E4 Dua requests and participation | [#10](https://github.com/kamilshah/global-salawat-web-app/issues/10) | Proposed | No: deferral proposed in #17, not approved |
 
-The Ramadan 2027 scope and delivery plan is [#17](https://github.com/kamilshah/global-salawat-web-app/issues/17) (Proposed, planning only). Epic 1's work-package plan is [#49](https://github.com/kamilshah/global-salawat-web-app/issues/49). Epic 0 has no child stories yet; a split is proposed in open PR #60 (not merged).
+The Ramadan 2027 scope and delivery plan is [#17](https://github.com/kamilshah/global-salawat-web-app/issues/17) (Proposed, planning only). Epic 1's work-package plan is [#49](https://github.com/kamilshah/global-salawat-web-app/issues/49). As of 2026-12-27 Epic 0 has twelve open child stories, E0-A to E0-L (#65 to #70 and #73 to #78), all labelled `Proposed`; the split they implement is proposed in open PR #60 (not merged), which is an assessment, not an approval.
 
 ## 5. What is not approved
 
@@ -60,6 +60,6 @@ Production deployment, DNS, any paid plan, provisioning of any service, a sign-i
 4. The Owner merges.
 5. Before any real user or data: the external legal, privacy and safeguarding assessments (#37 R32) are done and recorded, and the Owner explicitly authorises launch.
 
-## 7. Superseded material
+## 7. Related open PR #4 (not assessed here)
 
-The product brief and epic plan in open PR #4 (draft, Checker FAIL per tracker #3) predate the decisions above and should not be used as a source of scope. Known differences from the decisions in section 3: it keeps the earlier 18+ account text (G-009) and a 13 to 17 / under-13 proposal; it describes public groups, Dua requests, a shared library, audio and custom types as core-release scope; it cites retired G-numbers and the retired G-012 test authority. The Owner decides whether to close PR #4 (proposed as E0.8 in PR #60).
+Open PR #4 (draft) also proposes product documents (`docs/product/BRIEF.md`, `docs/product/EPICS.md`), the same `.github/ISSUE_TEMPLATE/epic.md` path as this PR, and an `AGENTS.md` edit. It is being handled separately and this PR does not assess it. Only what is recorded: tracker #3 comment 8105060304 (2026-12-26, 22:36Z) recorded that PR #4 had a Checker FAIL and was undecided; PR #4 has since been revised, and a later Checker report comment on it (comment 8129979347, 2026-12-27, 20:40Z) records a FAIL verdict on its then head. Do not treat PR #4's text, nor this index, as approved scope. If both PRs are merged there is a file conflict on `epic.md` and overlapping `docs/product/` content; the Owner decides the order and whether PR #4 is closed (that question is carried in PR #60 as part of E0-K, #77).
