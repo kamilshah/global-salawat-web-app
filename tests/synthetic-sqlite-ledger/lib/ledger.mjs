@@ -1,5 +1,5 @@
 // SYNTHETIC LOCAL SPIKE (issue #14, Owner decision OD-B). Local SQLite (node:sqlite), NOT Cloudflare D1.
-// Test oracle for the count-write design in design/COUNT-WRITE-INTEGRITY.md. Not product code.
+// Test oracle for the count-write design in docs/research/COUNT-WRITE-INTEGRITY.md. Not product code.
 // Says nothing about D1 behaviour, Worker CPU, quotas or network.
 //
 // `faults` switch individual protections OFF so the mutation tests can prove each test notices.
