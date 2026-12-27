@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Global Salawat UX prototype</title>
+<meta name="claude:search" content="A clickable, mobile-first design prototype of a Salawat counting app, using made-up data. Try counting, offline sync, corrections, groups, history, account and deletion screens. Nothing is saved or sent.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip" href="#main" id="skip">Skip to content</a>
+<header class="proto">
+  <span><strong>Prototype</strong> · made-up data · nothing is saved or sent</span>
+  <button type="button" id="demo-open">Demo controls</button>
+</header>
+<div id="shell">
+  <nav id="nav" aria-label="Main"></nav>
+  <main id="main" tabindex="-1"></main>
+</div>
+<p id="live" class="sr" role="status" aria-live="polite"></p>
+<dialog id="dlg" aria-labelledby="dlg-title"></dialog>
+<script src="model.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
