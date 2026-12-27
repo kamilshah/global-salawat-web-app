@@ -1,6 +1,6 @@
 # Proposed epic plan
 
-**Status: Proposed. A pointer document, not a decision and not implementation authority.** It shows how the epics relate and which gates stand between a plan and a release. No epic or story is marked `ready` by this file, and finishing documentation never implies permission to implement, deploy, release, spend or use real data (`AGENTS.md` section 6). Scope is in [`BRIEF.md`](BRIEF.md) and, authoritatively, in the [Owner decision register #37](https://github.com/kamilshah/global-salawat-web-app/issues/37); stories are GitHub issues, so this file defines no story identifiers and does not list stories. Read the live issues before relying on this page; they are edited in place (state read: `main` at `cc04c32`, 2026-12-27).
+**Status: Proposed. A pointer document, not a decision and not implementation authority.** It shows how the epics relate and which gates stand between a plan and a release. No epic or story is marked `ready` by this file, and finishing documentation never implies permission to implement, deploy, release, spend or use real data (`AGENTS.md` section 6). Scope is in [`BRIEF.md`](BRIEF.md) and, authoritatively, in the [Owner decision register #37](https://github.com/kamilshah/global-salawat-web-app/issues/37); stories are GitHub issues, so this file defines no story identifiers and does not list stories. Read the live issues before relying on this page; they are edited in place.
 
 ## 1. Epics
 
@@ -28,12 +28,12 @@ G1-core depends only on #50 and #51. It is **not** blocked by the rest of Epic 1
 
 ## 3. Launch gates (separate from the implementation gates)
 
-Before any real user or participant data, all of the following are needed and none is done today:
-- Legal, privacy and safeguarding assessments are commissioned, completed and recorded (#37 R32), including confirmation that the 18+ confirmation is sufficient.
-- E0 sign-in, session, privacy notice and account-deletion design are approved and implemented.
-- Backup, restore and deletion-journal feasibility is demonstrated against the design targets in #37 O-5 and O-9. The targets are not evidence.
-- A scheduler and an email provider are separately approved before automatic inactivity deletion or warnings are enabled (#37 R19).
-- The Owner explicitly authorises launch, deployment and any spend.
+None of these is complete today. Sources are given for each; "proposed" means it is not an Owner decision.
+- Legal, privacy and safeguarding assessments commissioned, completed and recorded before any real user or data, including whether the 18+ confirmation is sufficient (#37 R32, R26 and section 4: Owner decision).
+- E0 sign-in, session, privacy notice and account-deletion design (proposed in [#6](https://github.com/kamilshah/global-salawat-web-app/issues/6); not an Owner decision).
+- Backup and deletion-journal feasibility: O-5 targets are design targets only and technical feasibility stays explicit; the O-9 resurrection risk is not accepted until a design is implemented, tested and independently reviewed (#37 O-5, O-9: Owner decisions).
+- A scheduler and an email provider approved separately before automatic inactivity deletion or warnings are enabled (#37 R19: Owner decision).
+- The Owner's explicit authorisation of launch, deployment and spend (`AGENTS.md` sections 2 and 6).
 
 ## 4. Cross-cutting requirements
 
@@ -46,4 +46,3 @@ Taken from #37 (section 3a and the "not decisions now" list). This page decides 
 - Which of O-5, O-8, O-9 and O-10 remain provisional or conditional until the assessments and a tested design exist.
 - Commissioning the external assessments; sign-in and session design; scheduler and email provider.
 - Whether any deferred direction (BRIEF §3) enters a release, and when.
-- Whether to merge this file at all. The same Owner question applies to [PR #62](https://github.com/kamilshah/global-salawat-web-app/pull/62), which proposes an overlapping scope index; the two should not both be merged without removing the overlap.

@@ -2,7 +2,7 @@
 
 **Status: Proposed. A pointer document, not a decision and not implementation authority.** It summarises current product scope and says where each requirement is authoritatively recorded, so requirements live in one place. It records no Owner decision, marks nothing `ready`, and authorises no implementation, deployment, infrastructure, spend, real participant data or religious content.
 
-**Precedence if sources differ:** [`docs/governance/DECISIONS.md`](../governance/DECISIONS.md) (merged rows) → the [Owner decision register #37](https://github.com/kamilshah/global-salawat-web-app/issues/37) (recorded Owner decisions not yet in the log) → the applicable epic or issue → this brief. Read the live issues before relying on any row below: they are edited in place. This brief was reconciled against #37 revision 9.4 (updated 2026-12-27T18:55:46Z) and `main` at `cc04c32`.
+**If sources differ,** this brief is the one that is wrong. The approved record is [`docs/governance/DECISIONS.md`](../governance/DECISIONS.md); the [Owner decision register #37](https://github.com/kamilshah/global-salawat-web-app/issues/37) is an AI-written record of Owner decisions not yet in the log, and is not itself an approval. If the log and #37 disagree, or #37 is unclear, stop and ask the Owner (`AGENTS.md` section 5). The issues are edited in place: read them live.
 
 Repository-wide rules (synthetic data only, no invented religious content, no secrets, no deployment or spend without Owner approval) are in [`AGENTS.md`](../../AGENTS.md) and are not repeated here.
 
@@ -21,21 +21,21 @@ Each row points to the authoritative record. Open it for the exact wording and l
 | What is counted | Only the default Salawat type counts; custom or other types are excluded from the first release. An accepted submission counts exactly once, across personal, optional single group and Global. | #37 R01, R02, R06 |
 | Counting model | Self-reported; sign-in needed to submit, none to view the public total. Counting, retry, correction, aggregation, deletion and restore follow the rules in the specification, not this brief. | #37 R04, R07–R12; specification [#57](https://github.com/kamilshah/global-salawat-web-app/issues/57) |
 | Public wording | "Salawat submitted by participants". Must not imply independently verified recitation. | #37 R03 |
-| Public total | A rounded, batched view of the current corrected total; a later batch may decrease after corrections. Cadence, thresholds and suppression values are unresolved. Not an anonymity guarantee. | #37 R28, R29 |
+| Public total | Counts only accepted contributions of the default Salawat type. A rounded, batched view of the current corrected total; a later batch may decrease after corrections. Cadence, thresholds and suppression values are unresolved. Not an anonymity guarantee. | #37 R28, R29 |
 | Groups | Minimal **private, invite-only** groups only. Public groups, notifications and full Groups functionality are deferred. | #37 R20–R22; [#42](https://github.com/kamilshah/global-salawat-web-app/issues/42); [#36](https://github.com/kamilshah/global-salawat-web-app/issues/36) |
 | Inactivity | Final warning by email at five months (in-app notifications deferred); deletion after six months without an accepted submission, plus the margin in OD-T1. No scheduler or email provider is approved. | #37 R15–R19 |
 | Restore and deletion | Restore resets the inactivity baseline (O-10). An external, append-only deletion journal is required (O-9; design and local testing only; the resurrection risk is not accepted until a design is implemented, tested and independently reviewed). | #37 O-9, O-10 |
-| Backups | RPO and RTO are **design targets**, not evidence of feasibility and not permission to provision or spend. The retention figure is whatever #37 O-5 currently says; read it there. | #37 O-5 |
-| Platform | ADR-001 stack accepted for **synthetic, non-production** implementation only. No production, DNS, spend, provisioning, sign-in provider or email service. | #37 R30, R31; [ADR-001](../adr/ADR-001-hosting-and-stack.md) |
-| Release gates | G1-core, G1-life and G1-pub are three separate implementation gates. | #37 O-11; [`EPICS.md`](EPICS.md) |
+| Backups | RPO and RTO are **design targets**, not evidence of feasibility and not permission to provision or spend. The retention figure is whatever #37 O-5 currently says; read it there. O-5 also requires encrypted, access-controlled backups with restoration testing, and records that deleted personal data may remain in backups until expiry (to be covered by the privacy assessment). | #37 O-5 |
+| Platform | The ADR-001 stack is accepted by the Owner for **synthetic, non-production** implementation only (the ADR document itself remains Proposed). No production, DNS, spend, provisioning, sign-in provider or email service. | #37 R30, R31; [ADR-001](../adr/ADR-001-hosting-and-stack.md) |
+| Implementation gates | G1-core, G1-life and G1-pub are three separate implementation gates (not launch gates). | #37 O-11; [`EPICS.md`](EPICS.md) |
 
 ## 3. Directions not in the first release
 
 Product ideas discussed with the Owner that are **not approved for the first release**. They are listed so they are not lost, not to schedule them. Each would need its own specification, Owner decision and (where noted) assessment.
 
-- Public groups, group discovery and notifications: fast-follow candidates only (#37 R22).
+- Public groups and notifications: fast-follow candidates only (#37 R22). Group discovery is excluded from the first release.
 - Personal or group recitation types, a shared recitation library, optional purposes or intentions: deferral proposed in [#17](https://github.com/kamilshah/global-salawat-web-app/issues/17); not approved. Any religious text, translation or audio must be supplied and approved by the Owner (`AGENTS.md` rule 6).
-- Dua requests (a different data class, with public-visibility and moderation questions), Surah Yasin and Quran Khatam workflows: proposed fast follows, no design or decision exists.
+- Dua requests (a different data class, with public-visibility and moderation questions), Surah Yasin and Quran Khatam workflows: later-phase ideas only. #17 defers them; no design or Owner decision exists.
 - Under-18 participation (teen accounts, parent-managed counting): deferred, see §2.
 
 ## 4. External assessments (launch gates; none commissioned or complete)
