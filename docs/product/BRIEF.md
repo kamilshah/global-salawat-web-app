@@ -12,7 +12,7 @@ Make it simple and reliable for people to count Salawat and to see one public **
 
 ## 2. First-release scope, as currently recorded
 
-Each row points to the authoritative record. Open it for the exact wording and limits. "R" and "O" ids are rows of #37. None is yet a row in `DECISIONS.md`; the Owner approves each row by merging it.
+Each row points to the authoritative record. Open it for the exact wording and limits. "R" and "O" ids are rows of #37. Many of these positions now also appear as rows G-040 to G-075 in `DECISIONS.md`, where they are labelled "Draft"; each "O" id above is the same "O-n" in that log, but the "R" ids are not all mapped to a row there, so open #37 for those. The Owner approves a row by merging it, and a row's presence is not by itself an implementation authority.
 
 | Area | Current position | Recorded in |
 |---|---|---|
