@@ -32,10 +32,9 @@ test('corrections: two corrections each valid alone but jointly over the remaini
 });
 
 // ---- key expiry: arithmetic of the post-expiry rule (#25 TD-03). All times in ms of real (server) time.
-const D = 86_400_000, MAX_OP_AGE = 14 * D, SKEW = 5 * 60_000, KEY_RETENTION = MAX_OP_AGE + SKEW + 7 * D, MIN_KR = MAX_OP_AGE + SKEW + 7 * D;
+const D = 86_400_000, MAX_OP_AGE = 14 * D, SKEW = 5 * 60_000, KEY_RETENTION = MAX_OP_AGE + SKEW + 7 * D;
 const bounds = (claimedAge) => claimedAge < -SKEW ? 'OP_INVALID_TIME' : claimedAge > MAX_OP_AGE ? 'OP_TOO_OLD' : 'OK';
 test('key expiry: a consistent-clock retry at or after key expiry is rejected OP_TOO_OLD, with margin (original age from -CLOCK_SKEW, retry exactly at expiry included)', () => {
-  assert.ok(KEY_RETENTION >= MIN_KR);
   let seed = 7; const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
   for (let n = 0; n < 20_000; n++) {
     const offset = Math.floor((rnd() - 0.5) * 4 * 365 * D);              // device clock error, constant (consistent)
@@ -54,7 +53,7 @@ test('key expiry: an honest client that stops at its local expiry always retries
 });
 test('key expiry: documented residual - a device clock moved back by at least the key retention gets a second acceptance (bounded only by caps)', () => {
   const T0 = 0, occ = -D, retry = T0 + KEY_RETENTION + D, jump = -(KEY_RETENTION + D);   // clock moved back between attempts
-  const claimedAge = (retry + jump) - (occ + jump + 0 * 0) ;
+  const claimedAge = (retry + jump) - (occ + jump);
   const claimedAgeMixed = (retry + jump) - occ;                           // occurrence stamped before the jump, send after it
   assert.equal(bounds(claimedAge), 'OP_TOO_OLD');                         // both stamps shifted: still rejected
   assert.equal(bounds(claimedAgeMixed), 'OK');                            // occurrence stamped before the jump: accepted as a new op
