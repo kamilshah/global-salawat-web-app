@@ -20,7 +20,7 @@
 | `deleted_account_markers`, `deleted_group_markers`, deletion journal | opaque deletion entries | **WP2** | 10, 11, 18 |
 
 ## 2. Invariants (defined once in ADR-002 TD-07; statements in #57 TD-07)
-I1 account · I2 group · I3 Global equals months · I4 structural · I5 monotone `G`, `C` · I6 per-month conservation · I7 Global exactly once · I8a–d public value (**provisional, owned by WP3**) · I9 cohort reconciliation (**provisional, owned by WP3**). Use these ids; do not restate the formulas differently.
+I1 account · I2 group · I3 Global equals months · I4 structural · I5 monotone `G`, `C` · I6 per-month conservation · I7 Global exactly once · I8a–d public value, stated in ADR-002 TD-07 (**provisional, owned by WP3**) · I9 cohort reconciliation (**provisional, owned by WP3**). Use these ids; do not restate the formulas differently.
 
 ## 3. Error and status codes
 | Code | Where | Meaning | Permanence |
@@ -40,12 +40,14 @@ HTTP statuses not listed are `[TBD]` (#27). WP2/WP3 codes beyond these (for exam
 - Client queue (core, TD-02/15): QUEUED, SENDING, CONFIRMED, REJECTED_PERMANENT, EXPIRED.
 - Ledger kinds (core): ADD, CORRECTION.
 - Month states (**WP2**): OPEN, CLOSING, PLANNED, FOLDING, FOLDED, VERIFIED, CLOSED, HALTED(reason), CONTENDED. The core uses only "OPEN".
-- Account and group states (**WP2**): ACTIVE, DELETING; `deletion_reason` USER or INACTIVITY (provisional, #57 M-2).
+- Account and group states (**WP2**): ACTIVE, DELETING; `deletion_reason` USER or INACTIVITY (provisional, #57 M-2). **That rule is not yet reviewed; Checker findings on it are open (#57 comment 8128696461).** Do not treat it, or the `ACCOUNT_DELETING`/`ACCOUNT_DELETED` behaviour, as settled.
 
 ## 5. Parameters (names only; every value `[TBD]`)
 Core-owned: `MAX_OP_AGE`, `CLOCK_SKEW`, `KEY_SLACK`, `KEY_RETENTION` (derived), `MAX_UNITS_PER_OP`, per-day cap, rolling-24 h cap, tap-plausibility rate, rate and burst limits, zone-change cap, correction rate cap.
 Cited, owned elsewhere: `MONTH_GRACE`, `CLOSE_ELIGIBLE_AT`, `FOLD_*`, `RETENTION_INTERVAL`, `DELIVERY_ALLOWANCE` (**not approved**) (WP2); `PUB_*` (WP3). The register and any starting-value proposals live in #57 §K and move to WP-D (#55); none is Owner-approved. O-3 approves no cap; O-5 values are provisional targets, not parameters of the core.
 Constraint (asserted at startup): `KEY_RETENTION ≥ MAX_OP_AGE + CLOCK_SKEW + KEY_SLACK`, `KEY_SLACK > 0`.
+
+WP2/WP3-local names cited from #57 and **not defined by the core** (each package's own sheet or ADR defines them): `RETENTION_RUN`, `warned_at`, `period_id`, `last_boundary`, `fold_*` records (including `fold_chunk`), `DUPLICATE_RUN`, `QUOTA_UNAVAILABLE`, `FOLD_*`, `PUB_*`.
 
 ## 6. Time and month rules the core relies on
 - `accepted_at = T`, one server read inside the transaction; the only clock for ordering, audit, key expiry and (WP2) inactivity.
