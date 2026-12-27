@@ -4,41 +4,37 @@ import assert from 'node:assert/strict';
 
 let seed = 11; const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
 
-// ---- PB-18: window_cohort keyed by window id; a batch evaluates only the named window.
-// Oracle: distinct accounts with >=1 event in window w, recomputed from the raw event log.
-function runWindows(events, mode) {
-  const cohort = new Map();            // window_id -> n   (spec: keep current and previous window only)
-  const last = new Map();              // account -> last_window_id
-  let withdrawn = 0, withdrawnWin = null;   // withdrawn rule: one integer, reset only when a batch runs
-  const lastW = new Map();
-  for (const [acct, w] of events) {
-    if (mode === 'spec') {
-      if (last.get(acct) !== w) { cohort.set(w, (cohort.get(w) ?? 0) + 1); last.set(acct, w); }
-      for (const k of [...cohort.keys()]) if (k < w - 1) cohort.delete(k);
-    } else {                           // withdrawn: counted once per account until a batch resets
-      if (lastW.get(acct) !== withdrawnWin) { withdrawn++; lastW.set(acct, withdrawnWin); }
+// ---- PB-18: period cohort = distinct accounts since the last SUCCESSFUL publication (#25 section 6a "Cohort rule").
+// Oracle: distinct accounts with >=1 event since the last successful publish, recomputed from the raw event log.
+function runPeriods(steps, mode, k) {
+  let n = 0, period = 0; const last = new Map(); const log = []; const out = [];
+  for (const st of steps) {
+    if (st.ev) {
+      const [acct] = st.ev; log.push(acct);
+      if (mode === 'count-every-event') n++;
+      else if (last.get(acct) !== period) { n++; last.set(acct, period); }   // spec: once per account per period
+    } else {                                                                   // batch at a boundary
+      const oracle = new Set(log).size;
+      out.push([n, oracle]);
+      const pass = (mode === 'spec-gate-on-oracle' ? oracle : n) >= k;
+      if (pass) { period++; n = 0; log.length = 0; }
+      else if (mode === 'reset-every-boundary') { n = 0; last.clear(); period++; }
     }
   }
-  return { cohort, withdrawn };
+  return out;
 }
-test('PB-18: spec cohort for window w equals the oracle even when batches are skipped; the reset-only-when-a-batch-runs rule does not', () => {
-  let withdrawnWrong = 0;
+test('PB-18: cohort equals the raw-log oracle across skipped batches; count-every-event and reset-every-boundary rules do not', () => {
+  const wrong = { 'count-every-event': 0, 'reset-every-boundary': 0 };
   for (let t = 0; t < 3000; t++) {
-    const events = []; const nAcc = 1 + Math.floor(rnd() * 4);
-    for (let w = 0; w < 5; w++) for (let a = 0; a < nAcc; a++) if (rnd() < 0.5) for (let k = 1 + Math.floor(rnd() * 3); k > 0; k--) events.push([a, w]);
-    const { cohort, withdrawn } = runWindows(events, 'spec');
-    for (const w of [3, 4]) {            // windows still retained (current and previous)
-      const oracle = new Set(events.filter(([, ww]) => ww === w).map(([a]) => a)).size;
-      assert.equal(cohort.get(w) ?? 0, oracle, `window ${w}`);
-    }
-    // one account active in three consecutive windows is three single-contributor windows
-    const solo = runWindows([[0, 0], [0, 1], [0, 2]], 'spec').cohort;
-    assert.deepEqual([solo.get(1), solo.get(2)], [1, 1]);
-    const w2 = runWindows(events, 'withdrawn').withdrawn;   // batches never ran: all five windows pooled
-    if (w2 !== new Set(events.filter(([, ww]) => ww === 4).map(([a]) => a)).size) withdrawnWrong++;
-    void withdrawn;
+    const steps = []; const nAcc = 1 + Math.floor(rnd() * 4), k = 2 + Math.floor(rnd() * 2);
+    for (let w = 0; w < 6; w++) { for (let a = 0; a < nAcc; a++) if (rnd() < 0.5) for (let c = 1 + Math.floor(rnd() * 3); c > 0; c--) steps.push({ ev: [a] }); steps.push({}); }
+    for (const [n, o] of runPeriods(steps, 'spec', k)) assert.equal(n, o);
+    for (const m of Object.keys(wrong)) if (runPeriods(steps, m, k).some(([n, o]) => n !== o)) wrong[m]++;
   }
-  assert.ok(withdrawnWrong > 0, 'non-vacuity: the withdrawn rule must differ from the oracle somewhere');
+  for (const m of Object.keys(wrong)) assert.ok(wrong[m] > 0, `non-vacuity: ${m} must differ from the oracle somewhere`);
+  // one account active over six boundaries never forms a k=2 cohort
+  const solo = []; for (let w = 0; w < 6; w++) { solo.push({ ev: [0] }, {}); }
+  assert.ok(runPeriods(solo, 'spec', 2).every(([n]) => n === 1));
 });
 
 // ---- PB-19: I8a-d evaluated with the step stored in publication_basis, not the current PUB_STEP.
