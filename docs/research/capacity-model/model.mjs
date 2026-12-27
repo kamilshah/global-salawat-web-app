@@ -10,7 +10,7 @@ export const PROFILES = {
   high: { dauPct: 0.30, incPerDau: 100, sessionsPerDau: 3, batchesPerDau: 10, apiPerDau: 20, retryMult: 2.0, peakConcPct: 0.10 },
 };
 
-// Documented limits (Free plan), see docs/research/PROVIDER-LIMITS.md. Access date 2026-12-27.
+// Documented limits (Free plan), see the provider-limits report `docs/research/PROVIDER-LIMITS.md` (open PR #63, branch claude/e0-11-provider-limits; NOT on main until that PR merges). Access date 2026-12-27.
 export const LIMITS = {
   workerReqPerDay: 100000,   // Workers Free, documented
   d1WritesPerDay: 100000,    // D1 Free rows written, documented
@@ -58,14 +58,16 @@ export function model(registered, p, t = TECH, dayMult = 1) {
   const newAccounts = registered * t.newAccountsPerDayPct;
   const email = newAccounts * t.emailsPerNewAccount + signIns * t.emailsPerSignIn;
   const storageBytes = dau * p.batchesPerDau * t.bytesPerEntry * t.retentionDays; // steady-state entries kept for retentionDays, base daily rate
+  const sessions = dau * p.sessionsPerDau * dayMult;
+  const reconReads = uniqueBatches * t.retentionDays; // one full reconciliation reads about N rows (PR #64); N = entries kept at this day's rate
   const peakConc = dau * p.peakConcPct;
   const peakRps = totalReq * t.peakHourShare / 3600;
   const burstRps = peakRps * t.burstMult;
-  return { registered, dau, increments, uniqueBatches, syncReq, otherReq, authReq, totalReq,
+  return { registered, dau, sessions, reconReads, increments, uniqueBatches, syncReq, otherReq, authReq, totalReq,
            reads, writes, email, storageBytes, peakConc, peakRps, burstRps,
            pctReq: totalReq / LIMITS.workerReqPerDay, pctWrites: writes / LIMITS.d1WritesPerDay,
            pctReads: reads / LIMITS.d1ReadsPerDay, pctEmail: email / LIMITS.emailPerDay,
-           pctStorage: storageBytes / LIMITS.d1DbBytes };
+           pctStorage: storageBytes / LIMITS.d1DbBytes, pctRecon: reconReads / LIMITS.d1ReadsPerDay };
 }
 
 export function dominant(m) {

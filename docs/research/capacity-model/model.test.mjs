@@ -42,3 +42,10 @@ test('maxScale stays within the 60% target and one more step exceeds it', () => 
   assert.ok(worstShare(model(n, PROFILES.base), { email: false }) <= 0.6);
   assert.ok(worstShare(model(n + 2, PROFILES.base), { email: false }) > 0.6);
 });
+
+test('sessions and reconciliation reads are derived from the same inputs', () => {
+  const m = model(1000, PROFILES.base);
+  assert.equal(m.sessions, 400);          // 200 DAU x 2 sessions
+  assert.equal(m.reconReads, 180000);     // 1000 batches x 180 days
+  assert.equal(model(5000, PROFILES.high).reconReads, 2700000);
+});
