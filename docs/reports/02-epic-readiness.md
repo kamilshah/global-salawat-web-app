@@ -66,7 +66,7 @@ personal counting and tap (#28); manual entry (#28; separate source flag per #25
 - First possible release: **private requests only**: a request visible to the requester and to people the requester explicitly invites through an existing private group; **no public visibility**. Public requests need their own decision, moderation operation, child-safety assessment and Online Safety Act analysis (D-13).
 - Fields: short text with a stated length cap `[TBD]`, visibility (default private), optional suggested type (default Salawat only), no name, contact, health or circumstances fields; guidance text discouraging them (wording needs Owner review).
 - Participation without a count is allowed and invisible to the requester (proposal); participation never grants group membership.
-- Removal: requester withdraws; retention `[TBD]` (proposal: delete text 30 days after close, keep nothing personal); reported items are held for review separately; no deletion of count history.
+- Removal: requester withdraws; retention `[TBD]` (proposal: delete the text 30 days once the request is closed, keep nothing personal); reported items are held for review separately; no deletion of count history.
 - Moderation: reporting, a named responder, access logging, urgent-safety route, appeal path: all undecided (D-13).
 - Failure behaviour: report-while-withdraw race keeps the evidence snapshot; moderation tooling absent means requests stay disabled.
 **Tests (when built):** private request not readable by non-invitees (identifier manipulation), free-text leakage through logs, withdrawn text not in exports, retention job idempotent.
