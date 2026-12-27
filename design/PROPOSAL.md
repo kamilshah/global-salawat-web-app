@@ -3,7 +3,7 @@
 **Status: proposal for Owner review. Nothing here is approved, and nothing authorises implementation.**
 Baseline: `main` @ `e184dab`, #57 (authoritative counting spec), its comments, linked issues, and `docs/governance/DECISIONS.md`.
 
-Tags used below: **[A]** approved Owner decision · **[S]** specification or issue text (technical proposal, not an Owner decision) · **[P]** UX proposal made here · **[?]** open, needs the Owner.
+In the tables, a G-number is an approved decision **[A]**; an issue number (#nn) is specification or issue text **[S]** and not an Owner decision. Tags used: **[A]** approved Owner decision · **[S]** specification or issue text (technical proposal, not an Owner decision) · **[P]** UX proposal made here · **[?]** open, needs the Owner.
 
 ## 0. Baseline notes
 - Decision rows G-040 to G-075 are worded "Draft", but the log says merging makes each row the Owner's decision. PR #71 merged them, so they are treated as **[A]**, each only to its stated scope.
@@ -80,7 +80,7 @@ Defaults are what the prototype shows. None is approved.
 | D1 | Correction needs a list of your own entries, but #29 returns day totals only, #31 has no UI owner, and #57 allows no correction-history view. Add an own-entries list? | Yes: current month, net units, no correction history. Needs a spec and API change |
 | D2 | "Daily progress": today's total only, or a personal goal? No goal is approved | Today's total; no goal, no bar |
 | D3 | May a person remove a tap before it is sent? Not in #57 | Yes, only while unsent |
-| D4 | May corrections be made offline? The queue in #57 TD-15 holds no corrections | No: online only |
+| D4 | May corrections or group and account changes be made offline? The queue in #57 TD-15 holds only counts | No: online only |
 | D5 | Sign-in method. Without an email address the warning cannot be sent | Placeholder |
 | D6 | Show the group name before joining on a **valid** invite? #42 forbids it only in error cases | Yes for valid links; nothing for invalid ones |
 | D7 | Order of members and contributions without ranking | Members A–Z; contributions newest first |

@@ -73,7 +73,7 @@
       if (op.open || op.status === 'rejected') continue;
       if (s.serverMode === 'limit') { op.status = 'waiting'; continue; }
       const g = op.groupId ? groupById(s, op.groupId) : null;
-      if (op.groupId && !(g && g.member)) { op.status = 'rejected'; continue; }
+      if (op.groupId && !(g && g.member)) { op.status = 'rejected'; op.reason = g && g.deleted ? 'deleted' : 'membership'; continue; }
       s.queue.splice(s.queue.indexOf(op), 1);
       s.entries.unshift({ id: op.id, day: s.todayDay, time: 'just now', units: op.units, groupId: op.groupId, late: false });
       s.lifetime += op.units;
@@ -112,6 +112,33 @@
   }
   function discard(s, opId) { const i = s.queue.findIndex((o) => o.id === opId); if (i >= 0) s.queue.splice(i, 1); }
 
+  const rejectedUnits = (s) => s.queue.filter((o) => o.status === 'rejected').reduce((n, o) => n + o.units, 0);
+  const emptyState = () => createState({ lifetime: 0, entries: [], groups: [] });
+  function loseMembership(s, id) {
+    const g = groupById(s, id);
+    g.member = false;
+    if (s.selectedGroup === id) selectGroup(s, null);
+  }
+  function deleteGroup(s, id) {
+    loseMembership(s, id);
+    groupById(s, id).deleted = true;
+    s.entries.forEach((e) => { if (e.groupId === id) e.groupId = null; });
+  }
+  const coOwners = (g) => g.coOwners || (g.coOwners = []);
+  function makeOwner(s, id, who) {
+    const g = groupById(s, id);
+    if (!coOwners(g).includes(who)) { g.coOwners.push(who); g.owners += 1; }
+  }
+  function revokeOwner(s, id, who) {
+    const g = groupById(s, id), i = coOwners(g).indexOf(who);
+    if (i >= 0) { g.coOwners.splice(i, 1); g.owners -= 1; }
+  }
+  function removeMember(s, id, who) {
+    const g = groupById(s, id);
+    revokeOwner(s, id, who);
+    g.members.splice(g.members.indexOf(who), 1);
+  }
+
   const soleOwner = (g) => g.member && g.role === 'owner' && g.owners === 1;
   function leaveGroup(s, id) {
     const g = groupById(s, id);
@@ -122,5 +149,5 @@
   }
   const deletionBlockers = (s) => s.groups.filter(soleOwner);
 
-  root.Model = { MAX_PER_ENTRY, createState, today, pendingUnits, groupById, openBatch, tap, removeTap, closeBatch, addManual, sync, correct, selectGroup, resubmitPersonal, discard, leaveGroup, deletionBlockers };
+  root.Model = { MAX_PER_ENTRY, createState, emptyState, rejectedUnits, loseMembership, deleteGroup, makeOwner, revokeOwner, removeMember, today, pendingUnits, groupById, openBatch, tap, removeTap, closeBatch, addManual, sync, correct, selectGroup, resubmitPersonal, discard, leaveGroup, deletionBlockers };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

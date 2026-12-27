@@ -120,3 +120,57 @@ test('the prototype loads nothing external, stores nothing and contains no relig
     assert.doesNotMatch(text, /leaderboard|streak|ranking/i, f);
   }
 });
+
+const g2 = (s) => M.groupById(s, 'g2');
+
+test('after removal from the selected group, new counts are personal and the old batch is not', () => {
+  const s = fresh(); M.selectGroup(s, 'g1'); s.online = false; M.tap(s);
+  M.loseMembership(s, 'g1');
+  assert.equal(s.selectedGroup, null);
+  M.tap(s);
+  assert.deepEqual(Array.from(s.queue, (o) => [o.groupId, o.units]), [['g1', 1], [null, 1]]);
+});
+
+test('owners cannot be double-counted, and removing a co-owner lowers the owner count', () => {
+  const s = fresh(); const m = 'Demo Member C';
+  M.makeOwner(s, 'g2', m); M.makeOwner(s, 'g2', m);
+  assert.equal(g2(s).owners, 2);
+  M.removeMember(s, 'g2', m);
+  assert.equal(g2(s).owners, 1);
+  assert.equal(M.leaveGroup(s, 'g2'), false);
+});
+
+test('a deleted group loses its attribution and says why a waiting count was not counted', () => {
+  const s = fresh(); M.selectGroup(s, 'g2'); s.online = false; M.tap(s);
+  M.deleteGroup(s, 'g2');
+  assert.ok(s.entries.every((e) => e.groupId !== 'g2'));
+  s.online = true; M.closeBatch(s); M.sync(s);
+  assert.equal(s.queue[0].reason, 'deleted');
+  assert.equal(M.rejectedUnits(s), 1);
+  assert.equal(M.pendingUnits(s), 0);
+});
+
+test('changing group starts a new batch, and leaving a group deselects it', () => {
+  const s = fresh();
+  M.tap(s); M.selectGroup(s, 'g1'); M.tap(s);
+  assert.equal(s.queue.length, 2);
+  M.leaveGroup(s, 'g1');
+  assert.equal(s.selectedGroup, null);
+});
+
+test('a tap batch never exceeds the per-entry maximum', () => {
+  const s = fresh();
+  for (let i = 0; i < M.MAX_PER_ENTRY + 1; i++) M.tap(s);
+  assert.deepEqual(Array.from(s.queue, (o) => o.units), [M.MAX_PER_ENTRY, 1]);
+});
+
+test('correcting a group entry lowers the group total', () => {
+  const s = fresh(); const before = M.groupById(s, 'g1').total;
+  M.correct(s, 'e1', 10);
+  assert.equal(M.groupById(s, 'g1').total, before - 10);
+});
+
+test('a new account starts empty', () => {
+  const s = M.emptyState();
+  assert.equal(s.lifetime, 0); assert.equal(M.today(s), 0); assert.equal(s.groups.length, 0);
+});
