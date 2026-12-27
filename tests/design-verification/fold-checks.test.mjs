@@ -50,53 +50,45 @@ test('TD-06: id-range fold chunks may delete an original before its corrections;
   assert.ok(split > 0, 'non-vacuity: an original and its correction must land in different chunks');
 });
 
-// ---- #25 TD-10 / RS-05: per-attempt journal (START / COMMITTED / ABORTED), interleaved attempts, crashes, lost replies.
-// Oracle: an account is really deleted iff some attempt's step 1 committed. Replay must purge exactly those, plus user-requested orphan STARTs;
-// it must never purge a live account of an inactivity-only attempt.
-function runJournal(mode) {
-  const kinds = [rnd() < 0.5 ? 'user' : 'inactivity', rnd() < 0.5 ? 'user' : 'inactivity'];
-  const activeBetween = [rnd() < 0.4, rnd() < 0.4];                      // activity arrives before this attempt's step 1 (inactivity only)
-  const acct = { deletingBy: null }; const journal = [];
-  const at = [{ ph: 0, ok: null, dead: false }, { ph: 0, ok: null, dead: false }];
-  const lostReply = [rnd() < 0.3, rnd() < 0.3];
+// ---- #25 TD-10 / RS-05 (rev 8.8): one deletion entry, written AFTER step 1 commits and BEFORE step 2 (and before the user is told).
+// Model: up to two overlapping attempts (any kind), crashes at every point, lost replies, journal outage, recovery, and a restore to any earlier DB state.
+// Safety: replay purges exactly the ids with an entry; an entry exists only after step 1 committed, so a live account is never purged.
+// Liveness: an account whose deletion the user was told succeeded is purged by any restore (entry durable before the confirmation).
+function runDeletion(mode) {
+  const db = { state: 'ACTIVE' }; const journal = []; const snaps = [{ ...db }]; let told = false;
+  const at = [{ ph: 0, dead: false }, { ph: 0, dead: false }];
+  const outage = rnd() < 0.25;
   const step = (a) => {
-    const st = at[a]; if (st.dead || st.ph > 2) return;
-    if (rnd() < 0.08) { st.dead = true; return; }                        // crash
-    if (st.ph === 0) { journal.push({ a, e: 'START', kind: kinds[a] }); st.ph = 1; }
-    else if (st.ph === 1) {
-      st.ok = acct.deletingBy === null && !(kinds[a] === 'inactivity' && activeBetween[a]);
-      if (st.ok) acct.deletingBy = a; st.ph = 2;
-    } else {
-      const sawSuccess = st.ok && !lostReply[a];                         // lost reply: caller believes it failed
-      if (mode === 'old') journal.push({ a, e: sawSuccess ? 'NONE' : 'CANCEL' });
-      else if (acct.deletingBy === a) journal.push({ a, e: 'COMMITTED' });                 // re-read: this attempt moved it to DELETING
-      else if (acct.deletingBy === null) journal.push({ a, e: 'ABORTED' });                // only if not DELETING
-      st.ph = 3;
-    }
+    const t = at[a]; if (t.dead || t.ph > 2) return;
+    if (rnd() < 0.08) { t.dead = true; return; }
+    if (t.ph === 0) { if (db.state === 'ACTIVE' && rnd() >= 0.2) { db.state = 'DELETING'; snaps.push({ ...db }); t.ok = true; } t.ph = 1; }   // step 1 (may fail or skip: writes nothing)
+    else if (t.ph === 1) {
+      if (t.ok && !outage && !journal.includes('E')) journal.push('E');                                              // entry after step 1 commits
+      if (mode === 'spec') told = told || (t.ok && journal.includes('E'));                                           // user told only once the entry is durable
+      if (mode === 'old') told = told || !!t.ok;                                                                     // old: told right after step 1
+      t.ph = 2;
+    } else t.ph = 3;
   };
-  for (let n = 0; n < 12; n++) step(Math.floor(rnd() * 2));
-  if (mode === 'spec' && acct.deletingBy !== null && !journal.some((j) => j.e === 'COMMITTED')) journal.push({ a: acct.deletingBy, e: 'COMMITTED' }); // recovery: resume writes COMMITTED first
-  const deleted = acct.deletingBy !== null;
-  const committed = journal.some((j) => j.e === 'COMMITTED');
-  const orphanUser = journal.some((j) => j.e === 'START' && j.kind === 'user' && !journal.some((k) => k.a === j.a && (k.e === 'ABORTED' || k.e === 'COMMITTED')));
-  let purge;
-  if (mode === 'old') { const last = journal.filter((j) => j.e !== 'NONE').at(-1); purge = journal.some((j) => j.e === 'START') && last && last.e !== 'CANCEL'; }
-  else purge = committed || orphanUser;
-  const inactivityOnlyLive = !deleted && kinds.every((k) => k === 'inactivity');
-  return { deleted, purge: !!purge, orphanUser: orphanUser && !deleted, inactivityOnlyLive };
+  for (let n = 0; n < 10; n++) step(Math.floor(rnd() * 2));
+  if (!outage && db.state === 'DELETING' && !journal.includes('E')) journal.push('E');                                // recovery writes a missing entry first
+  const deleted = db.state === 'DELETING';
+  const restoreTo = snaps[Math.floor(rnd() * snaps.length)];                                                          // restore to any earlier DB state
+  const afterRestoreActive = restoreTo.state === 'ACTIVE';
+  const purged = journal.includes('E');                                                                               // replay purges exactly ids with an entry
+  return { deleted, outage, purged, afterRestoreActive, told: told && deleted, liveRestoredPurged: purged && !deleted };
 }
-test('RS-05: per-attempt journal never resurrects a deleted account or purges a live inactivity-only one; the last-entry CANCEL rule does', () => {
-  let oldBad = 0, orphanUserCases = 0;
+test('RS-05: replay never purges a live account; a deletion the user was told succeeded is purged after any restore; the old START/CANCEL design fails this', () => {
+  let toldAndRestoredActive = 0;
   for (let t = 0; t < 20000; t++) {
-    const seedState = seed; const spec = runJournal('spec');
-    if (spec.deleted) assert.ok(spec.purge, 'deleted account must be re-purged');
-    if (spec.inactivityOnlyLive) assert.ok(!spec.purge, 'live inactivity-only account must not be purged');
-    if (spec.orphanUser) orphanUserCases++;
-    seed = seedState; const old = runJournal('old');
-    if ((old.deleted && !old.purge) || (old.inactivityOnlyLive && old.purge)) oldBad++;
+    const st = seed; const r = runDeletion('spec');
+    assert.ok(!r.liveRestoredPurged, 'a live account must never be purged');
+    if (r.deleted && !r.outage) assert.ok(r.purged, 'recovery must write a missing entry for a DELETING account');
+    if (r.told) { assert.ok(r.purged, 'told deletion must be purged on replay'); if (r.afterRestoreActive) toldAndRestoredActive++; }
   }
-  assert.ok(oldBad > 0, 'non-vacuity: the CANCEL/last-entry rule must fail somewhere');
-  assert.ok(orphanUserCases > 0, 'non-vacuity: user-requested orphan START occurs');
+  assert.ok(toldAndRestoredActive > 0, 'non-vacuity: told deletions restored to a pre-step-1 state occur');
+  let oldBad = 0; seed = 12345;
+  for (let t = 0; t < 20000; t++) { const r = runDeletion('old'); if (r.told && !r.purged) oldBad++; }
+  assert.ok(oldBad > 0, 'non-vacuity: telling the user before the entry is durable loses deletions');
 });
 
 // ---- #25 TD-07 / AG-21: aggregate and pool are signed at all times; only their sum with live (accepted) must be >= 0.
