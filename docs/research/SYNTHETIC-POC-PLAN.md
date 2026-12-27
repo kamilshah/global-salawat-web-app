@@ -13,7 +13,7 @@
 
 Preserved boundary, taken from #13's own first criterion: a **bare sign-in page and counter**, **synthetic data**, and **measurement of the free-plan CPU for the named stack**. Under OD-B only the local part is authorised today. **Measuring Cloudflare free-plan CPU is not authorised**, so that part is written as an Owner-approval request in section 6 and is not run.
 
-The #13 body still says G-012. The Builder has not edited #13's body; the reconciliation is posted as a comment on #13 and left to the coordinator or Owner to reflect in the text.
+This reconciliation covers this document only. Other files still cite G-012 as the approval for the closed technical test (for example `docs/open-source/STATUS-AND-ROADMAP.md`, line 23 of the version on `main` when this was written); they are not edited here, and reconciling them is left to the Owner or coordinator. The #13 body still says G-012. The Builder has not edited #13's body; the reconciliation is posted as a comment on #13 and left to the coordinator or Owner to reflect in the text.
 
 ## 2. Components and libraries
 
@@ -53,6 +53,18 @@ Local only: one Linux container, Node v22.24.0, 4 vCPU Intel Xeon @ 2.30 GHz. Sy
 | count submit: parse+validate JSON, 2 SQL statements | warm | 200 | 0.01 | 0.01 | 0.01 | 0.02 | 0.01 | 0.01 | 0.02 |
 | count submit: parse+validate JSON, 2 SQL statements | cold | 20 | 0.19 | 0.25 | 0.25 | 0.25 | 0.17 | 0.23 | 0.26 |
 
+Claim labels for the figures and claims in this document (Documented = stated by an official provider page; Measured = produced by the probe, locally and synthetically; Assumed = an input chosen to size the question; Proposal = a planning bar proposed in an Owner-facing issue, not approved; Unknown = not established):
+
+| Claim | Label | Basis |
+|---|---|---|
+| Every CPU and wall-clock figure in the table above | Measured (local, not Cloudflare, synthetic inputs) | `tests/synthetic-cpu-probe/results/local-2026-12-27.json` (summaries only) |
+| scrypt N=16384, r=16, p=1, 64-byte key; PBKDF2 at 10,000 and 100,000 iterations | Assumed | The sign-in library's real parameters were not verified |
+| Free-plan Worker CPU limit of 10 ms per request | Documented, as reported in the provider-limits report (PR #63, not on `main` when this was written); not re-verified in this PR | Official Cloudflare Workers limits page, per PR #63 |
+| Planning bars p95 under 7 ms and p99 under 9 ms | Proposal | #12, not approved |
+| Cloudflare reports per-request CPU (used by the section 6 request) | Documented per PR #63; not re-verified here | Section 6 depends on it |
+| Workers CPU for the same operations; the real library's cost; D1 time; Workers cold-start cost | Unknown | Not measured; section 6 would need separate Owner approval |
+| The retired trial's "23 ms" reading | Unknown (unevidenced, different operation) | No raw evidence |
+
 Reading these, with their limits:
 
 1. With the **assumed** scrypt parameters a single hash costs about 65 ms of CPU locally, more than six times the Free-plan 10 ms CPU limit. PBKDF2-SHA256 at 100,000 iterations costs about 13 ms locally; at 10,000 iterations about 1.3 ms. Cheap operations (a session-token HMAC, a JSON parse plus two SQL statements) are far below 1 ms warm and a fraction of a millisecond cold.
@@ -63,6 +75,7 @@ Reading these, with their limits:
    - *Cold* means a fresh Node process, measuring the first call only (first-call lazy initialisation and JIT warm-up included, Node process start-up excluded). It is not a Workers cold start (isolate creation, script load), which is not measured.
    - The SQL operation uses in-memory `node:sqlite` as a **proxy**. It is not D1: no network hop, no durability, no D1 latency or row-count billing behaviour. Its sub-millisecond figure must not be read as D1 cost.
    - Timings come from `process.cpuUsage()` (microsecond resolution) and `process.hrtime`; on a shared container, scheduler noise and clock granularity affect small values (the 0.01 ms rows are at the resolution floor and indicative only).
+   - The `scrypt-verify` operation recomputes the hash with the same salt and compares it with itself, so it measures one more hash plus a comparison, not an independent verification routine. Treat its figures as a second hash cost; real verification cost is about one hash.
    - Local figures are **not** Workers CPU and must not be compared directly with the 10 ms Free-plan limit as if they were; the 10 ms comparison in point 1 only sizes the question.
 6. Sample sizes are small and the machine is shared; the percentile spread (for example scrypt p50 64.9, max 67.5) shows the variability seen here, not a guarantee.
 
