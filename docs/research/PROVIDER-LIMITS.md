@@ -183,14 +183,14 @@ Estimates (labelled A8–A10, not facts): W = rows written per count submission;
 - Workers Paid ($5/month minimum) if: any password-hash/CPU-heavy work exceeds 10 ms; traffic approaches ~50% of 100k req/day or ~50% of 100k D1 writes/day; or a spending-limit guardrail is wanted. Paid D1 allowances (50M writes/month ≈ 1.67M/day average) give ~16× the Free daily write cap (arithmetic: 50,000,000/30 = 1,666,667 vs 100,000).
 - Paid cost sanity check: 10M requests included; at 30M requests in a month overage ≈ 20 × $0.30 = $6, so Workers cost is small. D1 writes: 100M rows in a month = 50M over × $1.00/M = $50 overage (documented rates; volume hypothetical).
 - Resend Pro ($20/month) if verification emails regularly exceed 100/day.
-- New infrastructure not required by documented limits for the MVP: Durable Objects/Queues only if a single-row hot counter proves a contention bottleneck (D1 write throughput per DB is **not documented** on pages read; single-writer primary, serial execution assumed but unverified).
+- New infrastructure not required by documented limits for the MVP: Durable Objects/Queues only if a single-row hot counter proves a contention bottleneck (D1 is documented as single-threaded per database with throughput bounded by query duration, see section 9; actual write durations are Unknown).
 
 ## 8. Unknowns and how to verify them
 
 | Unknown | How to verify (no purchase/activation) |
 |---|---|
 | scrypt CPU on Workers Free | Local synthetic benchmark with `wrangler dev`/Miniflare is not representative of production CPU; production measurement needs an Owner-authorised throwaway deployment. Alternative: design passwordless / WebCrypto PBKDF2 (documented platform primitive, not checked here) |
-| D1 per-DB write throughput / contention | Not documented on pages read; search D1 "limits" or "metrics" docs further, or load-test locally with synthetic data (local SQLite ≠ D1) |
+| D1 per-DB write throughput / contention | Partly resolved in section 9 (single-threaded, throughput bounded by query duration; no absolute figure). Real write durations remain Unknown: load-test locally with synthetic data (local SQLite ≠ D1) |
 | Billing of failed/rolled-back statements | Check D1 pricing FAQ/community; or small synthetic test after Owner authorises a throwaway DB |
 | Resend auth-email permission, data region, "AI" subprocessor use | Written query to Resend support (Owner/contact action) |
 | Cloudflare DPA for Free accounts; subprocessor names | Open the two linked subprocessor lists; legal reviewer to confirm |
@@ -200,5 +200,25 @@ Estimates (labelled A8–A10, not facts): W = rows written per count submission;
 | Version compatibility (Vite 8, TS 7, Hono 5, Better Auth 1.7) | Local install and build in an unprovisioned scratch project (Builder task; I did not run it) |
 | Turnstile privacy addendum, siteverify rate | Open Turnstile privacy addendum page |
 | Pages vs Workers custom domain constraint | Owner confirms domain is/will be on a Cloudflare-managed zone (DNS change not done here) |
+
+## 9. Delta: facts folded in from PR #61 (added after Checker review of the first head began)
+
+**Owner instruction (recorded on PR #63, comment 8128143328):** this report is the single provider-limits source for #11; PR #61 is not carried forward. Facts below were unique to #61. Rows marked *re-read* were re-read by the Builder on 2026-12-27 through a page-reading helper; rows marked *per #61* are taken from PR #61's text and **not** re-verified here. A Checker verdict on the earlier head does not cover this section.
+
+| Product | Claim | Label | Source | Consequence |
+|---|---|---|---|---|
+| D1 | Each database is single-threaded and processes queries one at a time. Maximum throughput depends on query duration: 1 ms average gives at most 1,000 queries/s, 100 ms gives 10; many small requests hit the limit earlier; `batch()` pays per-request overhead once. Excess concurrency is queued and a full queue returns an "overloaded" error. Queue size and the error's status code are not stated on the page | Documented (*re-read*; page modified 2026-12-23) | https://developers.cloudflare.com/d1/platform/limits/ | Replaces the "throughput not documented" unknown in sections 7 and 8 with a documented bound. No absolute writes/s figure exists; actual write durations are Unknown. Design client behaviour for "overloaded" and reuse the same idempotency key on retry |
+| D1 | A write may commit even if the client times out or aborts a REST request; a dropped connection or 5xx can leave the outcome unknown | Documented (*re-read*; page modified 2026-11-30) | https://developers.cloudflare.com/d1/best-practices/retry-queries/ | Retry is the ordinary path, not the exception |
+| D1 | Generate one `idempotency_key` per logical write; store it in a `UNIQUE` column; keep it "for as long as you accept retries" (no number of days given); example uses `ON CONFLICT ... DO NOTHING` inside `batch()` | Documented (*re-read*) | same | Key retention interacts with retention and deletion rules (Epic 1 O-8, O-9); not set here |
+| D1 | Read-only queries are retried automatically up to two more times on retryable errors | Documented (*re-read*) | same | Applies to reads only |
+| D1 | D1 REST API does not support `Idempotency-Key` on `/query` or `/raw` | Documented (*re-read*) | same | Idempotency must be in the schema, not the transport |
+| D1 | Time Travel restore limit: 10 restores per 10 minutes per database (on the Limits page, not the Time Travel page); requires a database on the production storage backend; in-flight queries and transactions are cancelled during a restore | Documented (*re-read*) | limits page; https://developers.cloudflare.com/d1/reference/time-travel/ (modified 2026-12-08) | Restore runbook must not assume repeated rapid restores |
+| Workers | Duration (wall clock) is not billed on Free; CPU time is the Free-plan constraint | Documented per #61 (not re-verified) | https://developers.cloudflare.com/workers/platform/pricing/ | Consistent with section 2.1 |
+| Resend | Free quota stop returns HTTP 429 and the email is not queued or retried; quota counts sent and received mail; BCC recipients count separately; paid overage is off until an admin enables it | Documented per #61 (not re-verified) | https://resend.com/docs/knowledge-base/account-quotas-and-limits | Sign-in email design needs a defined failure path; no provider is approved (OD-C, #37) |
+| Auth CPU | A retired trial reportedly measured 23 ms for sign-in CPU. Single measurement, no raw evidence (per the ADR-001 banner as cited by #61) | Unknown (unevidenced) | ADR-001 on `main` | Do not treat as a measurement. Measure CPU separately from wall-clock in #13's local run (local numbers are not Cloudflare numbers) |
+| Data location | Worker-side location: D1 page points to Regional Services; not established here | Unknown | https://developers.cloudflare.com/d1/configuration/data-location/ | Legal and privacy question (#15, OD-D) |
+
+Not taken from #61: its derived illustration W = 4 gives 25,000 counts/day. It is consistent with the W = 3 to 5 range in section 7 and remains an estimate.
+
 
 *All "technical recommendations" above are inputs for Owner decision only. This report approves nothing, authorises no purchase, provisioning, implementation or launch.*
