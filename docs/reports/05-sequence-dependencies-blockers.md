@@ -16,9 +16,9 @@ E3 (#9) ◄── #42, content authority D-12;  E4 (#10) ◄── E2, E3, moder
 Cycle check: none found; #36 and #42 both consume #25 TD-08 and must agree on one membership check.
 
 ## 2. Proposed implementation sequence (all items need Owner readiness first)
-1. **Now (no approval beyond OD-B):** PR #43 (synthetic suite) and PR #44 (these papers) are open drafts awaiting Owner-named Checker review; Owner decides D-06 (does OD-B cover PR #43). PR #43 needs a separate update task for C-024 first.
+1. **Now (no approval beyond OD-B):** PR #43 (synthetic suite) and PR #44 (these papers) are open drafts awaiting Owner-named Checker review; Owner decides D-06 (does OD-B cover PR #43). PR #43 was updated for revision 8 / C-024 at head `ef116ca`; that head still needs review.
 2. **Owner housekeeping:** the Owner merges a PR carrying the decision-log rows (drafted in #25), completes G-001, add banners to #7, #8, #37, #17 (G3 to G5).
-3. **After the #25 design task is complete and accepted by the Owner, and a PR carrying its ADR and decision-log rows is merged:** update the suite (PR #43) to I8a to I8d and C-024 and reconcile it with the ADR; #26 schema contract; #40 checker (the suite is a head start); #27 API contract.
+3. **After the #25 design task is complete and accepted by the Owner, and a PR carrying its ADR and decision-log rows is merged:** reconcile the suite (PR #43, already aligned to revision 8 / C-024) with the accepted ADR; #26 schema contract; #40 checker (the suite is a head start); #27 API contract.
 4. **Parallel after #26 and #27 are Ready:** #28, #29, #30, #31, #34 (procedures), #32 (needs parameters).
 5. **Spike on Cloudflare free plan** (separate Owner approval): measure rows written, CPU, write throughput; update cost model.
 6. **#42 groups** once safeguarding position exists; #36 contract with it.
@@ -30,7 +30,7 @@ Cycle check: none found; #36 and #42 both consume #25 TD-08 and must agree on on
 ## 3. PRs and reviews outstanding
 | Item | State |
 |---|---|
-| PR #43 `claude/synthetic-integrity-suite` (`9658589` at time of writing) | Open draft, not merged. Same-model subagent review of an earlier commit: PASS with findings, fixed. Written against #25 revision 7 public-total semantics; needs a C-024 update task. Owner-named T1 Checker review still required |
+| PR #43 `claude/synthetic-integrity-suite` (`ef116caa0191ec10ff0093e98a5c79cbb1528e8f` at time of writing) | Open draft, not merged. Aligned to #25 revision 8 / C-024 at this head. Same-model subagent review of an earlier commit (`75b88a3`) only; this head has no independent review. Owner-named T1 Checker review still required |
 | PR #44 `claude/governance-and-readiness-reports` | Open draft, not merged. Treated as T1. Owner's Checker returned FAIL at `bf266f2` (C-044-01 to C-044-07); this revision addresses them; fresh independent review of the exact new head required |
 | Open drafts #4, #19, #23 | Owner disposition (see `01-...` section 3) |
 | #25 | In progress elsewhere; untouched |

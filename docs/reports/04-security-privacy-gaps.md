@@ -21,6 +21,6 @@
 | S14 | Repository hygiene still open: branch ruleset, secret scanning, push protection, private vulnerability reporting, `[TBD]` contacts; unconfirmed revocation of Cloudflare GitHub app and Google OAuth client | Medium | #3 | Owner actions | Owner |
 | S15 | Repository is public; unmerged branches and closed PR refs still contain earlier material (the image file was removed only by new commits) | Low to medium | #3 | Owner to review history for anything that should not be public | Owner |
 | S16 | Supply chain: any new dependency (Hono, Better Auth, Vite, React) is unapproved per package | Medium | AGENTS section 5, OD-A | Name each dependency in its plan; open-source-first assessment | Each Builder |
-| S17 | The synthetic suite (PR #43) proves rules on a serial in-memory model only, and still encodes #25 revision 7 public-total semantics | Info | suite README (PR #43, not on main) | Update the suite to I8a to I8d and C-024 in a separate task; re-run the invariants against the real data layer (#33 Part B) | #33, #40 |
+| S17 | The synthetic suite (PR #43) proves rules on a serial in-memory model only, and (since head `ef116ca`) encodes #25 revision 8 / C-024; I8a to I8d are unproven proposals | Info | suite README (PR #43, not on main) | Independent review of PR #43; re-run the invariants against the real data layer (#33 Part B) | #33, #40 |
 
 **Hard-rule check of work done here:** no real data, personal data, secrets, dependencies, deployments, religious text or leaderboards were introduced.
