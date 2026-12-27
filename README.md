@@ -1,21 +1,86 @@
 # Global Salawat web app
 
-Created from `kamilshah/project-template`. No application code yet.
+> **Not approved for production use.** This project is in early development. Nothing in this repository is a launched service, and no part of it has been approved for real users or real religious-recitation data. It makes no claim of legal, privacy or security compliance.
 
-## Finish the setup
-1. Replace every `[TBD]` (`grep -rn "\[TBD" .`), mostly in `AGENTS.md`.
-2. Run `./scripts/setup-repo.sh OWNER/REPO` once, to create the labels, the tracker issue and branch protection (needs the `gh` CLI). Put the tracker's number in `AGENTS.md` §7.
-3. In `docs/governance/DECISIONS.md`, adopt the operating model by merging its first row.
-4. Run `npm run check`.
+## What Global Salawat is
 
-## What is here
+Global Salawat is a planned web app where people count salawat (prayers on the Prophet Muhammad, peace be upon him), with running totals for their group and one shared global total. Later, the plan is to add other recitations and group Quran completion.
+
+That description is the Owner's intent as recorded in the **proposed** [product brief (PR 4, commit `d8b494d`)](https://github.com/kamilshah/global-salawat-web-app/blob/d8b494d/docs/product/BRIEF.md) on a branch. It is **not** an approved specification. See [project status and roadmap](docs/open-source/STATUS-AND-ROADMAP.md) for what is decided, proposed, built and unresolved.
+
+## Where things stand
+
+| Area | State |
+|---|---|
+| `main` branch | Project template and process guardrails only. **No application code.** |
+| Application prototype | Exists on separate, **unmerged** branches as a closed technical test (Google sign-in, a counter, groups, invite links, an admin view, account deletion, a WhatsApp share button). **Experimental.** It was approved only as a small test with synthetic data, not for real users, and that approval (decisions G-012 and G-014) is itself recorded only on unmerged branches |
+| Production service | **Does not exist.** No public launch has been approved |
+| Licence | **Not yet decided in this repository.** AGPL-3.0 has been proposed on the unmerged branches. Until a `LICENSE` file is merged on `main` the code is **not** open source |
+| Outside contributions | **Not yet accepted.** See [CONTRIBUTING.md](CONTRIBUTING.md) |
+| CI | A workflow runs the privacy scan and docs check on pull requests. It could not start while the repository was private (an account billing restriction) and has run since it became public. For docs-only changes the unit tests are skipped. Do not read a green check as approval |
+
+The [open-source readiness audit](docs/audit/open-source-readiness.md) records, with evidence, what the Owner needs to fix now that this repository is public, and what was found.
+
+## What currently works
+
+On `main`:
+
+- Documentation guardrails: a docs check for paths and links, and a privacy scan that blocks personal data patterns in the repository.
+- Three tests for those guardrails.
+
+The prototype's own test suite passes on its branch when run locally. That is the Builder's local result, not a CI result and not an approval of the prototype.
+
+## What is experimental or incomplete
+
+Everything about the application. In particular, known gaps reported in [issue 2](https://github.com/kamilshah/global-salawat-web-app/issues/2) and the audit include: no sign-in rate limit in the built app; no privacy notice or data export; retention rules recorded in the decision log are not yet enforced in code; and the age, group-visibility and Ramadan 2027 scope questions are unresolved. Do not rely on any of it.
+
+## Run it locally
+
+You need Node.js 22 or later (see `.nvmrc`). The guardrail scripts need no packages.
+
+```bash
+git clone https://github.com/kamilshah/global-salawat-web-app
+cd global-salawat-web-app
+npm run check
+```
+
+The application prototype is not on `main`. To look at it, check out the branch `claude/small-test` and read its setup guide, [TEST-SETUP.md at commit `d15fcbd`](https://github.com/kamilshah/global-salawat-web-app/blob/d15fcbd/docs/operations/TEST-SETUP.md). It needs your own Cloudflare account and Google sign-in credentials, and signing in stores a real name and email address, so use only your own account. **Use synthetic data only. Do not enter real recitation data.**
+
+## Run the tests
+
+```bash
+npm test              # unit tests
+npm run docs:check    # paths and links in documents
+npm run privacy:scan  # personal-data patterns
+npm run check         # all of the above
+```
+
+The prototype branch also has `npm run typecheck` and `npm run build`, after `npm ci`.
+
+## Contributing
+
+Read [CONTRIBUTING.md](CONTRIBUTING.md) first. Today the project is run by its Owner with AI coding agents under the [Engineering Operating Model](docs/engineering/OPERATING-MODEL.md), and outside contributions are not yet being accepted. Please follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+Two project rules apply to everyone:
+
+- No real user data, personal data or secrets in code, tests, fixtures, docs, issues or logs.
+- Nobody writes, changes or substitutes religious content (Arabic text, Quran, hadith, translations, transliterations). Only text the Owner or a named scholar has approved, exactly as given.
+
+## Report a security vulnerability
+
+**Do not open a public issue.** Follow [SECURITY.md](SECURITY.md).
+
+## What is in this repository
+
 | Path | Purpose |
 |---|---|
 | `AGENTS.md`, `CLAUDE.md` | Instructions for AI agents |
 | `docs/engineering/` | Operating model, Builder and Checker contracts, open-source-first |
-| `docs/governance/DECISIONS.md` | Append-only decision log |
+| `docs/governance/DECISIONS.md` | Append-only decision log (see its status in the audit) |
 | `docs/adr/` | Architecture decision records |
-| `.github/` | PR and issue templates, CI, Dependabot, branch ruleset |
+| `docs/audit/` | Open-source readiness audit |
+| `docs/open-source/` | Public project status and roadmap |
+| `.github/` | PR and issue templates, CI, Dependabot, branch ruleset file |
 | `scripts/` | Privacy scan, docs check, CI change detection, repository setup |
 
 The privacy scan's postcode and address patterns are for the UK. Change `scripts/lib/privacy-patterns.mjs` if the project needs something else.
