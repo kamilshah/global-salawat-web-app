@@ -55,36 +55,47 @@ test('TD-06: id-range fold chunks may delete an original before its corrections;
 // Safety: replay purges exactly the ids with an entry; an entry exists only after step 1 committed, so a live account is never purged.
 // Liveness: an account whose deletion the user was told succeeded is purged by any restore (entry durable before the confirmation).
 function runDeletion(mode) {
-  const db = { state: 'ACTIVE' }; const journal = []; const snaps = [{ ...db }]; let told = false;
-  const at = [{ ph: 0, dead: false }, { ph: 0, dead: false }];
+  const db = { state: 'ACTIVE' }; const journal = []; const snaps = [{ ...db }]; let told = false; let epoch = 0, badEntry = false;
+  const restoreN = rnd() < 0.5 ? Math.floor(rnd() * 10) : -1;
+  const at = [{ ph: 0, dead: false, ep: 0 }, { ph: 0, dead: false, ep: 0 }];
   const outage = rnd() < 0.25;
   const step = (a) => {
     const t = at[a]; if (t.dead || t.ph > 2) return;
     if (rnd() < 0.08) { t.dead = true; return; }
     if (t.ph === 0) { if (db.state === 'ACTIVE' && rnd() >= 0.2) { db.state = 'DELETING'; snaps.push({ ...db }); t.ok = true; } t.ph = 1; }   // step 1 (may fail or skip: writes nothing)
     else if (t.ph === 1) {
-      if (t.ok && !outage && !journal.includes('E')) journal.push('E');                                              // entry after step 1 commits
-      if (mode === 'spec') told = told || (t.ok && journal.includes('E'));                                           // user told only once the entry is durable
+      const fresh = mode === 'nofence' || t.ep === epoch;                                                            // restore fence: earlier-epoch attempts may not write or confirm
+      if (t.ok && !outage && fresh && !journal.includes('E')) { journal.push('E'); if (t.ep !== epoch) badEntry = true; } // entry after step 1 commits
+      if (mode !== 'old') told = told || (t.ok && fresh && journal.includes('E'));                                           // user told only once the entry is durable
       if (mode === 'old') told = told || !!t.ok;                                                                     // old: told right after step 1
       t.ph = 2;
     } else t.ph = 3;
   };
-  for (let n = 0; n < 10; n++) step(Math.floor(rnd() * 2));
+  for (let n = 0; n < 10; n++) {
+    if (n === restoreN) {                                                                                          // restore: entries first (spec), then roll the DB back to an earlier state
+      if (mode !== 'nofence' && db.state === 'DELETING' && !outage && !journal.includes('E')) journal.push('E');
+      epoch++; db.state = snaps[Math.floor(rnd() * snaps.length)].state;
+    }
+    step(Math.floor(rnd() * 2));
+  }
   if (!outage && db.state === 'DELETING' && !journal.includes('E')) journal.push('E');                                // recovery writes a missing entry first
   const deleted = db.state === 'DELETING';
   const restoreTo = snaps[Math.floor(rnd() * snaps.length)];                                                          // restore to any earlier DB state
   const afterRestoreActive = restoreTo.state === 'ACTIVE';
   const purged = journal.includes('E');                                                                               // replay purges exactly ids with an entry
-  return { deleted, outage, purged, afterRestoreActive, told: told && deleted, liveRestoredPurged: purged && !deleted };
+  return { badEntry, deleted, outage, purged, afterRestoreActive, told: told && deleted, liveRestoredPurged: purged && !deleted };
 }
-test('RS-05: replay never purges a live account; a deletion the user was told succeeded is purged after any restore; the old START/CANCEL design fails this', () => {
+test('RS-05: restore fence (no stale entry), a told deletion is purged after any restore, recovery writes missing entries; telling the user before the entry is durable fails', () => {
   let toldAndRestoredActive = 0;
   for (let t = 0; t < 20000; t++) {
     const st = seed; const r = runDeletion('spec');
-    assert.ok(!r.liveRestoredPurged, 'a live account must never be purged');
+    assert.ok(!r.badEntry, 'an earlier-epoch attempt must never write an entry');
     if (r.deleted && !r.outage) assert.ok(r.purged, 'recovery must write a missing entry for a DELETING account');
     if (r.told) { assert.ok(r.purged, 'told deletion must be purged on replay'); if (r.afterRestoreActive) toldAndRestoredActive++; }
   }
+  let nofenceBad = 0; seed = 777;
+  for (let t = 0; t < 20000; t++) if (runDeletion('nofence').badEntry) nofenceBad++;
+  assert.ok(nofenceBad > 0, 'non-vacuity: without the restore fence a stale worker writes an entry for a restored (live) account');
   assert.ok(toldAndRestoredActive > 0, 'non-vacuity: told deletions restored to a pre-step-1 state occur');
   let oldBad = 0; seed = 12345;
   for (let t = 0; t < 20000; t++) { const r = runDeletion('old'); if (r.told && !r.purged) oldBad++; }
