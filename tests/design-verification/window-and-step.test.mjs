@@ -25,7 +25,7 @@ test('PB-18: spec cohort for window w equals the oracle even when batches are sk
   let withdrawnWrong = 0;
   for (let t = 0; t < 3000; t++) {
     const events = []; const nAcc = 1 + Math.floor(rnd() * 4);
-    for (let w = 0; w < 5; w++) for (let a = 0; a < nAcc; a++) if (rnd() < 0.5) events.push([a, w]);
+    for (let w = 0; w < 5; w++) for (let a = 0; a < nAcc; a++) if (rnd() < 0.5) for (let k = 1 + Math.floor(rnd() * 3); k > 0; k--) events.push([a, w]);
     const { cohort, withdrawn } = runWindows(events, 'spec');
     for (const w of [3, 4]) {            // windows still retained (current and previous)
       const oracle = new Set(events.filter(([, ww]) => ww === w).map(([a]) => a)).size;
