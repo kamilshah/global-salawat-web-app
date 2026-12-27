@@ -1,4 +1,4 @@
-// Design-verification (synthetic, serial, in-memory; NOT product tests). Spec: issue #25 section 6a "Window rule" (PB-18) and TD-07 I8 "stored step" (PB-19).
+// Design-verification (synthetic, serial, in-memory; NOT product tests). Spec: issue #25 section 6a "Cohort rule" (PB-18) and TD-07 I8 "stored step" (PB-19).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
