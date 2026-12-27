@@ -1,6 +1,6 @@
 # Epic readiness reports (E0 to E4)
 
-> _AI-written (Claude Code, 2026-12-27). **Proposed.** No issue is marked Ready; no issue was edited (GitHub writes were refused, see `00-status.md`). #25 excluded. "Refinement" below is text the Owner may paste into issues._
+> _AI-written (Claude Code, 2026-12-27). **Proposed.** This work did not mark any issue Ready and did not edit any issue body or label. Issue #25 **already carries the `ready` label** (meaning "Accepted by the Owner (Owner only)"), applied under the Owner's delegation before this work; #25 itself says revisions 7 and 8 changed the specification after the label was applied, so a Builder must re-read the live body and the Owner may wish to re-confirm. This PR does not change that label. Issue #25 is otherwise excluded. "Refinement" below is text the Owner may paste into issues._
 
 Format for each epic: state, what is already decided (with source), gaps, proposed child stories (not created; creating issues was not attempted, and duplicates must be avoided), blockers, fast-follow.
 

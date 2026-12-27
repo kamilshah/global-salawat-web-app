@@ -38,15 +38,15 @@ Source of every input is labelled in `cost-model.mjs` (SRC = sourced from the pa
 
 Key ESTIMATES (unmeasured; they drive everything): 9 D1 rows written per accepted submission (10 with a group), 6 rows read, 3 rows read per replayed retry, an average of 7 ms CPU per request (an estimate; see section 7), about 450 bytes per retained submission at month peak, fold cost 4 writes and 3 reads per folded row, 30% of submissions group-attributed.
 
-| DAU | profile | requests/day | D1 writes/day (% of free) | D1 reads/day (% of free) | storage MB (% of 500) | daily-quota check only (busy day 2x, 60% target; CPU per invocation NOT assessed) | Paid est. USD/month (base case parts) |
+| DAU | profile | requests/day | D1 writes/day (% of free) | D1 reads/day (% of free) | storage MB (% of 500) | quota/capacity check only (daily requests, reads, writes; cumulative storage; email; busy day 2x, 60% target; CPU per invocation NOT assessed) | Paid est. USD/month (base case parts) |
 |---|---|---|---|---|---|---|---|
-| pilot | low | 200 (0%) | 690 (1%) | 850 (0%) | 1 (0%) | within daily quotas | 5.00 |
-| pilot | base | 425 (0%) | 1.7k (2%) | 2.0k (0%) | 2 (0%) | within daily quotas | 5.00 |
-| pilot | high | 1.0k (1%) | 3.4k (3%) | 4.5k (0%) | 3 (1%) | within daily quotas | 5.00 |
-| 100 | low | 800 (1%) | 2.8k (3%) | 3.4k (0%) | 3 (1%) | within daily quotas | 5.00 |
-| 100 | base | 1.7k (2%) | 6.8k (7%) | 7.9k (0%) | 7 (1%) | within daily quotas | 5.00 |
-| 100 | high | 4.1k (4%) | 13.6k (14%) | 18.1k (0%) | 14 (3%) | within daily quotas | 5.00 |
-| 1,000 | low | 8.0k (8%) | 27.6k (28%) | 34.0k (1%) | 31 (6%) | within daily quotas | 5.00 |
+| pilot | low | 200 (0%) | 690 (1%) | 850 (0%) | 1 (0%) | within quota/capacity screen | 5.00 |
+| pilot | base | 425 (0%) | 1.7k (2%) | 2.0k (0%) | 2 (0%) | within quota/capacity screen | 5.00 |
+| pilot | high | 1.0k (1%) | 3.4k (3%) | 4.5k (0%) | 3 (1%) | within quota/capacity screen | 5.00 |
+| 100 | low | 800 (1%) | 2.8k (3%) | 3.4k (0%) | 3 (1%) | within quota/capacity screen | 5.00 |
+| 100 | base | 1.7k (2%) | 6.8k (7%) | 7.9k (0%) | 7 (1%) | within quota/capacity screen | 5.00 |
+| 100 | high | 4.1k (4%) | 13.6k (14%) | 18.1k (0%) | 14 (3%) | within quota/capacity screen | 5.00 |
+| 1,000 | low | 8.0k (8%) | 27.6k (28%) | 34.0k (1%) | 31 (6%) | within quota/capacity screen | 5.00 |
 | 1,000 | base | 17.0k (17%) | 68.5k (69%) | 79.0k (2%) | 72 (14%) | EXCEEDS 60%: writes | 5.00 |
 | 1,000 | high | 41.0k (41%) | 136.0k (136%) | 181.0k (4%) | 139 (28%) | EXCEEDS 60%: requests, writes | 5.00 |
 | 10,000 | low | 80.0k (80%) | 276.0k (276%) | 340.0k (7%) | 310 (62%) | EXCEEDS 60%: requests, writes, storage, email(100/day free) | 5.00 |
@@ -63,7 +63,7 @@ Breakdown, 100,000 DAU high profile on a 2x busy day (monthly if sustained): bas
 
 ### What the model says (and does not)
 1. **D1 rows written is the binding quota**, then requests. On a 2x busy day the 60% write target is crossed at roughly 440 DAU (base profile), 220 DAU (high profile) and 1,090 DAU (low profile); the 100% limit is crossed at about twice those figures.
-2. **Free tier: no sufficiency claim is made.** Daily-quota arithmetic suggests the write quota is exceeded above a few hundred DAU if the estimates hold, but even below that point **per-invocation CPU feasibility is unproven** (section 7), so the model does not show that the Free plan is sufficient at any scale, pilot included.
+2. **Free tier: no sufficiency claim is made.** The quota/capacity screen (daily quotas plus cumulative storage) suggests the write quota is exceeded above a few hundred DAU if the estimates hold, but even below that point **per-invocation CPU feasibility is unproven** (section 7), so the model does not show that the Free plan is sufficient at any scale, pilot included.
 3. **Paid is cheap at 10,000 DAU** (about $5 to $7 a month in the model) because included allowances are large, and **write-dominated at 100,000 DAU** (about $180 a month base, about $890 a month if the high profile is sustained on busy days). The D1 write line is about 86% of that and scales with the unmeasured rows-per-accept figure: halving it roughly halves the total.
 4. **Not costed:** email beyond Resend's free 100/day (paid price not extracted), domain, monitoring, legal/privacy assessment fees, support time, any scheduler or email provider (both unapproved), Workers caching charges.
 5. **The real risk is not money but write concurrency.** Average accepted submissions per second: pilot about 0.001, 1,000 DAU about 0.06, 10,000 DAU about 0.6, 100,000 DAU about 5.8 (base); peaks are higher (#12 proposes a 5x burst). Whether one D1 database can sustain these through a single hot Global row is unknown and is the first thing the Cloudflare spike must measure (needs separate Owner approval; the local spike cannot answer it). A sharded or batched Global counter is the fallback (#25 TD-09).

@@ -22,4 +22,13 @@ Legend: **Done** = produced; **Verified** = independently checked against the re
 | 14 | Owner decision register | Done | n/a | Awaiting Owner |
 | 15 | Blocked-work list | Done | n/a | |
 
-**Status history (kept for traceability):** early in the session, creating a PR and commenting on #40 each returned HTTP 403, so work was first pushed to branches only. Later in the same session both operations succeeded: #43 and #44 were opened as draft PRs and finding F-01 was posted on #40 (comment 8115814821). Neither PR is merged. Neither has passed an independent Checker review: the Owner's Checker returned **FAIL** on #44 at head `bf266f2` (C-044-01 to C-044-07); this revision addresses those findings and needs a fresh review of its exact head. No issue body or label was changed by this work, and #25 was not touched.
+**Status history (kept for traceability):** early in the session, creating a PR and commenting on #40 each returned HTTP 403, so work was first pushed to branches only. Later in the same session both operations succeeded: #43 and #44 were opened as draft PRs and finding F-01 was posted on #40 (comment 8115814821). Neither PR is merged. Neither has passed an independent Checker review. #44 review history: head `bf266f21d268a5dc63955ec44ac5961807b8c95f` got **FAIL** (C-044-01 to C-044-07); head `5f77a6d34ecdf9b9d48cdd2dfa742c31b2610765` (a different, later commit) addressed those and got a second **FAIL** with four documentation findings (C-044-R1 to R4, review 6520225921). The current head is the branch tip after those fixes; see the head record below. No issue body or label was changed by this work, and #25 was not touched (it keeps its pre-existing `ready` label; see `02-...`).
+
+**Stale comment on #40 (needs separate tracking):** the F-01 comment on #40 (comment 8115814821) still contains the **withdrawn revision 7** formula `P - floor_step(I) <= ceil(corrected/step)*step`. It is **not authoritative for #25 revision 8** (I8a to I8d replace it) and must not be used as a contract. It needs a separately tracked update by whoever owns #40; this PR does not edit #40.
+
+**Head record for PR #44 (self-reference limit: a commit cannot contain its own hash, so this records earlier commits):**
+| Commit | Role |
+|---|---|
+| `bf266f21d268a5dc63955ec44ac5961807b8c95f` | First head; Checker FAIL (C-044-01 to 07) |
+| `5f77a6d34ecdf9b9d48cdd2dfa742c31b2610765` | Second head; Checker FAIL (C-044-R1 to R4) |
+| `HEAD_A_PLACEHOLDER` | Third head content commit (fixes R1 to R4). The PR tip may be one docs-only commit later that only records this hash; the exact tip is stated in the PR description and the Builder comment |

@@ -26,7 +26,7 @@
 | G13 | **Superseded.** F-01 (the revision 7 I8 bound is false under rounding) was independently found by the #25 Checker as C-026; #25 revision 8 withdrew the formula and replaced it with I8a to I8d. My proposed `ceil(corrected/step)` bound belonged to revision 7 and is **withdrawn** | #25 comment of 2026-12-27 08:17; `06-...` D-08 | None for the Owner. The new invariants still need independent mathematical and test verification; they are not proven by being in #25 |
 | G14 | The Salawat wording itself: no issue says who supplies the exact approved Salawat text the counter may show. AGENTS.md rule 6 forbids inventing it | #28, #9 | Decision D-09 in the register |
 | G15 | Owner action items still open per #3: branch ruleset, secret scanning, push protection, private vulnerability reporting, Dependabot alerts, `[TBD]` contacts in `SECURITY.md` and `CODE_OF_CONDUCT.md`; the removal of Cloudflare GitHub app access and Google OAuth client deletion are unconfirmed | #3 | Listed in the register; AI cannot do them |
-| G16 | **Historical, resolved.** Early in the session PR creation and issue comments returned 403. Both later succeeded: draft PRs #43 and #44 were opened and F-01 was posted on #40 | PRs #43, #44; #40 comment 8115814821 | None (the stale F-01 text on #40 is noted as an additional defect in `00-status.md`) |
+| G16 | **Historical, resolved.** Early in the session PR creation and issue comments returned 403. Both later succeeded: draft PRs #43 and #44 were opened and F-01 was posted on #40. **Residual defect:** the #40 comment still contains the withdrawn revision 7 formula and is stale for revision 8 (see `00-status.md`, "Stale comment on #40") | PRs #43, #44; #40 comment 8115814821 | A separately tracked update of the #40 comment by its owner; not edited in this PR |
 
 ## 3. Open PRs and branches (status only; disposition is the Owner's)
 | Item | Status | Observation |
@@ -38,7 +38,7 @@
 | Merged PRs #1, #20, #22, #24, #39 | Merged | Their branches are stale and could be deleted by the Owner |
 | Branches without PR: `T-1-adr-001-expanded-review`, `claude/group-admin-fixes`, `claude/product-brief` | Unknown | Not inspected; do not treat as authoritative |
 | PR #43 `claude/synthetic-integrity-suite` | Open, draft, not merged | head `9658589228b5edc360c9941f47d476c947a34735` at time of writing; written against #25 revision 7 public-total semantics, so partly superseded; same-model subagent review of an earlier commit only |
-| PR #44 `claude/governance-and-readiness-reports` | Open, draft, not merged | this folder; Owner's Checker FAIL at `bf266f2`; this revision addresses C-044-01 to C-044-07; fresh review required |
+| PR #44 `claude/governance-and-readiness-reports` | Open, draft, not merged | this folder; Checker FAIL at `bf266f2` (C-044-01 to 07) and again at `5f77a6d` (C-044-R1 to R4); current head and history in `00-status.md`; fresh review required |
 
 ## 4. Decision traceability
 Every product requirement used in these reports is traced to a source in the register (`06-owner-decision-register.md`, section "Provenance of approved direction"). Requirements with no traceable source are marked `[no source]` there rather than assumed.

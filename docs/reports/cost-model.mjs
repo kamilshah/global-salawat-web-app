@@ -51,12 +51,12 @@ const f = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n / 1e3
 const pct = (n, cap) => `${Math.round((n / cap) * 100)}%`;
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  console.log('| DAU | profile | requests/day | D1 writes/day (% of free) | D1 reads/day (% of free) | storage MB (% of 500) | daily-quota check only (busy day 2x, 60% target; CPU per invocation NOT assessed) | Paid est. USD/month (base case parts) |');
+  console.log('| DAU | profile | requests/day | D1 writes/day (% of free) | D1 reads/day (% of free) | storage MB (% of 500) | quota/capacity check only (daily requests, reads, writes; cumulative storage; email; busy day 2x, 60% target; CPU per invocation NOT assessed) | Paid est. USD/month (base case parts) |');
   console.log('|---|---|---|---|---|---|---|---|');
   for (const [label, dau] of SCALES) for (const [name, p] of Object.entries(PROFILES)) {
     const m = model(dau, p); const b = model(dau, p, 2); const c = paidMonthly(m);
     const hit = []; if (b.requests > 0.6 * SRC.freeReqDay) hit.push('requests'); if (b.writes > 0.6 * SRC.freeWritesDay) hit.push('writes'); if (b.reads > 0.6 * SRC.freeReadsDay) hit.push('reads'); if (m.storageMB > 0.6 * SRC.freeStorageMB) hit.push('storage'); if (b.emails > 60) hit.push('email(100/day free)');
-    console.log(`| ${label} | ${name} | ${f(m.requests)} (${pct(m.requests, SRC.freeReqDay)}) | ${f(m.writes)} (${pct(m.writes, SRC.freeWritesDay)}) | ${f(m.reads)} (${pct(m.reads, SRC.freeReadsDay)}) | ${m.storageMB.toFixed(0)} (${pct(m.storageMB, SRC.freeStorageMB)}) | ${hit.length ? 'EXCEEDS 60%: ' + hit.join(', ') : 'within daily quotas'} | ${c.total.toFixed(2)} |`);
+    console.log(`| ${label} | ${name} | ${f(m.requests)} (${pct(m.requests, SRC.freeReqDay)}) | ${f(m.writes)} (${pct(m.writes, SRC.freeWritesDay)}) | ${f(m.reads)} (${pct(m.reads, SRC.freeReadsDay)}) | ${m.storageMB.toFixed(0)} (${pct(m.storageMB, SRC.freeStorageMB)}) | ${hit.length ? 'EXCEEDS 60%: ' + hit.join(', ') : 'within quota/capacity screen'} | ${c.total.toFixed(2)} |`);
   }
   const m = model(100_000, PROFILES.base); const c = paidMonthly(m);
   console.log('\nNote: 7 ms CPU/request is an average estimate; per-invocation CPU headroom against the Free 10 ms limit is UNPROVEN. Row counts are unmeasured estimates.');
