@@ -2,7 +2,7 @@
 
 > _AI-written (Claude Code, 2026-12-27). **Proposed.** No issue is marked Ready; no issue was edited (GitHub writes were refused, see `00-status.md`). #25 excluded. "Refinement" below is text the Owner may paste into issues._
 
-Format for each epic: state, what is already decided (with source), gaps, proposed child stories (not created: no issue write access, and creating issues needs no approval but duplicates must be avoided), blockers, fast-follow.
+Format for each epic: state, what is already decided (with source), gaps, proposed child stories (not created; creating issues was not attempted, and duplicates must be avoided), blockers, fast-follow.
 
 ## E0 Foundation (#6)
 **State:** Proposed. **No child stories exist** (`has_children: false`); the work is spread over #2, #5, #11 to #16, #17. Readiness: **not ready**.
@@ -18,23 +18,24 @@ Format for each epic: state, what is already decided (with source), gaps, propos
 | E0.6 Abuse and rate limiting | Exact per-account caps in the data layer plus approximate edge limiting (Cloudflare binding is approximate and per location) | Reject with a retryable code; rejection never consumes an op | Multi-account burst alert | Cap boundary, zone hopping |
 | E0.7 Privacy notices and data inventory | Inventory per #15 table; notices at sign-up, counting, group join | n/a | Dua and recitation data treated as sensitive | Doc check plus Owner review |
 **Blockers:** D-01 sign-in method, D-02 age model, D-03 controller and lawful basis (qualified advice), D-04 production platform, D-05 scheduler and email provider. **Unaffected:** E0.4, E0.7 drafting, E0.5 design.
-**Fast-follow:** in-app warnings, passkeys, multi-language.
+**Fast-follow candidates (none approved):** passkeys, multi-language. In-app inactivity warnings are **deferred and not an approved fast-follow**; the first-release inactivity warning is by email at five months (#37), and email sending needs a provider that is not yet approved (D-05).
 
 ## E1 Counting and Global total (#7), excluding #25
-**State:** most-refined epic. Owner-approved semantics are in the #7 and #37 addenda; design in #25 (unmerged, excluded). Readiness of #26 to #35, #40, #41: **not ready**, gated on #25 merge and the decision-log rows.
+**State:** most-refined epic. Owner-approved semantics are in the #7 and #37 addenda; design in #25 (a design task, now at revision 8, excluded from this work and not yet complete). Readiness of #26 to #35, #40, #41: **not ready**, gated on completion and Owner acceptance of the #25 design task and on a merged PR carrying its documents and decision-log rows.
 **Requirements coverage check against the mission list (source in brackets):**
 personal counting and tap (#28); manual entry (#28; separate source flag per #25); multiple devices (#27, #30, tested in synthetic suite); offline and idempotency (#27, #30, #25 TD-03/15); corrections before month-end only, compensating entries (#37 addendum, #31); daily and lifetime totals in the account IANA zone (#37, #29); Gregorian month-end aggregation with verification (#37, #34, #25 section 8); account time zone (#37); Global total and wording (#37, #32); reconciliation (#40, #33); retention and deletion (#37, #34); inactivity (#37 addendum, #41).
 **Gaps found (candidates for issue refinement text):**
 1. **Salawat wording** is not specified anywhere: counter UI copy must be Owner-supplied (D-09).
-2. **F-01:** #25 I8 bound is false under rounding (suite finding).
+2. **Public total after corrections (superseded finding F-01).** The revision 7 I8 bound was invalid (also found by the #25 Checker as C-026). The Owner accepted C-024 Option 1: the public figure is a rounded, batched view of the current corrected total and a later batch may decrease it. #25 revision 8 replaces I8 with I8a to I8d and withdraws the monotone-publication design. #32 and #40 must follow; the new invariants still need independent mathematical and test verification.
 3. **Cohort threshold versus deletion:** deleting an account removes it from the distinct-contributor cohort in the synthetic model; whether that is intended (it can hide the public total in a small pilot) is a design question for #32 (not decided; synthetic suite documents it as untested).
 4. **Display of late attribution** (#25 TD-04): wording needs Owner review (user-facing).
 5. **Backups hold deleted data** for 7 or 30 days (Time Travel): add to #34 and the privacy assessment.
 6. **Scheduler absence:** until D-05, automatic month fold and inactivity deletion cannot run; OD-C already says deletion must not be automatic without the five-month email.
 7. **Hot-row write throughput** is unmeasured (`03-...` section 4); a performance acceptance criterion is missing from #27 and #35.
-8. **Test requirement for every E1 story:** invariants I1 to I8 from the synthetic checker run after every operation in the story's tests; mutation check per AGENTS.md section 4.
+8. **Test requirement for every E1 story:** the current #25 invariants (I1 to I7 and I8a to I8d) run after every operation in the story's tests; mutation check per AGENTS.md section 4. The synthetic checker in PR #43 still encodes revision 7 public-total semantics and must be updated before it is used for this.
 **Not re-read this session:** #26 to #36, #38, #41. Their detail refinement is **NOT DONE**; apply the eight points above when each is re-read.
-**Fast-follow (from approved text):** in-app warnings, group notifications, public groups, custom types, opening balances.
+9. **Claimed client time is untrusted.** #25 revision 8 states that the age check bounds only the *claimed* age; an expired-key retry is validated as a new operation (normally `OP_TOO_OLD`), and a deliberate client or one whose clock moved back can obtain a second acceptance within the caps (residual risk; tests OF-06 and OF-10 specified, not implemented). #27, #30, #34 and #41 must repeat the same wording.
+**Fast-follow (from approved text):** group notifications (email and in-app together, #37), public groups, custom types, opening balances. In-app **inactivity** warnings are deferred, not an approved fast-follow.
 
 ## E2 Groups (#8, #42)
 **State:** minimal private invite-only groups approved (addendum); #42 specifies them well (create, invite tokens at least 128 bits stored hashed, join, leave, owner removal, last-owner rule, deletion, abuse safeguards, acceptance criteria). Readiness: **not ready**; blocked by child safeguarding (13 to 17 in member-visible groups), display-name rules and moderation route.

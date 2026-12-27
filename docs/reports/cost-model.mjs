@@ -5,13 +5,19 @@
 // Workers Paid $5/month, 10M requests then $0.30/M, 30M CPU-ms then $0.02/M CPU-ms; D1 Free 5M rows read/day,
 // 100,000 rows written/day, 5 GB total / 500 MB per database; D1 Paid 25B reads then $0.001/M, 50M writes then $1.00/M,
 // 5 GB then $0.75/GB-month; no D1 egress charge; Time Travel 7 days Free / 30 days Paid.
-// ESTIMATES (unmeasured; to be replaced by the OD-B spike and #14): rows written/read per operation, CPU per request,
+// ESTIMATES (unmeasured; to be replaced by measurement, see below): rows written/read per operation, CPU per request,
 // bytes per row, usage profile. They are labelled "est" and drive every number below.
 const SRC = {
   freeReqDay: 100_000, freeReadsDay: 5_000_000, freeWritesDay: 100_000, freeStorageMB: 500, freeCpuMs: 10,
   paid: { base: 5, reqIncM: 10, reqPerM: 0.30, cpuIncMs: 30e6, cpuPerMms: 0.02, readsIncM: 25_000, readsPerM: 0.001, writesIncM: 50, writesPerM: 1.0, storIncGB: 5, storPerGB: 0.75 },
 };
-const EST = { // per-operation amplification, from the #25 rev 7 design; unmeasured
+// CPU: cpuMsPerRequest is an AVERAGE ESTIMATE used only for the Paid-plan CPU-ms bill and the daily total. It does NOT show that every
+// invocation stays under the Free plan's 10 ms per-invocation limit: that is UNPROVEN and needs per-operation measurement (sign-in, accept,
+// correct, publish, fold chunk, deletion chunk, session renewal) at p95 and p99 on the real runtime. Daily quota arithmetic and per-invocation
+// feasibility are separate questions; this file only does the former.
+// Baseline: the operation counts were first derived from #25 revision 7. #25 is now at revision 8; the classification of which estimates are
+// unchanged, changed or need recalculation is in docs/reports/03-architecture-and-cost.md section 6. Nothing here is measured.
+const EST = { // per-operation amplification, derived from the #25 design (rev 7 baseline, rev 8 reviewed); unmeasured
   writesPerAccept: 9, writesPerAcceptGroup: 10, readsPerAccept: 6, readsPerReplay: 3,
   readsPerApi: 3, writesPerSession: 1, cpuMsPerRequest: 7, bytesPerSubmissionPeak: 450, bytesPerAccount: 800,
   foldWritesPerRow: 4, foldReadsPerRow: 3, emailPerDau: 0.03, groupShare: 0.3, publicViewsPerDau: 1,
@@ -45,14 +51,15 @@ const f = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n / 1e3
 const pct = (n, cap) => `${Math.round((n / cap) * 100)}%`;
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  console.log('| DAU | profile | requests/day | D1 writes/day (% of free) | D1 reads/day (% of free) | storage MB (% of 500) | free-tier verdict (busy day 2x, 60% target) | Paid est. USD/month (base case parts) |');
+  console.log('| DAU | profile | requests/day | D1 writes/day (% of free) | D1 reads/day (% of free) | storage MB (% of 500) | daily-quota check only (busy day 2x, 60% target; CPU per invocation NOT assessed) | Paid est. USD/month (base case parts) |');
   console.log('|---|---|---|---|---|---|---|---|');
   for (const [label, dau] of SCALES) for (const [name, p] of Object.entries(PROFILES)) {
     const m = model(dau, p); const b = model(dau, p, 2); const c = paidMonthly(m);
     const hit = []; if (b.requests > 0.6 * SRC.freeReqDay) hit.push('requests'); if (b.writes > 0.6 * SRC.freeWritesDay) hit.push('writes'); if (b.reads > 0.6 * SRC.freeReadsDay) hit.push('reads'); if (m.storageMB > 0.6 * SRC.freeStorageMB) hit.push('storage'); if (b.emails > 60) hit.push('email(100/day free)');
-    console.log(`| ${label} | ${name} | ${f(m.requests)} (${pct(m.requests, SRC.freeReqDay)}) | ${f(m.writes)} (${pct(m.writes, SRC.freeWritesDay)}) | ${f(m.reads)} (${pct(m.reads, SRC.freeReadsDay)}) | ${m.storageMB.toFixed(0)} (${pct(m.storageMB, SRC.freeStorageMB)}) | ${hit.length ? 'EXCEEDS 60%: ' + hit.join(', ') : 'within'} | ${c.total.toFixed(2)} |`);
+    console.log(`| ${label} | ${name} | ${f(m.requests)} (${pct(m.requests, SRC.freeReqDay)}) | ${f(m.writes)} (${pct(m.writes, SRC.freeWritesDay)}) | ${f(m.reads)} (${pct(m.reads, SRC.freeReadsDay)}) | ${m.storageMB.toFixed(0)} (${pct(m.storageMB, SRC.freeStorageMB)}) | ${hit.length ? 'EXCEEDS 60%: ' + hit.join(', ') : 'within daily quotas'} | ${c.total.toFixed(2)} |`);
   }
   const m = model(100_000, PROFILES.base); const c = paidMonthly(m);
+  console.log('\nNote: 7 ms CPU/request is an average estimate; per-invocation CPU headroom against the Free 10 ms limit is UNPROVEN. Row counts are unmeasured estimates.');
   console.log('\nBreakdown, 100,000 DAU base case:', Object.entries(c).map(([k, v]) => `${k} ${v.toFixed(2)}`).join(', '));
   const h = paidMonthly(model(100_000, PROFILES.high, 2)); console.log('Breakdown, 100,000 DAU high profile on a 2x busy day (monthly if sustained):', Object.entries(h).map(([k, v]) => `${k} ${v.toFixed(2)}`).join(', '));
 }
