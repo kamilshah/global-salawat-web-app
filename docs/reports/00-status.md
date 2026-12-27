@@ -32,3 +32,5 @@ Legend: **Done** = produced; **Verified** = independently checked against the re
 | `bf266f21d268a5dc63955ec44ac5961807b8c95f` | First head; Checker FAIL (C-044-01 to 07) |
 | `5f77a6d34ecdf9b9d48cdd2dfa742c31b2610765` | Second head; Checker FAIL (C-044-R1 to R4) |
 | `a13ef45e828bd53b06c8bbc121022c58e215900a` | Third head content commit (fixes R1 to R4). The PR tip may be one docs-only commit later that only records this hash; the exact tip is stated in the PR description and the Builder comment |
+| `f133fac8128c18efe60ecffb69c36b05e22e2319` | Docs-only commit recording `a13ef45`; this is the head the review of R1 to R4 should be compared against |
+| `8445c79708701660525c080dd0fd8429999ff89f` | Content commit updating the PR #43 references (suite now at `ef116ca`; #40 comment superseded). The PR tip may be one docs-only commit later that only records this hash |
