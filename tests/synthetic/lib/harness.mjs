@@ -1,4 +1,5 @@
 // Test harness: injected clock, an oracle that tallies only what the server reported as accepted, and a seeded PRNG.
+import assert from 'node:assert/strict';
 import { Ledger } from './ledger.mjs';
 
 export const T0 = Date.UTC(2027, 0, 10, 9, 0, 0); // 2027-01-10, synthetic
@@ -16,11 +17,13 @@ export class Oracle {
   constructor() { this.seen = new Set(); this.netUnits = 0; this.perAccount = {}; this.perGroup = {}; }
   record(accountId, res, units, groupId = null) {
     if (!res.ok) return res;
+    if (groupId !== null && res.groupId !== groupId) throw new assert.AssertionError({ message: `server attributed ${res.groupId} but the client asked for ${groupId}` });
+    if (groupId === null && res.groupId && units > 0) throw new assert.AssertionError({ message: `server attributed ${res.groupId} to a personal submission` });
     const key = `${accountId}|${res.submissionId}`;
     if (!this.seen.has(key)) {
       this.seen.add(key); this.netUnits += units;
       this.perAccount[accountId] = (this.perAccount[accountId] ?? 0) + units;
-      const g = res.groupId ?? groupId; if (g) this.perGroup[g] = (this.perGroup[g] ?? 0) + units;
+      const g = groupId; if (g) this.perGroup[g] = (this.perGroup[g] ?? 0) + units;
     }
     return res;
   }

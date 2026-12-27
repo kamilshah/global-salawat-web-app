@@ -159,7 +159,7 @@ export class Ledger {
       const snap = { rows: rows.length, units: rows.reduce((x, r) => x + r.units, 0), pool: mo.pool, poolRows: mo.poolRows };
       this.s.folds[m] = { snap, cursor: 0, seq: 0 };
       const v1 = snap.units === mo.live && snap.rows === mo.liveRows && mo.live === mo.accepted - mo.aggregate - mo.pool;
-      if (!v1) { mo.state = 'HALTED'; this.s.halted.push({ month: m, reason: 'V1' }); return { halted: 'V1' }; }
+      if (!v1 && !this.has('no-v1')) { mo.state = 'HALTED'; this.s.halted.push({ month: m, reason: 'V1' }); return { halted: 'V1' }; }
       mo.state = 'PLANNED';
       return { halted: null };
     });
@@ -194,9 +194,10 @@ export class Ledger {
       if (this.s.ledger.some((r) => r.month === m)) throw new LedgerError('MONTH_HAS_ROWS');
       const chunkUnits = this.s.chunks.filter((c) => c.month === m).reduce((x, c) => x + c.units, 0);
       const ok = mo.aggregate + (mo.pool - run.snap.pool) === run.snap.units && chunkUnits === mo.aggregate && mo.live === 0 && mo.liveRows === 0 && mo.accepted === mo.aggregate + mo.pool;
-      mo.state = ok ? 'CLOSED' : 'HALTED';
-      if (!ok) this.s.halted.push({ month: m, reason: 'V2' });
-      return { closed: ok };
+      const closes = ok || this.has('no-v2');
+      mo.state = closes ? 'CLOSED' : 'HALTED';
+      if (!closes) this.s.halted.push({ month: m, reason: 'V2' });
+      return { closed: closes };
     });
   }
   /** Convenience: run the whole fold, retrying crashed chunks (a crash rolls back, the next attempt recomputes). */
@@ -289,8 +290,8 @@ export class Ledger {
   publish() {
     const { PUB_STEP: step, PUB_MIN_CONTRIBUTORS: minC, PUB_MIN_TOTAL_CONTRIBUTORS: minT, PUB_MIN_DELTA: minD } = this.p;
     const cand = Math.floor(this.internalTotal() / step) * step;
-    const okWindow = this.s.windowContributors.length >= minC && this.s.everContributors.length >= minT && cand - this.s.published >= minD;
-    if (okWindow || (this.has('publish-ignores-threshold') && cand > this.s.published)) this.s.published = Math.max(this.s.published, cand);
+    const okWindow = this.s.windowContributors.length >= minC && this.s.everContributors.length >= minT && (this.has('no-min-delta') || cand - this.s.published >= minD);
+    if (okWindow || (this.has('publish-ignores-threshold') && cand > this.s.published)) this.s.published = this.has('no-monotone') ? cand : Math.max(this.s.published, cand);
     this.s.windowContributors = [];
     return this.publicView();
   }

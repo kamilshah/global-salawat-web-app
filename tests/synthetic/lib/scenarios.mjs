@@ -50,3 +50,28 @@ export function duplicateWorkerRefused(faults) {
   const run = env.ledger.s.folds['2027-01']; run.seq = 0; // a stale second worker that does not know chunk 0 is applied
   env.ledger.foldChunk('2027-01'); assert.deepEqual(check(env.ledger.snapshot()), [], 'a duplicate chunk record must not be accepted');
 }
+
+export function v1GateHalts(faults) {
+  const env = setup({ faults }); for (let i = 0; i < 4; i++) env.ledger.submit({ accountId: 'acc-a', opId: `o${i}`, units: 2 });
+  env.ledger.s.months['2027-01'].live += 1; // injected counter corruption
+  env.clock.set(closeEligibleAt('2027-01', env.ledger.p.MONTH_GRACE_MS));
+  const r = env.ledger.planMonth('2027-01');
+  assert.equal(r.halted, 'V1', 'corrupt counters must halt the month before anything is deleted');
+  assert.equal(env.ledger.s.ledger.length, 4, 'no detail may be deleted after a V1 halt');
+}
+export function v2GateHalts(faults) {
+  const env = setup({ faults }); for (let i = 0; i < 6; i++) env.ledger.submit({ accountId: 'acc-a', opId: `o${i}`, units: 2 });
+  env.clock.set(closeEligibleAt('2027-01', env.ledger.p.MONTH_GRACE_MS)); env.ledger.planMonth('2027-01'); env.ledger.foldChunk('2027-01');
+  env.ledger.s.months['2027-01'].aggregate += 1; // injected fault mid-fold
+  for (let i = 0; i < 10 && !env.ledger.foldChunk('2027-01').done; i++);
+  assert.equal(env.ledger.verifyMonth('2027-01').closed, false, 'a final mismatch must halt, not close');
+  assert.equal(env.ledger.s.months['2027-01'].state, 'HALTED');
+}
+export function publishedNeverDecreases(faults) {
+  const env = setup({ faults, accounts: ['a', 'b', 'c'] });
+  const r = env.ledger.submit({ accountId: 'a', opId: 'o1', units: 30 }); env.ledger.submit({ accountId: 'b', opId: 'o2', units: 5 }); env.ledger.submit({ accountId: 'c', opId: 'o3', units: 5 });
+  assert.equal(env.ledger.publish().total, 40);
+  env.ledger.correct({ accountId: 'a', opId: 'f', submissionId: r.submissionId, units: 20 });
+  for (const id of ['a', 'b', 'c']) env.ledger.submit({ accountId: id, opId: `n${id}`, units: 1 }); // a full window of contributors again
+  assert.ok(env.ledger.publish().total >= 40, 'the published value must never decrease');
+}

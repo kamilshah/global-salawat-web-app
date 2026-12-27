@@ -5,7 +5,9 @@
 
 const sum = (xs) => xs.reduce((a, b) => a + b, 0);
 
-export function check(snap, { prev = null, floorStep = 1 } = {}) {
+export function check(snap, { prev = null, floorStep } = {}) {
+  if (floorStep === undefined && snap.published > 0) throw new Error('check(): pass floorStep once anything has been published (the I8 bound depends on it)');
+  floorStep ??= 1;
   const v = [];
   const add = (id, counter, detail) => v.push({ id, counter, detail });
   const live = snap.ledger;
