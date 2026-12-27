@@ -21,6 +21,15 @@ This is a small project run by its Owner. Reports are read on a best-effort basi
 
 This document does not grant permission to access other people's data, to disrupt any service, or to test infrastructure you do not own. Test against your own local copy.
 
+## Safety and abuse reports (planned, not built)
+
+This is separate from reporting a vulnerability (above). Group features do not exist yet; this records the Owner's decision of 27 December 2026 (issue #37, O-2) so the process is not lost.
+
+- When groups exist, any group member will be able to report another member, group content or a safety concern through an in-app reporting route. Reports go to the designated platform safety contact. The Owner has designated one; the address is held in the Owner decision register (issue #37, section 3a) and is not written here, because the repository's privacy scan rejects an address at a domain that is not on its allow-list. The Owner decides whether to change that (issue #37, question Q1).
+- Platform operators may suspend or remove access for abuse or safety reasons. The reason is recorded and the access is appropriately authorised.
+- Group owners may remove members from their own groups. They cannot edit or delete another member's contributions.
+- No external legal, privacy or safeguarding assessment has been completed. Those assessments are launch gates (decision OD-D), and no real participant data may be used before they are done.
+
 ## Scope
 
 In scope: the code and documents in this repository.
