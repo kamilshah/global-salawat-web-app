@@ -128,7 +128,7 @@ Instants verified by a scratch script (not committed; output in the PR). `[TBD]`
 2. **I8/I9 owner:** #49 §3 lists I8/I9 under WP3; #51 and #53 say WP1 defines them and WP3 cites. Followed: the statements are in #57 TD-07 and referenced here; enforcement is WP3's.
 3. **#51 cites #25** as its source; #25 is closed as superseded, so #57 is used. #51 calls this "ADR part 1" while #52/#53 call theirs "part 2/3".
 4. **#37 R14** still says DL-11's citation is outstanding; Q2 (comment 8122279635) and #57 record it as confirmed. Followed the later records.
-5. **O-5 backup retention:** #37 (§3a O-5, comment 8123301463) records **7 days**; one instruction given to the coordinator said 30. Not needed by the core; for the Owner to confirm.
+5. **O-5 backup retention:** confirmed by the Owner as **7 days** (#37 §3a O-5, comments 8123301463 and 8127957049); an earlier mention of 30 days was stale. Not needed by the core (WP2).
 6. **#51 is labelled `Proposed`, not `ready`.** Readiness and the invoking instruction are for the Owner to confirm (BUILDER-AND-CHECKER).
 
 ## How a Checker verifies this ADR (documentation only)
