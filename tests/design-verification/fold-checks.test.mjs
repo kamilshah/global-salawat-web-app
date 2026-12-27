@@ -65,7 +65,7 @@ function runDeletion(mode) {
     if (t.ph === 0) { if (db.state === 'ACTIVE' && rnd() >= 0.2) { db.state = 'DELETING'; snaps.push({ ...db }); t.ok = true; } t.ph = 1; }   // step 1 (may fail or skip: writes nothing)
     else if (t.ph === 1) {
       const fresh = mode === 'nofence' || t.ep === epoch;                                                            // restore fence: earlier-epoch attempts may not write or confirm
-      if (t.ok && !outage && fresh && !journal.includes('E')) { journal.push('E'); if (t.ep !== epoch) badEntry = true; } // entry after step 1 commits
+      if (t.ok && !outage && fresh && !journal.includes('E')) { journal.push('E'); if (t.ep !== epoch || db.state !== 'DELETING') badEntry = true; } // entry after step 1 commits
       if (mode !== 'old') told = told || (t.ok && fresh && journal.includes('E'));                                           // user told only once the entry is durable
       if (mode === 'old') told = told || !!t.ok;                                                                     // old: told right after step 1
       t.ph = 2;
