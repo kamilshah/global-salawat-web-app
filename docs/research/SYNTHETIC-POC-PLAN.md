@@ -8,8 +8,8 @@
 
 | Authority | Wording relied on (as recorded; open #37 for the exact text) | Where |
 |---|---|---|
-| OD-A (R30) | The ADR-001 stack is accepted for **synthetic, non-production** implementation only: no production, DNS, spend, provisioning, sign-in provider, email service or real data | #37 R30; quoted in #65 |
-| OD-B (R31) | A synthetic ledger spike on a **local runtime only**. No Cloudflare resources, deployment or cost. A Cloudflare free-plan spike needs **separate explicit Owner approval**. Local results must be labelled "local, not Cloudflare" | #37 R31; #13 comment 8106638787 |
+| OD-A (R30) | The ADR-001 stack is accepted for **synthetic, non-production** implementation only: no production, DNS, spend, provisioning, sign-in provider, email service or real data | #37 register row R30 (source S3: Owner comment, #37 comment 8106638273, 26 Dec 2026, recorded by an AI from the Owner's instruction). The decision-log row it maps to is a draft, not on `main` |
+| OD-B (R31) | A synthetic ledger spike on a **local runtime only**. No Cloudflare resources, deployment or cost. A Cloudflare free-plan spike needs **separate explicit Owner approval**. Local results must be labelled "local, not Cloudflare" | #37 register row R31 (same source, comment 8106638273); restated on #13 in comment 8106638787 (AI-written record of that Owner decision) |
 
 Preserved boundary, taken from #13's own first criterion: a **bare sign-in page and counter**, **synthetic data**, and **measurement of the free-plan CPU for the named stack**. Under OD-B only the local part is authorised today. **Measuring Cloudflare free-plan CPU is not authorised**, so that part is written as an Owner-approval request in section 6 and is not run.
 
@@ -32,7 +32,7 @@ Local only: one Linux container, Node v22.24.0, 4 vCPU Intel Xeon @ 2.30 GHz. Sy
 
 - **CPU time and wall-clock are measured separately** for every operation: CPU from the process CPU counters (user plus system) and wall-clock from a monotonic clock, in the same call.
 - **Warm:** 200 repetitions after 20 discarded warm-up calls in one process. **Cold:** 20 samples, each in a fresh child process (first call only).
-- Recorded per operation: n, p50, p95, p99, max (nearest-rank percentiles; `tests/synthetic-cpu-probe/stats.mjs`, 2 unit tests) and the raw summary in `tests/synthetic-cpu-probe/results/local-2026-12-27.json`.
+- Recorded per operation: n, p50, p95, p99, max (nearest-rank percentiles; `tests/synthetic-cpu-probe/stats.mjs`, 2 unit tests) and the summary statistics (n, min, p50, p95, p99, max, mean) in `tests/synthetic-cpu-probe/results/local-2026-12-27.json`. **Raw per-call samples were not saved**; the JSON holds summaries only, so the percentiles cannot be recomputed from it. Re-running the probe produces new figures, not these ones.
 - Request outcome, status and CPU-limit indicators: not applicable locally (no HTTP layer, no limit enforced). They are required in any approved remote run (section 6).
 - Reproduce: `node --no-warnings tests/synthetic-cpu-probe/probe.mjs --reps=200 --cold=20`.
 
@@ -59,7 +59,12 @@ Reading these, with their limits:
 2. CPU and wall-clock are nearly equal for these CPU-bound calls, so wall-clock would not have exposed a problem that CPU does. That is why they are measured separately.
 3. **What this does not show:** Workers CPU for the same calls (unknown; the runtime and hardware differ, and whether Workers runs a native scrypt is not established here); the real library's parameters; any network, TLS or request-handling cost; D1 time (waiting is not CPU on Workers, per the provider-limits report in PR #63). The retired trial's "23 ms" Google callback is a single unevidenced reading of a different operation and is not comparable.
 4. **Implication, as advice only:** if the chosen sign-in design hashes passwords with a memory-hard function at library defaults, the Free 10 ms limit is at serious risk; designs without password hashing (or a lower-cost KDF, or a paid plan) change that. This is why the sign-in method is an open Owner decision (E0-B, #66) and the Worker-side measurement matters.
-5. Sample sizes are small and the machine is shared; the percentile spread (for example scrypt p50 64.9, max 67.5) shows the variability seen here, not a guarantee.
+5. **Limits of the method (disclosed, not corrected):**
+   - *Cold* means a fresh Node process, measuring the first call only (first-call lazy initialisation and JIT warm-up included, Node process start-up excluded). It is not a Workers cold start (isolate creation, script load), which is not measured.
+   - The SQL operation uses in-memory `node:sqlite` as a **proxy**. It is not D1: no network hop, no durability, no D1 latency or row-count billing behaviour. Its sub-millisecond figure must not be read as D1 cost.
+   - Timings come from `process.cpuUsage()` (microsecond resolution) and `process.hrtime`; on a shared container, scheduler noise and clock granularity affect small values (the 0.01 ms rows are at the resolution floor and indicative only).
+   - Local figures are **not** Workers CPU and must not be compared directly with the 10 ms Free-plan limit as if they were; the 10 ms comparison in point 1 only sizes the question.
+6. Sample sizes are small and the machine is shared; the percentile spread (for example scrypt p50 64.9, max 67.5) shows the variability seen here, not a guarantee.
 
 ## 6. Request for separate Owner approval (not executed)
 
@@ -80,6 +85,6 @@ To measure Free-plan CPU on Cloudflare, the Owner would need to approve a **sepa
 | CPU separately from wall-clock | Done (section 4) |
 | Record outcome, status, CPU, latency, errors, limit indicators | CPU and latency done; status and limit indicators need a remote run |
 | Repeat to expose variability; cold and warm | Done (200 warm, 20 cold) |
-| Reproducible commands, configuration, data generation, raw results | Done (probe, raw JSON) |
+| Reproducible commands, configuration, data generation, raw results | Commands, configuration and data generation: done. **Raw samples: not saved** (summary statistics only; see section 4) |
 | Stop and seek approval if more is needed | Done: section 6 |
 | Measure free-plan CPU for the named stack | **Not done; needs separate Owner approval** |
