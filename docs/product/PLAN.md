@@ -34,7 +34,7 @@ Each is recorded in #37 as an Owner decision, with its limits. None is a decisio
 | "Stay signed in" (cookie at most 400 days, renewed on use), implementation unspecified | #37 R33 |
 | No leaderboards, rankings or streak pressure; no identity verification | `AGENTS.md` rules 9 and 12 |
 
-Not relied on here: #37 O-11, O-12 and O-13. The Owner's latest brief asks that they stay unresolved unless explicitly answered, while #37 records them as answered; the Owner should settle that discrepancy.
+Also recorded in #37 (section 3a and comment 8122279635): O-11 (three gates G1-core, G1-life, G1-pub), O-12 (#36 split; #58 is #36b) and O-13 (a sole group owner must hand over or delete the group before deleting their own account). On 27 Dec the Owner stated, as recorded in tracker #3 (comment 8128176170): "O-11 to O-13 stand as recorded." They are cited here as recorded in #37, not as decision-log rows; Epic 1's #50 carries the drafts. This creates or changes no gate.
 
 ## 4. Epics and the proposed first release
 
