@@ -50,21 +50,65 @@ test('TD-06: id-range fold chunks may delete an original before its corrections;
   assert.ok(split > 0, 'non-vacuity: an original and its correction must land in different chunks');
 });
 
-// ---- #25 TD-10 / RS-05: revocable write-ahead journal. Replay uses the LAST entry per id.
-test('RS-05: after activity cancels an inactivity deletion, a later restore must not purge the live account; the START-only marker rule does', () => {
-  let startOnlyWrong = 0;
-  for (let t = 0; t < 4000; t++) {
-    const journal = []; const deleted = new Set();
-    for (let i = 0; i < 12; i++) {
-      const id = Math.floor(rnd() * 4); if (deleted.has(id)) continue;
-      journal.push({ id, e: 'START' });                                // write-ahead, before the step-1 transaction
-      if (rnd() < 0.5) journal.push({ id, e: 'CANCEL' }); else deleted.add(id);   // CANCEL when the re-check skipped
+// ---- #25 TD-10 / RS-05: per-attempt journal (START / COMMITTED / ABORTED), interleaved attempts, crashes, lost replies.
+// Oracle: an account is really deleted iff some attempt's step 1 committed. Replay must purge exactly those, plus user-requested orphan STARTs;
+// it must never purge a live account of an inactivity-only attempt.
+function runJournal(mode) {
+  const kinds = [rnd() < 0.5 ? 'user' : 'inactivity', rnd() < 0.5 ? 'user' : 'inactivity'];
+  const activeBetween = [rnd() < 0.4, rnd() < 0.4];                      // activity arrives before this attempt's step 1 (inactivity only)
+  const acct = { deletingBy: null }; const journal = [];
+  const at = [{ ph: 0, ok: null, dead: false }, { ph: 0, ok: null, dead: false }];
+  const lostReply = [rnd() < 0.3, rnd() < 0.3];
+  const step = (a) => {
+    const st = at[a]; if (st.dead || st.ph > 2) return;
+    if (rnd() < 0.08) { st.dead = true; return; }                        // crash
+    if (st.ph === 0) { journal.push({ a, e: 'START', kind: kinds[a] }); st.ph = 1; }
+    else if (st.ph === 1) {
+      st.ok = acct.deletingBy === null && !(kinds[a] === 'inactivity' && activeBetween[a]);
+      if (st.ok) acct.deletingBy = a; st.ph = 2;
+    } else {
+      const sawSuccess = st.ok && !lostReply[a];                         // lost reply: caller believes it failed
+      if (mode === 'old') journal.push({ a, e: sawSuccess ? 'NONE' : 'CANCEL' });
+      else if (acct.deletingBy === a) journal.push({ a, e: 'COMMITTED' });                 // re-read: this attempt moved it to DELETING
+      else if (acct.deletingBy === null) journal.push({ a, e: 'ABORTED' });                // only if not DELETING
+      st.ph = 3;
     }
-    const last = new Map(); for (const j of journal) last.set(j.id, j.e);
-    const purge = new Set([...last].filter(([, e]) => e === 'START').map(([id]) => id));
-    assert.deepEqual([...purge].sort(), [...deleted].sort());          // oracle: ids really deleted
-    const startOnly = new Set(journal.filter((j) => j.e === 'START').map((j) => j.id));
-    if ([...startOnly].some((id) => !deleted.has(id))) startOnlyWrong++;
+  };
+  for (let n = 0; n < 12; n++) step(Math.floor(rnd() * 2));
+  if (mode === 'spec' && acct.deletingBy !== null && !journal.some((j) => j.e === 'COMMITTED')) journal.push({ a: acct.deletingBy, e: 'COMMITTED' }); // recovery: resume writes COMMITTED first
+  const deleted = acct.deletingBy !== null;
+  const committed = journal.some((j) => j.e === 'COMMITTED');
+  const orphanUser = journal.some((j) => j.e === 'START' && j.kind === 'user' && !journal.some((k) => k.a === j.a && (k.e === 'ABORTED' || k.e === 'COMMITTED')));
+  let purge;
+  if (mode === 'old') { const last = journal.filter((j) => j.e !== 'NONE').at(-1); purge = journal.some((j) => j.e === 'START') && last && last.e !== 'CANCEL'; }
+  else purge = committed || orphanUser;
+  const inactivityOnlyLive = !deleted && kinds.every((k) => k === 'inactivity');
+  return { deleted, purge: !!purge, orphanUser: orphanUser && !deleted, inactivityOnlyLive };
+}
+test('RS-05: per-attempt journal never resurrects a deleted account or purges a live inactivity-only one; the last-entry CANCEL rule does', () => {
+  let oldBad = 0, orphanUserCases = 0;
+  for (let t = 0; t < 20000; t++) {
+    const seedState = seed; const spec = runJournal('spec');
+    if (spec.deleted) assert.ok(spec.purge, 'deleted account must be re-purged');
+    if (spec.inactivityOnlyLive) assert.ok(!spec.purge, 'live inactivity-only account must not be purged');
+    if (spec.orphanUser) orphanUserCases++;
+    seed = seedState; const old = runJournal('old');
+    if ((old.deleted && !old.purge) || (old.inactivityOnlyLive && old.purge)) oldBad++;
   }
-  assert.ok(startOnlyWrong > 0, 'non-vacuity: a START-only marker must purge a live account somewhere');
+  assert.ok(oldBad > 0, 'non-vacuity: the CANCEL/last-entry rule must fail somewhere');
+  assert.ok(orphanUserCases > 0, 'non-vacuity: user-requested orphan START occurs');
+});
+
+// ---- #25 TD-07 / AG-21: aggregate and pool are signed at all times; only their sum with live (accepted) must be >= 0.
+test('AG-21: an original and its correction can go to different destinations (pool/aggregate, either way); aggregate or pool goes negative; the sums conserve', () => {
+  let negAgg = 0, negPool = 0;
+  for (const originalToPool of [true, false]) {
+    for (let a = 1; a <= 6; a++) for (let c = 1; c <= a; c++) {          // original +a, correction -c (c <= a)
+      let live = a - c, agg = 0, pool = 0; const accepted = a - c;
+      if (originalToPool) { pool += a; live -= a; agg -= c; live += c; } else { agg += a; live -= a; pool -= c; live += c; }
+      if (agg < 0) negAgg++; if (pool < 0) negPool++;
+      assert.equal(live + agg + pool, accepted); assert.equal(live, 0); assert.ok(accepted >= 0);
+    }
+  }
+  assert.ok(negAgg > 0 && negPool > 0, 'non-vacuity: both aggregate and pool must go negative in some assignment');
 });

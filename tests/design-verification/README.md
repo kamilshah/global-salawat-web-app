@@ -8,7 +8,7 @@ Dependency-free `node:test` checks of claims made in the counting-model design, 
 | `public-total-bounds.test.mjs` | I5 and I8a-d (replacing the withdrawn I8 formula); the counterexample; non-vacuity (bounds attained, `P` can decrease) | recomputation from the event log; exhaustive enumeration to length 7 |
 | `corrections-and-keys.test.mjs` | remaining-unit rule is safe and maximal; post-expiry rule of TD-03 and its documented residual | properties over all request sequences; real-time arithmetic |
 | `window-and-step.test.mjs` | PB-18 period cohort (distinct accounts since the last publication) against a raw-event-log oracle; PB-19 I8a-d with the stored step | randomised, with non-vacuity checks and mutants |
-| `fold-checks.test.mjs` | V1 = accepted minus pool (I6); id-range fold chunks may split an original from its corrections (no FK; signed net counters); RS-05 revocable START/CANCEL journal | randomised, with non-vacuity checks and mutants |
+| `fold-checks.test.mjs` | V1 = accepted minus pool (I6); id-range fold chunks may split an original from its corrections (no FK; signed net counters); RS-05 per-attempt START/COMMITTED/ABORTED journal races; AG-21 signed aggregate and pool | randomised, with non-vacuity checks and mutants |
 
 ## Run
 ```bash
