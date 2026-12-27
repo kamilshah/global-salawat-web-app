@@ -67,11 +67,23 @@ export function v2GateHalts(faults) {
   assert.equal(env.ledger.verifyMonth('2027-01').closed, false, 'a final mismatch must halt, not close');
   assert.equal(env.ledger.s.months['2027-01'].state, 'HALTED');
 }
-export function publishedNeverDecreases(faults) {
+/** C-024 (Owner, Option 1): after a correction of an already-published contribution, a later batch moves the public total DOWN to the
+ *  rounded current corrected total. Detects the withdrawn revision 7 monotone rule ('publish-monotone'), an up-only delta gate
+ *  ('delta-up-only') and a stale publication basis ('publish-stale-basis', caught by I8b). */
+export function publicTracksCorrectedTotal(faults) {
   const env = setup({ faults, accounts: ['a', 'b', 'c'] });
   const r = env.ledger.submit({ accountId: 'a', opId: 'o1', units: 30 }); env.ledger.submit({ accountId: 'b', opId: 'o2', units: 5 }); env.ledger.submit({ accountId: 'c', opId: 'o3', units: 5 });
   assert.equal(env.ledger.publish().total, 40);
   env.ledger.correct({ accountId: 'a', opId: 'f', submissionId: r.submissionId, units: 20 });
-  for (const id of ['a', 'b', 'c']) env.ledger.submit({ accountId: id, opId: `n${id}`, units: 1 }); // a full window of contributors again
-  assert.ok(env.ledger.publish().total >= 40, 'the published value must never decrease');
+  for (const id of ['a', 'b', 'c']) env.ledger.submit({ accountId: id, opId: `n${id}`, units: 1 }); // a full window of contributors again; I = 23
+  assert.equal(env.ledger.publish().total, 20, 'the public total follows the corrected total downward at the next batch');
+  assert.deepEqual(check(env.ledger.snapshot(), { floorStep: env.ledger.p.PUB_STEP }), [], 'I8a-d hold after the batch');
+}
+/** A correction counts towards the window cohort (#25 section 9): with only corrections in the window the batch may still publish. */
+export function correctionCountsInCohort(faults) {
+  const env = setup({ faults, accounts: ['a', 'b', 'c'] });
+  const ids = ['a', 'b', 'c'].map((id) => [id, env.ledger.submit({ accountId: id, opId: `o${id}`, units: 20 }).submissionId]);
+  assert.equal(env.ledger.publish().total, 60);
+  for (const [id, sid] of ids) env.ledger.correct({ accountId: id, opId: `f${id}`, submissionId: sid, units: 10 }); // I = 30, window = three correctors
+  assert.equal(env.ledger.publish().total, 30, 'three accounts with corrections form a cohort');
 }

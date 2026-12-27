@@ -1,5 +1,5 @@
 // Synthetic integrity suite, part 1: counting, retries, devices, offline, corrections, attribution.
-// Synthetic data only. Provisional against issue #25 revision 7 (unmerged). Serial model: real concurrency is NOT TESTED.
+// Synthetic data only. Provisional against issue #25 revision 8 (a design task, not complete). Serial model: real concurrency is NOT TESTED.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { check, compareWithOracle } from './lib/invariants.mjs';

@@ -1,8 +1,9 @@
 // SYNTHETIC REFERENCE LEDGER (test oracle / local spike). NOT product code.
 //
 // Authority: Owner decision OD-B (issue #37, comment of 2026-12-26): a synthetic ledger spike on a local runtime,
-// synthetic data only, no Cloudflare, no deployment. Provisional against the counting model in issue #25 (revision 7),
-// which is still being worked on and is not merged; reconcile this file with the merged ADR before relying on it.
+// synthetic data only, no Cloudflare, no deployment. Provisional against the counting model in issue #25 (revision 8, incl. the Owner's C-024
+// decision: the public total is a rounded, batched view of the CURRENT corrected total and may decrease). #25 is a design task that is not
+// complete; reconcile this file with the accepted design before relying on it. Revision 7's monotone publication is withdrawn.
 // It is a deliberately simple, in-memory, serial model: it checks the *rules*, not a database. It says nothing about
 // D1 transactions, real concurrency, CPU or quotas (all NOT TESTED here).
 //
@@ -49,7 +50,7 @@ export class Ledger {
     this.faults = new Set(faults);
     this.s = {
       accounts: {}, groups: {}, ledger: [], keys: {}, global: { gross: 0, corrected: 0 }, months: {},
-      folds: {}, chunks: [], published: 0, windowContributors: [], everContributors: [], nextId: 1, halted: [],
+      folds: {}, chunks: [], published: 0, basis: null, windowContributors: [], everContributors: [], nextId: 1, halted: [],
     };
     this.journal = { deletedAccounts: [], deletedGroups: [] }; // non-personal opaque markers, survive restore
     this.markers = { accounts: new Set(), groups: new Set() };
@@ -141,7 +142,10 @@ export class Ledger {
       if (groupId && this.has('group-double-counts-global')) this.s.global.gross += row.units;
       if (!this.s.windowContributors.includes(row.accountId)) this.s.windowContributors.push(row.accountId);
       if (!this.s.everContributors.includes(row.accountId)) this.s.everContributors.push(row.accountId);
-    } else this.s.global.corrected += -row.units;
+    } else {
+      this.s.global.corrected += -row.units;
+      if (!this.s.windowContributors.includes(row.accountId)) this.s.windowContributors.push(row.accountId); // corrections count towards the window cohort (#25 section 9)
+    }
     const response = { submissionId: row.id, acceptedAt: T, groupId, month: row.month, lateAttribution: !!row.late };
     this.s.keys[key] = { hash: h, response };
     return response;
@@ -286,12 +290,20 @@ export class Ledger {
 
   // ---- publication ---------------------------------------------------------------------------------------------
   internalTotal() { return this.s.global.gross - this.s.global.corrected; }
-  /** Fixed-boundary publication: monotone, rounded down to PUB_STEP, only with enough distinct contributors. */
+  /** Fixed-boundary batch (#25 rev 8 section 9, Owner decision C-024): candidate = floor_step(I); published only if the window cohort
+   *  (accounts with an add OR a correction) and the total cohort pass and |candidate - P| >= PUB_MIN_DELTA (symmetric: increases and
+   *  decreases gated alike; the first publication has no prior P). P is NOT monotone. Records publication_basis (G, C, I, P). */
   publish() {
     const { PUB_STEP: step, PUB_MIN_CONTRIBUTORS: minC, PUB_MIN_TOTAL_CONTRIBUTORS: minT, PUB_MIN_DELTA: minD } = this.p;
-    const cand = Math.floor(this.internalTotal() / step) * step;
-    const okWindow = this.s.windowContributors.length >= minC && this.s.everContributors.length >= minT && (this.has('no-min-delta') || cand - this.s.published >= minD);
-    if (okWindow || (this.has('publish-ignores-threshold') && cand > this.s.published)) this.s.published = this.has('no-monotone') ? cand : Math.max(this.s.published, cand);
+    const g = this.s.global; const I = this.internalTotal(); const cand = Math.floor(I / step) * step;
+    const prior = this.s.basis ? this.s.basis.P : null;
+    const delta = prior === null ? Infinity : (this.has('delta-up-only') ? cand - prior : Math.abs(cand - prior));
+    const cohort = this.s.windowContributors.length >= minC && this.s.everContributors.length >= minT;
+    const gate = cohort && (this.has('no-min-delta') || delta >= minD);
+    if (gate || (this.has('publish-ignores-threshold') && cand !== (prior ?? -1))) {
+      const P = this.has('publish-monotone') ? Math.max(prior ?? 0, cand) : cand; // 'publish-monotone' = the withdrawn revision 7 rule
+      this.s.published = P; this.s.basis = { G: g.gross, C: g.corrected, I, P: this.has('publish-stale-basis') ? (prior ?? P) : P };
+    }
     this.s.windowContributors = [];
     return this.publicView();
   }

@@ -1,12 +1,12 @@
 // Independent reconciliation checker for the synthetic ledger. It reads only a plain snapshot (Ledger#snapshot) and
 // recomputes everything from rows and counters, so it does not trust the code paths it checks. It returns drift
 // records that name the counter that disagrees, and never repairs anything (the ledger is never edited).
-// Invariant numbering follows issue #25 TD-07 (I1..I8). Provisional until #25 is merged.
+// Invariant numbering follows issue #25 revision 8 TD-07 (I1..I7, I8a..I8d). Provisional: #25 is a design task that is not complete, and I8a-d are proposed there, not independently proven.
 
 const sum = (xs) => xs.reduce((a, b) => a + b, 0);
 
 export function check(snap, { prev = null, floorStep } = {}) {
-  if (floorStep === undefined && snap.published > 0) throw new Error('check(): pass floorStep once anything has been published (the I8 bound depends on it)');
+  if (floorStep === undefined && snap.published > 0) throw new Error('check(): pass floorStep once anything has been published (I8a to I8d depend on it)');
   floorStep ??= 1;
   const v = [];
   const add = (id, counter, detail) => v.push({ id, counter, detail });
@@ -59,14 +59,19 @@ export function check(snap, { prev = null, floorStep } = {}) {
   // I7 each op contributes to Global once: one row per key, and gross equals the sum of ADD units ever accepted
   const addedEver = sum(months.map(([, m]) => m.accepted)); // net of corrections
   if (addedEver !== I) add('I7', 'global', `accepted-by-month ${addedEver} != internal total ${I}`);
-  // I8 public bounds: monotone, never above floor_step(gross), never above internal total by more than corrections
-  const P = snap.published;
-  if (P > Math.floor(snap.global.gross / floorStep) * floorStep) add('I8', 'published', 'published above floor_step(gross)');
-  // Finding F-01: #25 TD-07 I8 states `P - floor_step(I) <= corrected_units`, which is false once rounding applies
-  // (gross 20, one unit corrected: P = 20, floor_step(I) = 10, excess 10 > 1). The sound bound rounds corrections up to a step.
-  const allowed = Math.ceil(snap.global.corrected / floorStep) * floorStep;
-  if (P - Math.floor(I / floorStep) * floorStep > allowed) add('I8', 'published', 'excess over internal total exceeds corrections (rounded up to a step)');
-  if (prev && P < prev.published) add('I8', 'published', 'published value decreased');
+  // I8a-d (#25 revision 8, TD-07), derived from the recorded publication basis (G_k, C_k, I_k, P). PROPOSED by #25; they are NOT
+  // independently proven here: this checker only evaluates them on the synthetic model, serially. P is not required to be monotone (C-024).
+  const P = snap.published; const B = snap.basis;
+  if (B === null || B === undefined) { if (P !== 0) add('I8a', 'published', 'a value is published but no publication basis is recorded'); }
+  else {
+    const G = snap.global.gross; const C = snap.global.corrected;
+    if (!Number.isInteger(P) || P < 0 || P % floorStep !== 0) add('I8a', 'published', 'P is not a non-negative multiple of PUB_STEP');
+    if (B.P !== P || B.I < 0 || P !== Math.floor(B.I / floorStep) * floorStep) add('I8b', 'published', 'P != floor_step(I_k) of the recorded basis');
+    if (P > Math.floor(G / floorStep) * floorStep) add('I8c', 'published', 'P above floor_step(G)');
+    const dG = G - B.G; const dC = C - B.C;
+    if (dG < 0 || dC < 0) add('I8d', 'published', 'G or C below the recorded basis');
+    if (!(-dC <= I - P && I - P < dG + floorStep)) add('I8d', 'published', `-dC <= I - P < dG + PUB_STEP violated (I ${I}, P ${P}, dG ${dG}, dC ${dC})`);
+  }
   return v;
 }
 

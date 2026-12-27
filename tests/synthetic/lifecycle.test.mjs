@@ -1,5 +1,5 @@
 // Synthetic integrity suite, part 2: month aggregation, interruption, deletion, inactivity, publication,
-// reconciliation and recovery. Synthetic data only. Provisional against issue #25 revision 7 (unmerged).
+// reconciliation and recovery. Synthetic data only. Provisional against issue #25 revision 8 (a design task, not complete).
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { addCalendarMonths, closeEligibleAt, localDate } from './lib/ledger.mjs';
@@ -147,7 +147,7 @@ test('inactivity: sign-in style activity does not reset the clock, an accepted s
   assert.equal(env.ledger.snapshot().accounts['acc-a'].lastAcceptedAt, addCalendarMonths(T0, 6) + env.ledger.p.MAX_OP_AGE_MS - 10, 'accepted time, not claimed performed time');
 });
 
-test('public aggregation: no number below the cohort threshold; rounded; monotone; unaffected by deletion; no per-person keys', () => {
+test('public aggregation: no number below the cohort threshold; rounded; unaffected by deletion; no per-person keys', () => {
   const env = setup({ accounts: ['a', 'b', 'c', 'd'] });
   sub(env, 'a', 'o1', 7); assert.equal(env.ledger.publicView().total, null, 'a single contributor is not observable');
   sub(env, 'a', 'o1b', 25); assert.equal(env.ledger.publish().total, null, 'one distinct contributor, however large: nothing shown');
@@ -158,19 +158,33 @@ test('public aggregation: no number below the cohort threshold; rounded; monoton
   assert.equal(env.ledger.publish().total, 40, 'one contributor in the window: unchanged');
   assert.equal(env.ledger.publish().total, 40, 'polling without new activity is constant');
   env.ledger.deleteAccount('a');
-  assert.equal(env.ledger.publicView().total, 40, 'deletion does not lower the published value');
+  assert.equal(env.ledger.publicView().total, 40, 'deletion does not change the published value');
   assert.equal(env.ledger.internalTotal(), 50);
   assert.deepEqual(check(env.ledger.snapshot(), { floorStep: env.ledger.p.PUB_STEP }), []);
 });
 
-test('public aggregation: a correction after publication never lowers the published value; the excess is bounded', () => {
+test('public aggregation (C-024): a correction after publication may lower the public total at the next batch; I8a-d hold between batches', () => {
   const env = setup({ accounts: ['a', 'b', 'c'] });
   const r = sub(env, 'a', 'o1', 30); sub(env, 'b', 'o2', 5); sub(env, 'c', 'o3', 5);
   assert.equal(env.ledger.publish().total, 40);
   env.oracle.record('a', env.ledger.correct({ accountId: 'a', opId: 'f', submissionId: r.submissionId, units: 20 }), -20);
-  assert.equal(env.ledger.publish().total, 40);
+  assert.equal(env.ledger.publicView().total, 40, 'between batches the published value is unchanged (delayed view)');
   assert.equal(env.ledger.internalTotal(), 20);
+  assert.deepEqual(check(env.ledger.snapshot(), { floorStep: env.ledger.p.PUB_STEP }), [], 'I8d allows the lag: -dC <= I - P');
+  for (const id of ['a', 'b', 'c']) sub(env, id, `n${id}`, 1);
+  assert.equal(env.ledger.publish().total, 20, 'the next batch publishes floor_step(I) even though it is lower');
   assert.deepEqual(check(env.ledger.snapshot(), { floorStep: env.ledger.p.PUB_STEP }), []);
+});
+
+test('I8d counterexample from the #25 Checker (C-026): PUB_STEP 10, P = 10 at I = 10, then a 1-unit correction: the withdrawn bound fails, I8d holds', () => {
+  const env = setup({ accounts: ['a', 'b', 'c'] });
+  const r = sub(env, 'a', 'o1', 4); sub(env, 'b', 'o2', 3); sub(env, 'c', 'o3', 3);
+  assert.equal(env.ledger.publish().total, 10);
+  env.oracle.record('a', env.ledger.correct({ accountId: 'a', opId: 'f', submissionId: r.submissionId, units: 1 }), -1);
+  const s = env.ledger.snapshot(); const step = env.ledger.p.PUB_STEP; const I = env.ledger.internalTotal();
+  assert.equal(I, 9);
+  assert.ok(s.published - Math.floor(I / step) * step > s.global.corrected, 'the withdrawn revision 7 bound (P - floor_step(I) <= corrected) is false here');
+  assert.deepEqual(check(s, { floorStep: step }), [], 'I8a-d hold on this model');
 });
 
 test('reconciliation: each injected corruption is detected and names the counter', () => {
@@ -183,7 +197,9 @@ test('reconciliation: each injected corruption is detected and names the counter
     ['I4', 'op:acc-a|op-0', (s) => { s.ledger.push({ ...s.ledger.find((r) => r.opId === 'op-0'), id: 999 }); }],
     ['I6', 'month:2027-01', (s) => { s.months['2027-01'].aggregate += 2; }],
     ['I7', 'global', (s) => { s.months['2027-01'].accepted += 1; s.months['2027-01'].live += 1; }],
-    ['I8', 'published', (s) => { s.published = 10_000; }],
+    ['I8c', 'published', (s) => { s.published = 10_000; s.basis = { G: s.global.gross, C: s.global.corrected, I: 10_000, P: 10_000 }; }],
+    ['I8b', 'published', (s) => { s.published = 10; s.basis = { G: s.global.gross, C: s.global.corrected, I: 40, P: 10 }; }],
+    ['I8d', 'published', (s) => { s.published = 0; s.basis = { G: s.global.gross + 50, C: s.global.corrected, I: 0, P: 0 }; }],
   ];
   for (const [id, counter, mutate] of cases) {
     const s = structuredClone(base); mutate(s);
@@ -214,15 +230,4 @@ test('recovery: restoring mid-fold resumes to a verified close with the same tot
   for (let i = 0; i < 20; i++) if (env.ledger.foldChunk('2027-01').done) break;
   assert.equal(env.ledger.verifyMonth('2027-01').closed, true);
   assert.equal(env.ledger.internalTotal(), total); assert.deepEqual(check(env.ledger.snapshot()), []);
-});
-
-test('finding F-01: the I8 bound in #25 TD-07 as written ("P - floor_step(I) <= corrected") is false under rounding', () => {
-  const env = setup({ accounts: ['a', 'b', 'c'] });
-  const r = sub(env, 'a', 'o1', 10); sub(env, 'b', 'o2', 5); sub(env, 'c', 'o3', 5);
-  assert.equal(env.ledger.publish().total, 20);
-  env.oracle.record('a', env.ledger.correct({ accountId: 'a', opId: 'f', submissionId: r.submissionId, units: 1 }), -1);
-  const s = env.ledger.snapshot(); const step = env.ledger.p.PUB_STEP;
-  const excess = s.published - Math.floor(env.ledger.internalTotal() / step) * step;
-  assert.ok(excess > s.global.corrected, `literal bound would be violated: excess ${excess}, corrected ${s.global.corrected}`);
-  assert.deepEqual(check(s, { floorStep: step }), [], 'the rounded-up bound used by this checker holds');
 });

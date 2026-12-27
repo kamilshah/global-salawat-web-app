@@ -16,7 +16,7 @@ const byScenario = { 'no-max-age': sc.expiredOpRejected, 'close-early': sc.early
 test('control: with every protection on, all scenarios pass', () => {
   for (const seed of seeds) sc.randomRun(seed);
   for (const fn of Object.values(byScenario)) fn([]);
-  sc.publishedNeverDecreases([]);
+  sc.publicTracksCorrectedTotal([]); sc.correctionCountsInCohort([]);
 });
 
 for (const fault of byRandomRun) {
@@ -26,10 +26,7 @@ for (const [fault, fn] of Object.entries(byScenario)) {
   test(`removing "${fault}" is detected by its scenario`, () => assert.equal(throwsAssertion(() => fn([fault])), true));
 }
 
-// Defence in depth: the publish rule has two independent guards (minimum delta, and max()). Removing either alone is
-// an equivalent mutant (the other still holds), so the test removes them in turn and together.
-test('publication monotonicity: either guard alone holds; removing both is detected', () => {
-  sc.publishedNeverDecreases(['no-min-delta']);
-  sc.publishedNeverDecreases(['no-monotone']);
-  assert.equal(throwsAssertion(() => sc.publishedNeverDecreases(['no-min-delta', 'no-monotone'])), true);
+// Note: with the test parameters PUB_MIN_DELTA equals PUB_STEP, so the minimum-delta gate is an equivalent mutant here and is not asserted.
+test('public total follows the corrected total (C-024): the withdrawn monotone rule, an up-only delta gate and a stale basis are detected', () => {
+  for (const f of ['publish-monotone', 'delta-up-only', 'publish-stale-basis']) assert.equal(throwsAssertion(() => sc.publicTracksCorrectedTotal([f])), true, f);
 });
