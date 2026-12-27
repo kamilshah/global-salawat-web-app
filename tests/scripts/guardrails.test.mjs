@@ -5,6 +5,12 @@ import { classify } from '../../scripts/ci-changes.mjs';
 import { scanLine } from '../../scripts/lib/privacy-patterns.mjs';
 
 // Samples are built at runtime so this file passes the privacy scan itself.
+test('the project contact domain is allowed, look-alike domains are not', () => {
+  assert.deepEqual(scanLine(['someone', 'globalsalawat.com'].join('@')), []);
+  assert.deepEqual(scanLine(['someone', 'notglobalsalawat.com'].join('@')), ['email']);
+  assert.deepEqual(scanLine(['someone', 'globalsalawat.com.example.test'].join('@')), ['email']);
+});
+
 test('the privacy scan finds a postcode, a street address and a real email', () => {
   assert.deepEqual(scanLine(['SW1A', '1AA'].join(' ')), ['postcode']);
   assert.deepEqual(scanLine(['12 High', 'Street'].join(' ')), ['street-address']);

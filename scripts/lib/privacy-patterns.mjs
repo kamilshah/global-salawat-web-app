@@ -2,7 +2,14 @@
 // has one; otherwise only reserved example domains (RFC 2606) and GitHub's no-reply domain pass.
 // The postcode and street patterns are for the UK.
 
-export const ALLOWED_EMAIL_DOMAINS = ['example.com', 'example.org', 'example.net', 'users.noreply.github.com'];
+export const ALLOWED_EMAIL_DOMAINS = [
+  'example.com',
+  'example.org',
+  'example.net',
+  'users.noreply.github.com',
+  // The project's own public contact domain (Owner decision, issue #37 comment 8122279635, Q1).
+  'globalsalawat.com',
+];
 
 // Full UK postcode (outward + inward code).
 export const POSTCODE_RE =
