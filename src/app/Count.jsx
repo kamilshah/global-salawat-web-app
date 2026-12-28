@@ -45,23 +45,23 @@ export function Count({ person, totals, device }) {
 function TypedNumber({ device: { newForm, act, sync }, most }) {
   const [value, setValue] = useState('');
   const [wrong, setWrong] = useState(false);
-  // { value, form }: one form of the counter for each number typed. Pressing twice sends the same form, which adds nothing.
+  // One form of the counter for each number typed: pressing again sends the same form, which adds nothing. Only typing ends it.
+  // Storing must not: the field is drawn empty a moment later, and a press in between would send its number as a new one.
   const form = useRef(null);
   const add = async () => {
-    if (form.current?.value !== value) form.current = { value, form: newForm() };
+    form.current ??= newForm();
     const mine = form.current;
     try {
-      if (!(await act(() => mine.form.add(value)))) return; // not saved: the number stays, to try again
+      if (!(await act(() => mine.add(value)))) return; // not saved: the number stays, to try again
     } catch (error) {
       if (!(error instanceof RangeError)) throw error;
       setWrong(true);
       return;
     }
     sync();
-    if (form.current !== mine) return;
-    form.current = null;
+    if (form.current !== mine) return; // a number typed meanwhile stays
     setWrong(false);
-    setValue((now) => (now === value ? '' : now)); // a number typed meanwhile stays
+    setValue('');
   };
   return (
     <section className="card">
@@ -69,7 +69,7 @@ function TypedNumber({ device: { newForm, act, sync }, most }) {
       <p className="muted">For Salawat you recited away from the app.</p>
       <form noValidate onSubmit={(event) => { event.preventDefault(); add(); }}>
         <label htmlFor="units">How many?</label>
-        <input id="units" type="text" inputMode="numeric" autoComplete="off" value={value} onChange={(event) => setValue(event.target.value)}
+        <input id="units" type="text" inputMode="numeric" autoComplete="off" value={value} onChange={(event) => { form.current = null; setValue(event.target.value); }}
           onKeyDown={(event) => { if (event.key === 'Enter' && event.repeat) event.preventDefault(); }} aria-invalid={wrong || undefined} aria-describedby={wrong ? 'units-wrong' : undefined} />
         {wrong && <p id="units-wrong" className="error" role="alert">Enter a whole number from 1 to {number(most)}.</p>}
         <div className="row"><Button type="submit" className="primary" once>Submit this number</Button></div>

@@ -194,18 +194,26 @@ test('For everybody', { skip: binary ? false : 'no Chrome or Chromium on this ma
 
     page('what is wrong and what was saved is told to assistive technology', async (p) => {
       const told = (role, words) => until(() => p.evaluate(`[...document.querySelectorAll('[role=${role}]')].some((e) => e.textContent.includes(${JSON.stringify(words)}))`), `${role}: ${words}`);
+      /** What the marked field says is wrong with it. */
+      const reason = () => p.evaluate("document.getElementById(document.querySelector('[aria-invalid=true]').getAttribute('aria-describedby'))?.textContent ?? ''");
       await p.go('count', 'Not submitted');
       await told('status', 'Everything submitted is saved.');
       await p.click('button', 'Submit this number');
       await told('alert', 'Enter a whole number');
       const field = await p.find('textbox', 'How many?');
       assert.equal(field.invalid, 'true');
+      assert.match(await reason(), /^Enter a whole number/);
       await p.click('textbox', 'How many?');
       await p.type('10');
       await p.click('button', 'Submit this number');
       await p.shows(/Saved today\s+10\s/);
       await p.go('day/2027-01-31', 'saved at 10:00');
       await p.click('button', /^Correct the entry of/);
+      await p.type('0');
+      await p.click('button', 'Continue');
+      await told('alert', 'Enter a whole number');
+      assert.match(await reason(), /^Enter a whole number/);
+      await p.evaluate("document.querySelector('dialog input').select()");
       await p.type('3');
       await p.click('button', 'Continue');
       await p.click('button', 'Take 3 off');

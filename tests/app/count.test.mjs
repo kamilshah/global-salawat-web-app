@@ -106,6 +106,28 @@ test('Count', { skip: binary ? false : 'no Chrome or Chromium on this machine (s
       assert.deepEqual(s.ledger(), [[5, 'MANUAL']]);
     }),
 
+    page('a number pressed again just after it is stored, before the field is drawn empty, is one entry', async (p, s) => {
+      await p.shows('Everything submitted is saved.');
+      await p.quiet();
+      // Presses again in each of the 30 steps after the app is told that it is stored. The page is drawn only after them.
+      await p.evaluate(`{ globalThis.pressed = []; let armed = true; const { set } = Object.getOwnPropertyDescriptor(IDBTransaction.prototype, 'oncomplete');
+        Object.defineProperty(IDBTransaction.prototype, 'oncomplete', { set(done) { set.call(this, async (event) => {
+          done(event);
+          if (!armed) return;
+          armed = false;
+          for (let i = 0; i < 30; i += 1) { await null; pressed.push(document.querySelector('input').value); document.querySelector('form').requestSubmit(); }
+        }); } }); } true`);
+      await p.enter(5);
+      await p.shows('Everything submitted is saved.');
+      await p.shows(savedToday(5));
+      await p.quiet();
+      assert.deepEqual(await p.evaluate('pressed'), Array(30).fill('5'));
+      assert.deepEqual(s.ledger(), [[5, 'MANUAL']]);
+      await p.enter(5);
+      await p.shows(savedToday(10)); // the same number typed anew is a new entry
+      assert.deepEqual(s.ledger(), [[5, 'MANUAL'], [5, 'MANUAL']]);
+    }),
+
     page('a number changed while the one before is being stored is kept, and each is submitted once', async (p, s) => {
       await p.shows('Everything submitted is saved.');
       await p.quiet();
@@ -309,6 +331,19 @@ test('Count', { skip: binary ? false : 'no Chrome or Chromium on this machine (s
       await p.shows('couldn’t be saved and won’t be tried again');
       assert.ok(!(await p.tree()).some((n) => n.role === 'button' && n.name.startsWith('Add')));
       await p.find('button', 'Remove 6');
+    }),
+
+    page('if the button of the question has gone meanwhile, the focus goes to the heading', async (p) => {
+      await p.meet(SUBMISSIONS, { status: 409, body: { code: 'OP_CONFLICT', retryable: false, message: 'x' } });
+      await p.enter(6);
+      await p.click('button', 'Remove 6');
+      await p.find('button', 'Keep it');
+      await p.evaluate("IDBDatabase.prototype.transaction = () => { throw new DOMException('broken', 'UnknownError'); }; 0");
+      await p.lookAway();
+      await p.lookBack();
+      await p.evaluate("new Promise((go) => { const look = () => (document.querySelector('main .list li') ? setTimeout(look, 20) : go()); look(); })");
+      await p.click('button', 'Keep it');
+      await until(() => p.evaluate("document.activeElement === document.querySelector('h1')"), 'the focus to go to the heading');
     }),
 
     page('it may already be counted: checking, then unknown, never offered again', async (p, s) => {
