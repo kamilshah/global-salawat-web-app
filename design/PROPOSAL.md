@@ -129,3 +129,7 @@ The Owner supplied the artwork and asked for it to be used, with its colours, in
 ## Owner change request: count from a group (2026-12-28)
 
 The group page has **Count for this group**, which opens Count with that group selected (`#count.<group>`). The choice can still be changed there. If the group notice has not been accepted, it is shown first.
+
+## Owner change request: branding (2026-12-28)
+
+Every screen has a header with the name **Global Salawat** and a small mark cropped from the mosque in the Owner's artwork. No logo was supplied, so this mark and lettering are a proposal.

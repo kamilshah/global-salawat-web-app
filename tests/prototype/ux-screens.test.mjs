@@ -209,3 +209,13 @@ test('adding a number submits it straight away and says where it goes', () => {
   a.go('history');
   assert.match(a.text(), /Lifetime total: <strong>4,260</);
 });
+
+test('every screen carries the Global Salawat brand, outside the content that changes', () => {
+  const html = read('index.html');
+  const brand = html.match(/<header class="brand">.*<\/header>/);
+  assert.ok(brand, 'no brand bar');
+  assert.match(brand[0], /src="salawat-mark\.jpg" alt=""/);
+  assert.match(brand[0], />Global Salawat</);
+  assert.ok(html.indexOf('class="brand"') < html.indexOf('<main'));
+  assert.ok(readFileSync(new URL('../../design/prototype/salawat-mark.jpg', import.meta.url)).length > 0);
+});

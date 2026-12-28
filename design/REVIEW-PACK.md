@@ -48,7 +48,7 @@ Also open: nobody owns the correction screen (#31), and there is no defined sign
 
 ## Checks
 
-- `npm run check`: 166 tests pass; docs check and privacy scan pass.
+- `npm run check`: 167 tests pass; docs check and privacy scan pass.
 - Headless Chromium at 320, 360 and 1280 px: no accessibility violations reported by axe.
 - Pre-check: two rounds, both FAIL. See [CHECKER-REPORT.md](CHECKER-REPORT.md). **The round 2 fixes and the submit-by-hand and theme changes have not been independently checked.**
 - The Owner-named Checker has not run. Task for it: [CHECKER-HANDOVER.md](CHECKER-HANDOVER.md).
@@ -60,7 +60,7 @@ Also open: nobody owns the correction screen (#31), and there is no defined sign
 - Terms and privacy notice are placeholders. Limits and time limits are [TBD].
 - Draft copy needs your review.
 - Not tested: screen readers, real devices, browser zoom, other browsers, and the hosted private page.
-- Renaming does not rename "You" in member lists. On a small landscape phone the tap button is mostly below the fold.
+- Renaming does not rename "You" in member lists. On a small landscape phone the tap button is mostly below the fold, and on a 320×640 phone Submit needs a scroll.
 - The change is over the usual 400-line pull request size, and its tests run as part of `npm test`.
 
 ## Readiness
