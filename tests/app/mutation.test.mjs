@@ -9,9 +9,12 @@ import { fileURLToPath } from 'node:url';
 import { findBrowser } from '../client/lib/chromium.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
-const COPIED = ['package.json', 'vite.config.mjs', 'src', 'migrations', 'design/prototype', 'tests/app', 'tests/client/lib/chromium.mjs'];
+const COPIED = ['package.json', 'vite.config.mjs', 'src', 'migrations', 'design/prototype', 'tests/app', 'tests/client/lib/chromium.mjs', 'tests/db/lib'];
 const OTHERS = 'another website open';
 const ONLY_HERE = 'it starts only on 127.0.0.1';
+const PRESS = 'a double press or a held key';
+const STORE = 'when the device cannot store';
+const MAYBE = 'it may already be counted';
 const UNREAD = 'totals that can’t be read';
 // test file, source file, then: what is protected, the text to replace (exactly one), the replacement, the test that must notice
 const GROUPS = [
@@ -28,14 +31,44 @@ const GROUPS = [
       ['read again when looked at', "if (document.visibilityState === 'visible') readAfresh();", '', 'coming back to the app'],
       ['read again when online', "addEventListener('online', read);", '', 'coming back to the app'],
       ['the day ends', 'setTimeout(readAfresh, untilNextDay(now, zone) + 50)', '0', 'after midnight'],
-      ['a device that slept', 'if (slept) readAfresh();', '', 'a device that slept'],
+      ['a device that slept', 'Math.abs((c - clock) - (t - timer)) > SLEPT || ', '', 'a device that slept'],
+      ['a frozen page', ' || t - timer > LOOK + SLEPT', '', 'a page that was frozen'],
+      ['not while hidden', "slept && document.visibilityState === 'visible'", 'slept', 'a hidden page'],
+      ['the newest answer', 'if (turn === latest.current) ', '', 'the old number goes'],
+      ['the old number goes', 'setShown(LOADING); return read();', 'return read();', 'the old number goes'],
+      ['asked again after a failure', "if (document.visibilityState === 'visible') read();", '', 'an answer that never comes'],
+      ['shown again by the browser', "addEventListener('pageshow', restored);", '', 'a page that the browser kept'],
     ]],
     ['home', 'src/app/api.mjs', [
       ['the shape of the totals', 'if (!right) throw', 'if (false) throw', 'totals with a wrong shape'],
+      ['no endless wait', 'signal: AbortSignal.timeout(PATIENCE)', '', 'an answer that never comes'],
       ['nobody signed in', "if (response.status === 401 || response.status === 404) return null;", '', 'the stand-in sign-in'],
     ]],
     ['home', 'src/app/Home.jsx', [['today is that of the server', 'd.date === today', 'd.date === new Date().toISOString().slice(0, 10)', 'a device clock that is']]],
     ['home', 'src/app/useScreen.mjs', [['the focus moves', 'heading.current?.focus();', '', 'the screens change the title']]],
+    ['count', 'src/app/controls.jsx', [
+      ['a held key presses once', "if (event.repeat && event.key !== 'Tab') event.preventDefault();", '', PRESS],
+      ['off does nothing, with the focus kept', 'if (off || (once', 'if ((once', 'Submit and Remove one do nothing'],
+    ]],
+    ['count', 'src/app/Count.jsx', [
+      ['one form for one number', 'form.current ??= newForm();', 'form.current = newForm();', 'a number pressed twice while the device is slow'],
+      ['an unsaved number stays in the field', 'if (!(await act(() => mine.add(value)))) return;', 'await act(() => mine.add(value));', STORE],
+      ['no number when it is not saved', "{view && <span", '{<span', STORE],
+    ]],
+    ['count', 'src/app/useCounter.mjs', [
+      ['not saved is told', 'show({ view: null, notSaved: true });\n      return false;', 'return false;', STORE],
+      ['sent when back online', "addEventListener('online', online);", '', 'offline: it is kept'],
+      ['asked again while it stops', 'const soon = stopped && askedAgain.current;', 'const soon = false;', 'back online just as'],
+      ['tried again after the wait', 'soon || wait !== null', 'soon', 'a lost answer'],
+      ['totals are read after a save', 'if (saved.length) onSaved();', '', 'a typed number'],
+      ['looked at again', "if (document.visibilityState === 'visible') look();", '', 'too old: it says'],
+    ]],
+    ['count', 'src/app/Held.jsx', [
+      ['only what may be added again', 'item.canAddAgain && ', '', MAYBE],
+      ['an entry of an earlier month', ' && localDate.slice(0, 7) === month', '', MAYBE],
+      ['removing is asked first', 'onClick={() => setRemoving(item)}', 'onClick={() => done((c) => c.remove(item.opId))}', 'too old: it says'],
+      ['the focus is kept', 'heading.current.focus(); ', '', 'too old: it says'],
+    ]],
     ['home', 'src/app/App.jsx', [['the stand-in stays out', "import mark from", "import { session as made } from '../local/stand-in.mjs'; globalThis.made = made;\nimport mark from", 'the stand-in sign-in']]],
   ] : []),
 ];
@@ -67,5 +100,5 @@ test('each protection of the app and the local server has a test that fails with
 
 test('the unchanged copy passes, so a failure above means the removal was noticed', async (t) => {
   assert.deepEqual(await failingTests(t, 'server', 'src/app/app.css', (source) => source), []);
-  if (findBrowser()) assert.deepEqual(await failingTests(t, 'home', 'src/app/app.css', (source) => source), []);
+  if (findBrowser()) for (const file of ['home', 'count']) assert.deepEqual(await failingTests(t, file, 'src/app/app.css', (source) => source), []);
 });

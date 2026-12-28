@@ -5,6 +5,7 @@ import { untilNextDay } from './days.mjs';
 const LOADING = { state: 'loading' };
 const LOOK = 1000; // how often to look whether the device slept
 const SLEPT = 5000;
+const AGAIN = 5000; // after a failure
 
 /**
  * The totals of the person: { state: 'loading' | 'failed' | 'ready', totals }. They are read again when the app is looked at
@@ -31,7 +32,7 @@ export function useTotals(zone) {
       const [c, t] = [Date.now(), performance.now()];
       const slept = Math.abs((c - clock) - (t - timer)) > SLEPT || t - timer > LOOK + SLEPT;
       [clock, timer] = [c, t];
-      if (slept) readAfresh();
+      if (slept && document.visibilityState === 'visible') readAfresh(); // a hidden page has slow timers, which looks like sleep
     }, LOOK);
     document.addEventListener('visibilitychange', seen);
     addEventListener('pageshow', restored);
@@ -51,6 +52,12 @@ export function useTotals(zone) {
     const end = setTimeout(readAfresh, untilNextDay(now, zone) + 50);
     return () => clearTimeout(end);
   }, [now, zone, readAfresh]);
+
+  useEffect(() => {
+    if (shown.state !== 'failed') return undefined;
+    const again = setTimeout(() => { if (document.visibilityState === 'visible') read(); }, AGAIN);
+    return () => clearTimeout(again);
+  }, [shown, read]);
 
   return { ...shown, read, readAfresh };
 }
