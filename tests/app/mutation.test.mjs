@@ -16,6 +16,8 @@ const PRESS = 'a double press or a held key';
 const STORE = 'when the device cannot store';
 const MAYBE = 'it may already be counted';
 const UNREAD = 'totals that can’t be read';
+const LOST = 'a lost answer locks the entry';
+const TRIED = 'it is tried again when';
 // test file, source file, then: what is protected, the text to replace (exactly one), the replacement, the test that must notice
 const GROUPS = [
   ['server', 'src/local/server.mjs', [
@@ -40,7 +42,7 @@ const GROUPS = [
       ['shown again by the browser', "addEventListener('pageshow', restored);", '', 'a page that the browser kept'],
     ]],
     ['home', 'src/app/api.mjs', [
-      ['the shape of the totals', 'if (!right) throw', 'if (false) throw', 'totals with a wrong shape'],
+      ['the shape of the totals', 'if (!right) throw new Error(\'not totals\')', 'if (false) throw 0', 'totals with a wrong shape'],
       ['no endless wait', 'signal: AbortSignal.timeout(PATIENCE)', '', 'an answer that never comes'],
       ['nobody signed in', "if (response.status === 401 || response.status === 404) return null;", '', 'the stand-in sign-in'],
     ]],
@@ -69,6 +71,30 @@ const GROUPS = [
       ['removing is asked first', 'onClick={() => setRemoving(item)}', 'onClick={() => done((c) => c.remove(item.opId))}', 'too old: it says'],
       ['the focus is kept', 'heading.current.focus(); ', '', 'too old: it says'],
     ]],
+    ['history', 'src/app/History.jsx', [
+      ['the month is that of the server', 'month(date) === month(totals.today)', 'true', 'a day that this month'],
+      ['read again with the totals', '[date, held, totals]', '[date, held]', 'a correction is asked twice'],
+      ['an entry that is being corrected', 'corrections.items?.find((i) => i.submissionId === entry.id)', 'null', LOST],
+      ['nothing left', 'entry.units ? <Button', 'true ? <Button', 'a correction is asked twice'],
+      ['the words for last month', 'totals && month(item.date) !== month(totals.today)', 'false', 'an unanswered correction of last month'],
+      ['the day it was saved', "day === date ? '' : ", "true ? '' : ", 'an entry saved on a later day'],
+    ]],
+    ['history', 'src/app/Correct.jsx', [
+      ['no more than is left', 'typed <= limit', 'true', 'only a whole number from 1'],
+      ['a double press does not confirm', 'className="primary" once', 'className="primary"', 'a double press or a held key makes one correction'],
+      ['what was not started is said', 'if (Object.hasOwn(NOT_STARTED, outcome)) setError(NOT_STARTED[outcome]);', '', 'if the device can’t keep it'],
+      ['the focus after it has gone', 'if (mine.contains(document.activeElement)) focusHeading();', '', LOST],
+      ['answers go with the screen', 'useEffect(() => clear, [clear]);', '', 'a correction is asked twice'],
+    ]],
+    ['history', 'src/app/useCorrections.mjs', [
+      ['totals are read after an answer', 'if (answers.length) onAnswer();', '', 'a correction is asked twice'],
+      ['tried again on opening', '    retry();\n    const seen', '    const seen', LOST],
+      ['tried again when looked at', "if (document.visibilityState === 'visible') retry();", '', TRIED],
+      ['tried again when online', "addEventListener('online', retry);", '', TRIED],
+      ['a store of its own', "name: 'global-salawat-corrections'", "name: 'global-salawat'", 'what is held of a correction'],
+    ]],
+    ['history', 'src/app/api.mjs', [['the shape of the entries', 'if (!right) throw new Error(\'not entries\')', 'if (false) throw 0', 'entries that can’t be read']]],
+    ['history', 'src/app/useScreen.mjs', [['only a real day', ' && isDate(date)', ' && date', 'a day that this month']]],
     ['home', 'src/app/App.jsx', [['the stand-in stays out', "import mark from", "import { session as made } from '../local/stand-in.mjs'; globalThis.made = made;\nimport mark from", 'the stand-in sign-in']]],
   ] : []),
 ];
@@ -100,5 +126,5 @@ test('each protection of the app and the local server has a test that fails with
 
 test('the unchanged copy passes, so a failure above means the removal was noticed', async (t) => {
   assert.deepEqual(await failingTests(t, 'server', 'src/app/app.css', (source) => source), []);
-  if (findBrowser()) for (const file of ['home', 'count']) assert.deepEqual(await failingTests(t, file, 'src/app/app.css', (source) => source), []);
+  if (findBrowser()) for (const file of ['home', 'count', 'history']) assert.deepEqual(await failingTests(t, file, 'src/app/app.css', (source) => source), []);
 });

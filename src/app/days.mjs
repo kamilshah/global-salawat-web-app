@@ -22,3 +22,15 @@ export function untilNextDay(instant, zone) {
 
 /** '2027-02-01' as '1 February 2027'. */
 export const dayName = (date) => new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' }).format(Date.parse(date));
+
+/** '2027-02-01' as 'February 2027'. */
+export const monthName = (date) => new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', month: 'long', year: 'numeric' }).format(Date.parse(date));
+
+/** timeIn(zone)(instant): the time there, as '09:05'. */
+export const timeIn = (zone) => {
+  const format = new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', minute: '2-digit' });
+  return (instant) => format.format(instant);
+};
+
+/** Whether text is a real date, as '2027-02-01'. */
+export const isDate = (text) => /^\d{4}-\d{2}-\d{2}$/.test(text) && !Number.isNaN(Date.parse(text)) && new Date(text).toISOString().startsWith(text);

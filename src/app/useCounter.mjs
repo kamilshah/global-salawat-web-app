@@ -2,11 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createCounter } from '../client/counter.mjs';
 import { NotSavedError } from '../client/errors.mjs';
 import { indexedDbStore } from '../client/indexeddb-store.mjs';
+import { sendTo } from './api.mjs';
 import { dateIn } from './days.mjs';
 
-const PATIENCE = 15_000;
 const LOOK_AT_AGE = 60_000;
-const send = (body) => fetch('/v1/submissions', { method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(PATIENCE) });
+const send = sendTo('/v1/submissions');
 
 /**
  * What the device holds (src/client/counter.mjs), for the screens. view is null while it is not known.

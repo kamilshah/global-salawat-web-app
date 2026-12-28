@@ -2,7 +2,7 @@
 // proxies answer too. So only a complete body counts as saved, and only the server's own code as refused.
 const REFUSED = { 400: 'VALIDATION_FAILED', 409: 'OP_CONFLICT', 422: 'OP_INVALID_TIME' };
 
-const isSaved = (body) => typeof body?.submission_id === 'string' && !Number.isNaN(Date.parse(body.accepted_at))
+export const isSaved = (body) => typeof body?.submission_id === 'string' && !Number.isNaN(Date.parse(body.accepted_at))
   && /^\d{4}-\d{2}-\d{2}$/.test(body.attributed_local_date) && typeof body.late_attribution === 'boolean';
 
 /**

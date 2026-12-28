@@ -27,6 +27,8 @@ const HOLDS = 'one entry that always meets';
 const ADDED = 'an entry added while sending';
 const RANDOM = 'random runs';
 const SAME = 'two tabs send the same entry';
+const LOCKED = 'after a lost answer the entry is locked';
+const OWN = 'only the server’s own refusal';
 const START = 'it does not start without';
 
 // [test file, code to change, [[protection, text, replacement, start of the test that must fail], ...]]
@@ -110,6 +112,23 @@ const GROUPS = [
     ['cleared storage is opened again', '{ opening = null; db.close(); }', '{ db.close(); }', 'browser: if the browser clears'],
     ['an empty record is removed', 'else records.delete(account);', '', 'browser: accounts are kept apart'],
   ]]] : []),
+  ['corrections', 'src/client/corrections.mjs', [
+    ['one at a time for an entry', 'if (!locked) items.push(item);', 'items.push(item);', LOCKED],
+    ['a locked one is not sent', "if (locked) return { outcome: 'locked', items: stored };", '', LOCKED],
+    ['the lock is of one entry', 'i.submissionId === id', 'true', 'two tabs that try again together'],
+    ['the same op again', 'results.push(await attempt(item))', 'results.push(await attempt({ ...item, opId: newId() }))', LOCKED],
+    ['the shape of a saved answer', ' && isSaved(body)', '', OWN],
+    ['the status of a saved answer', '(status === 200 || status === 201) && ', '', OWN],
+    ['the code of the server', 'REFUSED.has(`${status} ${body?.code}`)', 'status >= 400 && status < 500', OWN],
+    ['a refusal ends it', "|| outcome === 'refused'", '', OWN],
+    ['signed out is told', "if (status === 401) return { outcome: 'signIn' };", '', OWN],
+    ['nothing started offline', "if (!online()) return { outcome: 'offline' };", '', 'offline, none is started'],
+    ['nothing tried offline', 'if (online()) results', 'results', 'offline, none is started'],
+    ['an answer that is not stored', "return { item, outcome: 'unknown' };", 'return { item, ...answer };', 'if the answer cannot be stored'],
+    ['told before it is sent', 'onStored(stored);', '', 'the screen is told'],
+    ['another tab was first', 'if (at >= 0) items.splice(at, 1);', 'items.splice(at, 1);', 'another tab that has started'],
+    ['an account is needed', "if (typeof account !== 'string' || !account) throw", 'if (false) throw', 'each account has its own'],
+  ]],
   ['counter', 'src/client/settings.mjs', [
     ['no [TBD] value', 'if (value === TBD) throw', 'if (false) throw', START],
     ['whole numbers from 1', '!Number.isSafeInteger(value) || value < 1', 'false', START],

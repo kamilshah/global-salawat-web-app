@@ -128,8 +128,8 @@ export async function chrome(binary) {
     const page = {
       asked, said, send, evaluate, text, tree, find,
       shows: (words) => until(async () => (words instanceof RegExp ? words.test(await text()) : (await text()).includes(words)), `the words "${words}"`).catch(async (error) => { throw new Error(`${error.message}; the page says: ${await text()}`); }),
-      /** A real click in the middle of a control, found by its role and name. */
-      async click(role, name, { times = 1, double = false } = {}) {
+      /** A real click in the middle of a control, found by its role and name. second: as the second click of a double press. */
+      async click(role, name, { times = 1, double = false, second = false } = {}) {
         const { node } = await find(role, name);
         await send('DOM.scrollIntoViewIfNeeded', { backendNodeId: node });
         const where = async () => (await send('DOM.getBoxModel', { backendNodeId: node })).model.content;
@@ -138,7 +138,7 @@ export async function chrome(binary) {
         const at = { x: (q[0] + q[4]) / 2, y: (q[1] + q[5]) / 2, button: 'left' };
         // Sent without waiting in between, as fast as the browser takes them.
         const all = [];
-        for (let n = 1; n <= times; n += 1) for (const type of ['mousePressed', 'mouseReleased']) all.push(send('Input.dispatchMouseEvent', { type, ...at, clickCount: double ? n : 1 }));
+        for (let n = 1; n <= times; n += 1) for (const type of ['mousePressed', 'mouseReleased']) all.push(send('Input.dispatchMouseEvent', { type, ...at, clickCount: second ? 2 : double ? n : 1 }));
         await Promise.all(all);
       },
       async key(key, more = {}) {
