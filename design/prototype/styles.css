@@ -40,7 +40,7 @@ label.check input{width:1.5rem;height:1.5rem;flex:none}
 input[type=text],select,textarea{width:100%;min-height:48px;padding:.6rem .75rem;border-radius:12px;border:1px solid var(--edge);background:var(--card);color:var(--ink)}
 .error{color:var(--bad);font-weight:600}
 .counter{display:flex;flex-direction:column;align-items:center;margin:1rem 0}
-#tap{width:max(10rem,min(17rem,70vw,26vh));aspect-ratio:1;border-radius:50%;font-size:1.25rem;flex-direction:column;box-shadow:0 0 0 4px var(--gold),0 0 0 12px var(--soft);touch-action:manipulation;user-select:none}
+#tap{width:max(10rem,min(17rem,70vw,23vh));aspect-ratio:1;border-radius:50%;font-size:1.25rem;flex-direction:column;box-shadow:0 0 0 4px var(--gold),0 0 0 12px var(--soft);touch-action:manipulation;user-select:none}
 #tap:active{transform:scale(.98)}
 .status{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}
 .status .card{margin:0}.status .big{font-size:1.8rem}
@@ -65,5 +65,8 @@ h1, .item span, .list li span { overflow-wrap: anywhere; }
 .tally{display:flex;align-items:baseline;justify-content:space-between;margin:0}
 .draft label{margin-top:0}.draft button.wide{margin-top:.6rem}
 /* Short phones: keep Submit within reach. */
-@media (max-height:700px) and (max-width:51.99rem){h1{margin-bottom:.25rem}main{padding-top:.75rem}#count-art{max-width:13rem}#tap{width:9rem}.counter{margin:.75rem 0 .5rem}}
-#count-art{padding:.4rem .6rem;background:#f2e9e2}
+@media (max-height:700px) and (max-width:51.99rem){h1{margin-bottom:.25rem}main{padding-top:.75rem}#count-art{max-width:12rem}#tap{width:9rem}.counter{margin:.75rem 0 .5rem}}
+#count-art{max-width:17rem;padding:.4rem .6rem;background:#f2e9e2}
+#full-art{max-width:19rem}
+/* Phones: keep Submit above the bottom bar. */
+@media (max-width:51.99rem){main{padding-top:.75rem}.counter{margin:.75rem 0 .5rem}}

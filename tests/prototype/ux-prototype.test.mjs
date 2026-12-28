@@ -155,7 +155,7 @@ test('a sole owner cannot leave a group or delete the account', () => {
 test('the Salawat artwork is the Owner-supplied image, unchanged', () => {
   const sha = (f) => createHash('sha256').update(readFileSync(new URL(f, dir))).digest('hex');
   assert.equal(sha('salawat.jpg'), 'ca85defc1556938c8b60a4f054820f399e8c6bcc1e4394996c74bb7597a9a485');
-  assert.equal(sha('salawat-arabic.jpg'), 'a2a95abc5a28f7d8b5bbe88a04536a9d2887baa8612dc894037464dbafd9654c');
+  assert.equal(sha('salawat-text.jpg'), '52f661a0b1f793f380c65bef97c75387a121a50a480befaeb8eba6823deaa9b3');
 });
 
 test('the prototype loads nothing external, stores nothing and types out no religious text', () => {

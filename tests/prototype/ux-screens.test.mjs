@@ -157,7 +157,7 @@ test('signing out with an unsubmitted count warns, and Submit now sends it', () 
 const meaning = 'O Allah, send prayers and peace upon our Master Muhammad, and upon his Family and his Companions';
 
 test('the Salawat artwork appears on the welcome and count screens, with the supplied meaning as text', () => {
-  for (const [route, file] of [['welcome', 'salawat.jpg'], ['count', 'salawat-arabic.jpg']]) {
+  for (const [route, file] of [['welcome', 'salawat.jpg'], ['count', 'salawat-text.jpg'], ['home', 'salawat.jpg']]) {
     const a = boot(); a.go(route);
     assert.ok(a.text().includes('src="' + file + '"'), route);
     assert.ok(a.text().includes(meaning), route);
@@ -180,7 +180,7 @@ test('the group page links to Count with that group selected', () => {
   const a = boot(); a.go('group.g2');
   assert.match(a.text(), /href="#count\.g2">Count for this group</);
   a.go('count.g2');
-  assert.match(a.text(), /<h1>Count<\/h1>/);
+  assert.match(a.text(), />Count<\/h1>/);
   assert.equal(selected(a), 'g2');
 });
 

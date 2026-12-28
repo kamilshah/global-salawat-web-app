@@ -26,7 +26,8 @@
     : '<p class="big">' + n(s.publicTotal) + '</p><p class="muted">Self-reported. Rounded and updated in batches. ' + draft + '</p>';
   const MEANING = 'O Allah, send prayers and peace upon our Master Muhammad, and upon his Family and his Companions';
   // The Owner's artwork, shown as supplied so the Arabic is never retyped.
-  const art = (file, w, h, alt) => '<img class="art"' + (file === 'salawat-arabic.jpg' ? ' id="count-art"' : '') + ' src="' + file + '" width="' + w + '" height="' + h + '" alt="' + alt + '">';
+  const art = (file, w, h, alt) => '<img class="art"' + (file === 'salawat-text.jpg' ? ' id="count-art"' : ' id="full-art"') + ' src="' + file + '" width="' + w + '" height="' + h + '" alt="' + alt + '">';
+  const fullArt = () => art('salawat.jpg', 800, 828, 'The green dome and a minaret, with the Salawat in Arabic. Meaning: ' + MEANING);
   const publicCard = () => '<section class="card"><h2>Salawat submitted by participants</h2>' + PUBLIC() + '</section>';
 
   let timer;
@@ -59,7 +60,7 @@
 
   const views = {};
   const blank = () => !s.entries.length && !s.lifetime;
-  views.welcome = () => '<h1>Global Salawat</h1><p>Record your Salawat and see your own total and the shared total.</p>' + art('salawat.jpg', 800, 828, 'The green dome and a minaret, with the Salawat in Arabic. Meaning: ' + MEANING) + '' + publicCard() + '<div class="row"><a class="btn primary wide" href="#signin">Sign in to count</a></div><p><a href="#join">I have a group invitation</a></p>';
+  views.welcome = () => '<h1>Global Salawat</h1><p>Record your Salawat and see your own total and the shared total.</p>' + fullArt() + '' + publicCard() + '<div class="row"><a class="btn primary wide" href="#signin">Sign in to count</a></div><p><a href="#join">I have a group invitation</a></p>';
   views.signin = () => '<h1>Sign in</h1><div class="placeholder">The sign-in method has not been decided ' + prop('D5') + '</div><p>Signing in gives you access to your account. It does not check who you are.</p><a class="btn primary wide" href="#confirm">Simulate signing in (new person)</a><div class="row"><button class="wide" data-act="signin" data-id="0">Simulate signing in (returning)</button></div>' + ui.accounts.slice(1).map((a, i) => '<div class="row"><button class="wide" data-act="signin" data-id="' + (i + 1) + '">Simulate signing in (made in this demo: ' + esc(i + 1 === ui.current ? ui.name : a.name) + ')</button></div>').join('') + '<p class="muted">You stay signed in until you sign out, or until this browser drops the sign-in after 400 days without opening the app. On a shared device, sign out when you finish.</p>';
   views.confirm = () => '<h1>Before you start</h1><p>This service is for people aged 18 or over.</p><label class="check"><input type="checkbox" id="adult"' + (ui.consent ? ' checked' : '') + '><span>I confirm I am 18 or over and accept the terms. ' + draft + '</span></label><p class="muted">We record only that you confirmed, and when. This is your own declaration, not an age check.</p><div class="placeholder">Terms and privacy notice: not yet written</div>' + (ui.error ? '<p class="error" role="alert">' + ui.error + '</p>' : '') + '<button class="primary wide" data-act="confirm">Continue</button><div class="row"><button class="wide" data-act="under18">I am under 18</button></div>';
   views.under18 = () => '<h1>You can’t sign up</h1><p>This service is for people aged 18 or over. No account has been made.</p><a class="btn" href="#welcome">Back to the start</a>';
@@ -74,7 +75,7 @@
     else if (ui.data === 'empty' || blank()) mine = '<section class="card"><h2>Today</h2><p class="big">0</p><p>You haven’t counted yet. Your totals appear here after your first saved count.</p></section>';
     else mine = '<section class="card"><h2>Today</h2><p class="big">' + n(M.today(s)) + '</p><p class="muted">Saved, ' + day(s.todayDay).replace('Today, ', '') + ' (' + ui.tz + ') ' + prop('D2') + '</p></section><section class="card"><h2>Your lifetime total</h2><p class="big">' + n(s.lifetime) + '</p><p class="muted">Only you can see this.</p></section>';
     const p = M.pendingUnits(s);
-    return '<h1>Home</h1>' + travel + '<a class="btn primary wide" href="#count">Count Salawat</a>' + (M.draftUnits(s) ? '<div class="note"><strong>' + n(M.draftUnits(s)) + ' not submitted.</strong> <a href="#count">Review and submit</a></div>' : '') + (p > M.draftUnits(s) ? '<div class="note"><strong>' + n(p - M.draftUnits(s)) + ' submitted, not saved yet.</strong> <a href="#count">See status</a></div>' : '') + queueNotices() + mine + publicCard();
+    return '<h1>Home</h1>' + travel + '<a class="btn primary wide" href="#count">Count Salawat</a>' + fullArt() + (M.draftUnits(s) ? '<div class="note"><strong>' + n(M.draftUnits(s)) + ' not submitted.</strong> <a href="#count">Review and submit</a></div>' : '') + (p > M.draftUnits(s) ? '<div class="note"><strong>' + n(p - M.draftUnits(s)) + ' submitted, not saved yet.</strong> <a href="#count">See status</a></div>' : '') + queueNotices() + mine + publicCard();
   };
 
   views.count = () => {
@@ -82,7 +83,7 @@
     const options = '<option value="">Personal only</option>' + s.groups.filter((g) => g.member).map((g) => '<option value="' + g.id + '"' + (s.selectedGroup === g.id ? ' selected' : '') + '>' + esc(g.name) + '</option>').join('');
     const rej = M.rejectedUnits(s);
     const state = !p && rej ? 'Not counted: see below' : !p ? 'All saved' : !s.online ? 'Kept on this device' : ui.sending ? 'Sending…' : s.queue.some((o) => o.status === 'waiting') ? 'Waiting to retry' : 'Waiting to send';
-    return '<h1>Count</h1>' + art('salawat-arabic.jpg', 760, 264, 'The Salawat in Arabic. Meaning: ' + MEANING) +
+    return '<h1 class="sr">Count</h1>' + art('salawat-text.jpg', 760, 552, 'The Salawat in Arabic. Meaning: ' + MEANING) +
       '<div class="counter"><button id="tap" class="primary" data-act="tap"><span>Tap to count one</span></button></div>' +
       '<div class="card draft"><p class="tally"><span class="muted">Not submitted</span> <span class="big">' + n(draftN) + '</span></p>' +
       '<label for="grp">Also count towards a group (optional)</label><select id="grp">' + options + '</select>' +

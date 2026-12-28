@@ -121,7 +121,7 @@ It affects later work:
 
 The Owner supplied the artwork and asked for it to be used, with its colours, in light and dark. **Not yet recorded in the decision log.** This answers D10 for the prototype.
 
-- The artwork is shown as an image, cropped and resized only, so the Arabic is never retyped. Full artwork on the welcome screen; the Arabic lines on Count.
+- The artwork is shown as an image, cropped and resized only, so the Arabic is never retyped. Full artwork on the welcome and Home screens; the Arabic lines and translation on Count.
 - The English meaning in the artwork is repeated as the image's text description.
 - Colours come from the artwork: cream, green, gold and brown. Appearance follows the device unless the person chooses Light or Dark; the prototype does not remember the choice.
 - Before the product is built: supply the Arabic as approved text as well, so it can be resized and read aloud; confirm the right to use the artwork; decide whether to keep a transliteration.
