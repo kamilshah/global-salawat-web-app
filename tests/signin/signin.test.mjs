@@ -4,6 +4,8 @@ import test from 'node:test';
 import { PEOPLE } from '../../src/local/made-up-google.mjs';
 import { createSignIn } from '../../src/signin/handler.mjs';
 import { DAY, MINUTE, NOW, ORIGIN, TEST_SETTINGS, service } from './lib/service.mjs';
+import { hashToken } from '../../src/signin/cookies.mjs';
+import { accountOf, nameOf } from '../../src/signin/name.mjs';
 
 const EMPTY = { accounts: [], sign_in_identities: [], adult_confirmations: [], sessions: [], started_sign_ups: [] };
 const day = (ms) => new Date(ms).toISOString().slice(0, 10);
@@ -207,6 +209,15 @@ test('an 18+ screen left open answers only for its own person, not for the next 
   assert.equal((await p.agree()).status, 201);
   assert.equal(s.rows().sign_in_identities[0].sub, PEOPLE[1].sub);
   assert.equal(s.rows().accounts[0].zone, 'Europe/London');
+});
+
+test('the app can tell the account that its own Continue made from every other', async (t) => {
+  const s = await service(t);
+  const p = s.browser();
+  await p.choose(1);
+  const name = p.jar.get('__Host-sign-up').value;
+  await p.agree();
+  assert.equal(s.rows().accounts[0].ref, await accountOf(nameOf(await hashToken(name))));
 });
 
 test('somebody who leaves at the 18+ screen: refused once it has ended, and gone at the next sign-in of anybody', async (t) => {

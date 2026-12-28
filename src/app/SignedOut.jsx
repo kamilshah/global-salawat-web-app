@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import art from '../../design/prototype/salawat.jpg';
+import { accountOf } from '../signin/name.mjs';
 import { signUp, stopSignUp } from './api.mjs';
 import { Button, Problem } from './controls.jsx';
 import { MEANING } from './Home.jsx';
@@ -14,7 +15,7 @@ const SCREENS = {
 const titleOf = ({ name }) => SCREENS[name].title;
 const UNREACHABLE = 'The app can’t be reached. Please try again.';
 
-/** The screens for somebody who is not signed in. note: what just happened. onSignedIn() gives false if nobody is. */
+/** The screens for somebody who is not signed in. note: what just happened. onSignedIn: see App.jsx. */
 export function SignedOut({ note, onSignedIn }) {
   const { screen, heading } = useScreen(SCREENS, titleOf);
   const { title, heading: words = title, Screen } = SCREENS[screen.name];
@@ -37,12 +38,13 @@ function Welcome() {
   );
 }
 
-/** Why the server sent the person back without signing them in (src/signin/handler.mjs). */
+/** Why the server sent the person back without signing them in (src/signin/handler.mjs). other: from Continue, below. */
 const WHY = {
   cancelled: 'You didn’t finish signing in with Google, so you are not signed in.',
   late: 'That took too long. Please sign in again.',
   unreachable: 'Google can’t be reached just now. Please try again later.',
   failed: 'Signing in didn’t work. Please try again.',
+  other: 'Somebody else has signed in on this browser since. Please sign in again to use your own account.',
   unavailable: 'Signing in isn’t available just now.',
 };
 
@@ -76,9 +78,12 @@ function Confirm({ why: name = '', onSignedIn }) {
     busy.current = true;
     setWrong({});
     const answer = await work().catch(() => 'UNREACHABLE');
-    if (answer !== 'STOPPED' && answer !== 'VALIDATION_FAILED' && await onSignedIn()) return;
+    // Never into the account of somebody else, who has signed in in another tab: what is counted there would be theirs.
+    const now = answer === 'STOPPED' || answer === 'VALIDATION_FAILED' ? 'nobody' : await onSignedIn(answer === 'DONE', await accountOf(name));
+    if (now === 'in') return;
     busy.current = false;
     if (answer === 'STOPPED') location.hash = 'under18';
+    else if (now === 'other') location.hash = 'signin.other';
     else if (answer === 'SIGN_UP_ENDED') location.hash = 'signin.late';
     else setWrong(answer === 'VALIDATION_FAILED' ? { zone: 'Choose another time zone. The app doesn’t know this one.' } : { all: UNREACHABLE });
   };

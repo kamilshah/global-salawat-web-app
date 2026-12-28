@@ -35,7 +35,7 @@ async function lookAt(device, corrections) {
 }
 
 /**
- * Signing out, which asks first if something is on the device (#112 scope 8). onSignOut(done, discard): looks who is signed in
+ * Signing out, which asks first if something is on the device (#112 scope 8). onSignOut(done, { everywhere, discard }): looks who is signed in
  * now, after a request to sign out, and shows it. Gives false if it is still this person.
  */
 function SignOut({ account, device, corrections, onSignOut }) {
@@ -49,7 +49,7 @@ function SignOut({ account, device, corrections, onSignOut }) {
 
   async function leave(everywhere, discard) {
     const answer = await signOut(account, everywhere).catch(() => 'UNREACHABLE');
-    if (await onSignOut(answer === 'DONE', discard)) return;
+    if (await onSignOut(answer === 'DONE', { everywhere, discard })) return;
     takeAway(close);
     setProblem('You are still signed in. The app can’t be reached, so it couldn’t sign you out. What is on this device is still there. Please try again.');
   }
