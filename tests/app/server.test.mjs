@@ -60,9 +60,21 @@ test('a deletion that was stopped with the last server is finished as the next o
   await first.close();
   sqlite.exec("UPDATE accounts SET state = 'DELETING', deletion_reason = 'USER', deletion_month = '2027-01'; DELETE FROM sessions");
   const next = await start(t, { sqlite, journal, log: (line) => lines.push(line) });
-  assert.deepEqual(lines, [{ event: 'deletion-waiting', outcome: 'DELETED' }]);
+  assert.deepEqual(lines.filter((l) => l.event === 'deletion-waiting'), [{ event: 'deletion-waiting', outcome: 'DELETED' }]);
   assert.equal((await ask(next.url, { headers: { 'x-account': person['x-account'] } })).status, 410);
   assert.equal(journal.prepare('SELECT count(*) AS n FROM deletion_entries').get().n, 1);
+});
+
+test('a batch of the public total runs at the start and when asked for, and one that can’t run stops nothing', async (t) => {
+  const [sqlite, lines, clock] = [new DatabaseSync(':memory:'), [], { now: Date.now() }];
+  const server = await start(t, { sqlite, log: (line) => lines.push(line), clock: () => clock.now });
+  assert.deepEqual(lines, [{ event: 'public-total', outcome: 'NOT_YET' }]);
+  clock.now += 1000;
+  assert.equal(await server.batch(), 'NOT_YET');
+  sqlite.exec('ALTER TABLE publication_run RENAME TO away');
+  assert.equal(await server.batch(), 'STOPPED');
+  assert.deepEqual(lines.at(-1), { event: 'public-total', outcome: 'STOPPED' });
+  assert.equal((await ask(server.url, { path: '/v1/total' })).text, '{"total":null}');
 });
 
 test('it starts only on 127.0.0.1, and never as production', async (t) => {

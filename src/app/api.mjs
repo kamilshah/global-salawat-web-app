@@ -29,8 +29,8 @@ const checkEnded = ({ status }, body) => { if (isEnding(status, body)) throw new
  */
 export async function readSession(named) {
   const response = await get('/v1/session', named ? naming(named) : {});
-  if (response.status === 401 || response.status === 404) return null;
   const session = await response.json();
+  if (response.status === 401 && session.code === 'UNAUTHENTICATED') return null;
   checkEnded(response, session);
   if (!response.ok || typeof session.account !== 'string' || typeof session.zone !== 'string') throw new Error('not a session');
   return session;
@@ -64,6 +64,14 @@ export async function readTotals(account) {
   const right = response.ok && DATE.test(today) && !Number.isNaN(Date.parse(now)) && isCount(lifetime) && days.every((d) => DATE.test(d.local_date) && isCount(d.units));
   if (!right) throw new Error('not totals');
   return { today, now: Date.parse(now), lifetime, days: days.map((d) => ({ date: d.local_date, units: d.units })) };
+}
+
+/** The number that everybody sees, or null if there is none yet. Asked for without a cookie, as the answer is the same for all. */
+export async function readPublicTotal() {
+  const response = await fetch('/v1/total', { cache: 'no-store', credentials: 'omit', signal: AbortSignal.timeout(PATIENCE) });
+  const { total } = await response.json();
+  if (!response.ok || !(total === null || isCount(total))) throw new Error('not a total');
+  return total;
 }
 
 /** The entries of one day of this month, newest first: [{ id, units, acceptedAt, late }]. units: what is left of it. */

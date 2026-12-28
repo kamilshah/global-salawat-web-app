@@ -27,6 +27,8 @@ const GROUPS = [
   ['server', 'src/local/server.mjs', [
     ['only this computer', 'if (host !== HERE) throw', 'if (false) throw', ONLY_HERE],
     ['never production', "if (env.NODE_ENV === 'production') throw", 'if (false) throw', ONLY_HERE],
+    ['a batch at the start', '  await batch();\n', '', 'a batch of the public total'],
+    ['a batch that can’t run', ".catch(() => { log({ event: 'public-total', outcome: 'STOPPED' }); return 'STOPPED'; })", '', 'a batch of the public total'],
     ['the Host header', 'asked !== own || ', '', OTHERS],
     ['the Origin header', ' || (origin !== undefined && origin !== `http://${own}`)', '', OTHERS],
     ['the page policy', "connect-src 'self'", 'connect-src *', 'every answer carries the page policy'],
@@ -48,7 +50,7 @@ const GROUPS = [
     ['home', 'src/app/api.mjs', [
       ['the shape of the totals', 'if (!right) throw new Error(\'not totals\')', 'if (false) throw 0', 'totals with a wrong shape'],
       ['no endless wait', 'signal: AbortSignal.timeout(PATIENCE)', '', 'an answer that never comes'],
-      ['nobody signed in', "if (response.status === 401 || response.status === 404) return null;", '', 'the made-up Google'],
+      ['nobody signed in', "if (response.status === 401 && session.code === 'UNAUTHENTICATED') return null;", '', 'the made-up Google'],
     ]],
     ['home', 'src/app/Home.jsx', [['today is that of the server', 'd.date === today', 'd.date === new Date().toISOString().slice(0, 10)', 'a device clock that is']]],
     ['count', 'src/app/api.mjs', [['no endless wait to send', ', signal: AbortSignal.timeout(SENDING)', '', 'an answer that never comes']]],
@@ -203,6 +205,18 @@ const GROUPS = [
       ['the focus moves', 'pressed.current = true;\n    keepLast', 'keepLast', NEW],
     ]],
     ['signin', 'src/app/App.jsx', [['a fresh start for another person', 'key={session.person.account} ', '', 'if somebody else has signed in']]],
+    ['total', 'src/app/PublicTotal.jsx', [
+      ['no number is said', 'total === null ? ', 'false ? ', 'two people count'],
+      ['the focus is not lost', 'heading.current.focus(); ', '', 'when it can’t be loaded'],
+      ['a failure is told', "() => setShown({ state: 'failed' })", '() => {}', 'when it can’t be loaded'],
+    ]],
+    ['total', 'src/app/api.mjs', [
+      ['only a real number', ' || !(total === null || isCount(total))', '', 'an answer that does not come'],
+      ['only the answer of the server', '!response.ok || !(total', '!(total', 'an answer that does not come'],
+      ['nobody is named', "credentials: 'omit', ", '', 'it is asked for without'],
+    ]],
+    ['deleting', 'src/app/api.mjs', [['only the server says that nobody is signed in', "response.status === 401 && session.code === 'UNAUTHENTICATED'", 'response.status === 401 || response.status === 404', 'an answer that does not come']]],
+    ['deleting', 'src/app/App.jsx', [['an old tab forgets only its own', ' && lastAccount() === account', '', 'an old tab']]],
     ['deleting', 'src/app/Delete.jsx', [
       ['the tick', "if (!sure) return setWrong('Tick the box if you want to delete your account.');", '', 'the screen says'],
       ['the tick starts empty', 'useState(false);\n  const [wrong', 'useState(true);\n  const [wrong', 'the screen says'],
@@ -211,7 +225,7 @@ const GROUPS = [
     ['deleting', 'src/app/App.jsx', [
       ['counts go only once it is deleted', 'const cleared = deleted && await', 'const cleared = await', 'while it can’t be finished'],
       ['counts go', 'const cleared = deleted && await clearDevice(account);', 'const cleared = deleted;', 'a person deletes'],
-      ['tried again on a device that failed', 'if (cleared) keepLast(null);', 'keepLast(null);', 'if the device can’t'],
+      ['tried again on a device that failed', 'if (cleared && lastAccount() === account) keepLast(null);', 'keepLast(null);', 'if the device can’t'],
       ['the device knows whose it was', 'const last = lastAccount();', 'const last = null;', 'another device that was closed'],
       ['signing out forgets it', 'keepLast(person?.account);', '', 'counts kept at signing out'],
       ['told while it is open', "useEffect(() => { if (ended) onEnded(person.account, ended === 'deleted'); }, [ended, onEnded, person.account]);", '', 'another device is told'],
@@ -252,5 +266,5 @@ test('each protection of the app and the local server has a test that fails with
 
 test('the unchanged copy passes, so a failure above means the removal was noticed', async (t) => {
   assert.deepEqual(await failingTests(t, 'server', 'src/app/app.css', (source) => source), []);
-  if (findBrowser()) for (const file of ['home', 'count', 'history', 'access', 'signin', 'leaving', 'everybody', 'deleting']) assert.deepEqual(await failingTests(t, file, 'src/app/app.css', (source) => source), []);
+  if (findBrowser()) for (const file of ['home', 'count', 'history', 'access', 'signin', 'leaving', 'everybody', 'deleting', 'total']) assert.deepEqual(await failingTests(t, file, 'src/app/app.css', (source) => source), []);
 });

@@ -7,9 +7,10 @@ import { createCorrectionHandler } from './submissions/correct.mjs';
 import { SubmissionError } from './submissions/errors.mjs';
 import { createSubmissionHandler } from './submissions/handler.mjs';
 import { createEntriesHandler, createTotalsHandler } from './submissions/read.mjs';
+import { createPublicTotalHandler } from './total/read.mjs';
 
-/** countSettings: see submissions/config.mjs. The rest is as for createSignIn. Gives { routes, principal }, routes as { 'GET /path': handler }. */
-export function createRoutes({ countSettings, ...signIn }) {
+/** countSettings: see submissions/config.mjs. totalSettings: see total/read.mjs. The rest is as for createSignIn. Gives { routes, principal }, routes as { 'GET /path': handler }. */
+export function createRoutes({ countSettings, totalSettings, ...signIn }) {
   const { db, clock, log, origin } = signIn;
   const { routes, principal } = createSignIn(signIn);
   const services = { db, clock, log, principal, settings: countSettings };
@@ -23,6 +24,7 @@ export function createRoutes({ countSettings, ...signIn }) {
       ...routes,
       'POST /v1/submissions': change('submission', createSubmissionHandler(services)),
       'POST /v1/corrections': change('correction', createCorrectionHandler(services)),
+      'GET /v1/total': createPublicTotalHandler({ db, log, settings: totalSettings }),
       'GET /v1/me/totals': createTotalsHandler(services),
       'GET /v1/me/entries': createEntriesHandler(services),
     },
