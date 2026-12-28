@@ -38,9 +38,12 @@ export function audit() {
     const box = e.getBoundingClientRect();
     if (box.left < -0.5 || box.right > document.documentElement.clientWidth + 0.5) say(e, `is cut off at the side: ${Math.round(box.left)} to ${Math.round(box.right)}`);
     if (e.scrollWidth > e.clientWidth + 1 && style.display !== 'inline') say(e, 'holds more than its width');
-    if (!e.matches('a, button, input')) continue;
-    if (box.width < 43.99 || box.height < 43.99) say(e, `is ${Math.round(box.width)} by ${Math.round(box.height)} pixels`);
-    if (e.matches('button, input, .button') && !off) {
+    if (!e.matches('a, button, input, select')) continue;
+    // A tick-box is as large as its label, which ticks it too, and the browser draws its edge.
+    const tick = e.matches('[type=checkbox]');
+    const { width, height } = tick ? e.closest('label').getBoundingClientRect() : box;
+    if (width < 43.99 || height < 43.99) say(e, `is ${Math.round(width)} by ${Math.round(height)} pixels`);
+    if (!tick && e.matches('button, input, select, .button') && !off) {
       const around = behind(e.parentElement);
       const edge = Math.max(contrast(style.borderTopColor, around), contrast(style.backgroundColor, around));
       if (edge < 3) say(e, `edge contrast ${edge.toFixed(2)}, needs 3`);
@@ -57,7 +60,7 @@ export function focus() {
   const { outlineStyle, outlineWidth } = getComputedStyle(e);
   const box = e.getBoundingClientRect();
   const nav = document.querySelector('nav');
-  const bar = getComputedStyle(nav).position === 'fixed' && !nav.contains(e) && !e.closest('dialog') ? nav.getBoundingClientRect().top : innerHeight;
+  const bar = nav && getComputedStyle(nav).position === 'fixed' && !nav.contains(e) && !e.closest('dialog') ? nav.getBoundingClientRect().top : innerHeight;
   return {
     name: (e.getAttribute('aria-label') ?? e.labels?.[0]?.textContent ?? e.textContent).trim(),
     tag: e.tagName, ring: outlineStyle !== 'none' && parseFloat(outlineWidth) >= 2,
