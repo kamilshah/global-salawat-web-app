@@ -44,7 +44,7 @@ test('History', { skip: binary ? false : 'no Chrome or Chromium on this machine 
     /** The entry is locked, and the attempt that was under way has ended, so that what is set next is met by the next one. */
     p.locked = async (number) => {
       await p.shows(`${number} being taken off`);
-      await until(async () => (await p.tree()).some((n) => n.name === 'Check again' && !n.disabled), 'the attempt to end');
+      await until(async () => (await p.tree()).some((n) => n.role === 'button' && n.name === 'Check again' && !n.disabled), 'the attempt to end');
       assert.equal((await p.tree()).filter((n) => n.role === 'button' && n.name.startsWith('Correct the')).length, 0);
     };
     p.focused = () => p.evaluate('document.activeElement.textContent');
