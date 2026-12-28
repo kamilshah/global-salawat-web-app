@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { findBrowser } from './lib/chromium.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const COPIED = ['package.json', 'src', 'migrations', 'tests/client', 'tests/submissions/lib', 'tests/db/lib', 'tests/synthetic/lib'];
@@ -83,6 +84,16 @@ const GROUPS = [
     ['signed out', "if (status === 401) return { kind: 'signIn' };", '', ANSWERS],
     ['an unreadable answer', '.catch(() => null)', '', WAITS],
   ]],
+  ...(findBrowser() ? [['store', 'src/client/indexeddb-store.mjs', [
+    ['stored means complete', 'tx.oncomplete = () => resolve(result);', "tx.oncomplete = () => {}; read.addEventListener('success', () => resolve(result));", 'browser: a write that fails at its very end'],
+    ['on the disk', ", { durability: 'strict' }", '', 'browser: a write is asked to be safely on disk'],
+    ['its own error is passed on', 'throw own ?? new', 'throw new', 'browser: a change that throws'],
+    ['every failure is "not saved"', 'throw own ?? new NotSavedError({ cause });', 'throw cause;', 'browser: without storage'],
+    ['a failed opening is tried again', 'opening.catch(() => { opening = null; });', 'opening.catch(() => {});', 'browser: after a failure'],
+    ['a lost connection is opened again', 'db.onclose = () => { opening = null; };', '', 'browser: after a failure'],
+    ['cleared storage is opened again', '{ opening = null; db.close(); }', '{ db.close(); }', 'browser: if the browser clears'],
+    ['an empty record is removed', 'else records.delete(account);', '', 'browser: accounts are kept apart'],
+  ]]] : []),
   ['counter', 'src/client/settings.mjs', [
     ['no [TBD] value', 'if (value === TBD) throw', 'if (false) throw', START],
     ['whole numbers from 1', '!Number.isSafeInteger(value) || value < 1', 'false', START],
