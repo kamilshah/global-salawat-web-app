@@ -6,8 +6,9 @@ export const ERRORS = Object.freeze({
   OP_CONFLICT: { status: 409, retryable: false, message: 'This submission was already sent with different details.' },
   OP_TOO_OLD: { status: 422, retryable: false, message: 'This submission is too old to accept.' },
   OP_INVALID_TIME: { status: 422, retryable: false, message: 'The times in this submission do not agree.' },
-  INTERNAL: { status: 500, retryable: false, message: 'Something went wrong. Nothing was saved.' },
-  STORAGE_TRANSIENT: { status: 503, retryable: true, message: 'Nothing was saved. Try again.' },
+  // Retryable, so a client never drops a count because of a server fault. Sending the same op again cannot count it twice.
+  INTERNAL: { status: 500, retryable: true, message: 'Something went wrong. Please try again.' },
+  STORAGE_TRANSIENT: { status: 503, retryable: true, message: 'The service is busy. Please try again.' },
 });
 
 export class SubmissionError extends Error {
