@@ -19,8 +19,8 @@ export function memoryStore() {
       if (store.broken) throw new NotSavedError();
       const items = structuredClone(records.get(account) ?? []);
       const result = change(items);
-      if (items.length) records.set(account, structuredClone(items));
-      else records.delete(account);
+      if (!items.length) records.delete(account);
+      else try { records.set(account, structuredClone(items)); } catch (cause) { throw new NotSavedError({ cause }); }
       return structuredClone(result);
     },
   };
