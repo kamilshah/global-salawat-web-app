@@ -74,6 +74,7 @@ const GROUPS = [
   ]],
   ['correct', 'src/submissions/correct.mjs', [
     ['retry is answered before the checks', 'if (known) return known;', '', 'a retry is answered before any check'],
+    ['what is left is read first', `    const [original] = await db.all(FIND_ORIGINAL, op.originalId, accountId);\n    const key = await findKey(db, accountId, op.opId);\n    const earlier = await findEarlier(accountId, op);\n`, `    const key = await findKey(db, accountId, op.opId);\n    const earlier = await findEarlier(accountId, op);\n    const [original] = await db.all(FIND_ORIGINAL, op.originalId, accountId);\n`, 'the same correction is saved before any one'],
     ['late retry is answered from the row', 'if (repeated) return repeated;', '', LATE_REPEAT],
     ['late retry with another original', 'earlier.original_public_id !== op.originalId || ', '', LATE_REPEAT],
     ['late retry with other units', ' || earlier.units !== -op.body.units', '', LATE_REPEAT],

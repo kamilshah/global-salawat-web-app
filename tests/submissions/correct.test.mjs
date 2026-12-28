@@ -195,6 +195,19 @@ test('two connections interleaved: another correction is saved between the looku
   }
 });
 
+test('the same correction is saved before any one of the reads of the second: the second is answered as a retry', async () => {
+  for (let before = 1; before <= 4; before += 1) {
+    let reads = null;
+    let winner;
+    const other = service();
+    const s = await withFive({ sqlite: other.sqlite, wrap: (db) => ({ ...db, all: async (...statement) => { if (reads !== null && (reads += 1) === before) winner = await other.correct(2, s.original, 3); return db.all(...statement); } }) });
+    reads = 0;
+    const loser = await s.correct(2, s.original, 3); // less than that is left of the 5 after the first
+    assert.deepEqual([reads, winner.status, loser.status, loser.text], [4, 201, 200, winner.text], `before read ${before}`);
+    assert.deepEqual(lifetimes(s), [2, 0]);
+  }
+});
+
 test('either refusal by the database is answered as a retry, whichever rule speaks first', async () => {
   for (const missing of ['ledger_correction', 'ledger_no_live_duplicate']) {
     let race = false;

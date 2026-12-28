@@ -29,9 +29,11 @@ export function createCorrectionHandler({ db, clock, principal, settings, log, i
   return respond('correction', log, async (request) => {
     const { id: accountId } = await signedIn(db, principal, request);
     const op = await parseCorrection(await readText(request, config.MAX_BODY_BYTES));
+    // What is left is read first. If this same correction is saved meanwhile, it is then found as the key or as the earlier one,
+    // and is not taken for less that is left.
+    const [original] = await db.all(FIND_ORIGINAL, op.originalId, accountId);
     const key = await findKey(db, accountId, op.opId);
     const earlier = await findEarlier(accountId, op);
-    const [original] = await db.all(FIND_ORIGINAL, op.originalId, accountId);
 
     // One time for the whole decision, read after every read and just before the save (#96 C-2).
     const now = clock();
