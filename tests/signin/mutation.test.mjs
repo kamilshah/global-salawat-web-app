@@ -86,7 +86,7 @@ const GROUPS = [
     ['not from other websites', ' SameSite=Lax;', '', RENEWED],
     ['only this address', '`__Host-${name}`', 'name', RENEWED],
   ]],
-  ['signin', 'src/signin/google.mjs', [
+  ['signin', 'src/signin/openid.mjs', [
     ['state', 'validateAuthResponse(server, client, query, state)', 'validateAuthResponse(server, client, query, oauth.skipStateCheck)', 'nobody is signed in: a wrong state'],
     ['nonce', 'expectedNonce: nonce', 'expectedNonce: oauth.getValidatedIdTokenClaims && undefined', NEW],
     ['a right sub', "if (!SUB.test(sub)) throw new NotSignedIn('failed');", '', 'nobody is signed in: a sub that is too long'],
@@ -96,9 +96,9 @@ const GROUPS = [
   ['google', 'src/signin/google.mjs', [
     ['Google’s token address', 'https://oauth2.googleapis.com/token', 'https://example.com/token', FIXED],
     ['only this computer', "if (madeUp !== null && !/^http:\\/\\/127\\.0\\.0\\.1:\\d+$/.test(madeUp)) throw", 'if (false) throw', 'no other address is taken'],
-    ['no endless wait', 'signal: AbortSignal.timeout(patience), ', '', 'an answer that never comes'],
-    ['a secret is needed', '!clientId || !clientSecret', '!clientId', 'without an id and a secret'],
   ]],
+  ['google', 'src/signin/openid.mjs', [['no endless wait', 'signal: AbortSignal.timeout(patience), ', '', 'an answer that never comes']]],
+  ['google', 'src/signin/openid.mjs', [['a secret is needed', '!clientId || !clientSecret', '!clientId', 'without an id and a secret']]],
   ['google', 'src/local/made-up-google.mjs', [['never production', "if (env.NODE_ENV === 'production') throw", 'if (false) throw', 'the made-up Google never']]],
   ['schema', 'migrations/0005_sign_in.sql', [
     ['a reference for older accounts', 'UPDATE accounts SET ref = lower(hex(randomblob(16)));', '', 'an account from before'],

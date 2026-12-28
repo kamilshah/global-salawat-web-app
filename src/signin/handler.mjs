@@ -5,7 +5,7 @@ import { SubmissionError } from '../submissions/errors.mjs';
 import { readText } from '../submissions/request.mjs';
 import { dropCookie, hashToken, newToken, readCookie, setCookie } from './cookies.mjs';
 import { isFromTheApp } from './from-the-app.mjs';
-import { NotSignedIn } from './google.mjs';
+import { NotSignedIn } from './openid.mjs';
 import { accountOf, nameOf } from './name.mjs';
 
 const DAY = 86_400_000;

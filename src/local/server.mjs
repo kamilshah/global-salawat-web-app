@@ -9,6 +9,7 @@ import { localDatabase } from '../db/local.mjs';
 import { migrate, readMigrations } from '../db/migrate.mjs';
 import { createDeletion } from '../deletion/steps.mjs';
 import { createRoutes } from '../routes.mjs';
+import { HEADERS } from '../page-policy.mjs';
 import { createGoogle } from '../signin/google.mjs';
 import { CLIENT, startMadeUpGoogle } from './made-up-google.mjs';
 import { createPublicTotal } from '../total/batch.mjs';
@@ -16,11 +17,6 @@ import { ABOUT, BATCH_SETTINGS, COUNT_SETTINGS, DELETE_CHUNK_ROWS, SIGN_IN_SETTI
 
 const HERE = '127.0.0.1';
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.jpg': 'image/jpeg' };
-const HEADERS = {
-  'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
-  'x-content-type-options': 'nosniff',
-  'referrer-policy': 'no-referrer',
-};
 
 /** The built files, read once. Only these can be asked for, so no path can lead out of the folder. */
 function readFiles(dist) {
