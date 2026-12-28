@@ -25,8 +25,8 @@ export const deviceClock = (start) => `{ const Real = Date; let off = ${start} -
   globalThis.Date = class extends Real { constructor(...a) { if (a.length) super(...a); else super(Real.now() + off); } static now() { return Real.now() + off; } }; }`;
 
 /** Gives the first true answer of look(), or fails with what it last gave. */
-export async function until(look, what) {
-  const end = Date.now() + PATIENCE;
+export async function until(look, what, ms = PATIENCE) {
+  const end = Date.now() + ms;
   let last;
   while (Date.now() < end) {
     last = await look();
@@ -58,13 +58,27 @@ export async function serve(dist, more = {}) {
 }
 
 /** One browser. Each open() is a new person's browser: nothing is shared with the others. */
-export async function chrome(binary) {
+export async function chrome(binary, patience = 3 * PATIENCE) {
+  let end = () => {};
+  // A browser that does not start in time is ended too: left alone, it would keep the test run open for ever.
+  try { return await start(binary, patience, (ending) => { end = ending; }); } catch (error) { await end(); throw error; }
+}
+
+async function start(binary, patience, onEnd) {
   const profile = mkdtempSync(join(tmpdir(), 'app-browser-'));
   const child = spawn(binary, ['--headless', '--no-sandbox', '--disable-gpu', '--no-first-run', ...ALONE, '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'], { stdio: 'ignore', detached: true });
   const closed = new Promise((resolve) => { child.on('close', resolve); });
+  let socket;
+  async function close() {
+    socket?.close();
+    try { process.kill(-child.pid, 'SIGKILL'); } catch { /* it has already ended */ }
+    await closed;
+    rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }
+  onEnd(close);
   const file = join(profile, 'DevToolsActivePort');
-  const [port, path] = await until(() => existsSync(file) && /^\d+\n\S+/.test(readFileSync(file, 'utf8')) && readFileSync(file, 'utf8').split('\n'), 'the browser to start');
-  const socket = new WebSocket(`ws://127.0.0.1:${port}${path}`);
+  const [port, path] = await until(() => existsSync(file) && /^\d+\n\S+/.test(readFileSync(file, 'utf8')) && readFileSync(file, 'utf8').split('\n'), 'the browser to start', patience);
+  socket = new WebSocket(`ws://127.0.0.1:${port}${path}`);
   await within(new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; }), 'the control port');
 
   let id = 0;
@@ -180,11 +194,5 @@ export async function chrome(binary) {
     return page;
   }
 
-  async function close() {
-    socket.close();
-    try { process.kill(-child.pid, 'SIGKILL'); } catch { /* it has already ended */ }
-    await closed;
-    rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
-  }
   return { open, close };
 }
