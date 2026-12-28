@@ -1,0 +1,9 @@
+{
+  "name": "global-salawat-deploy-tools",
+  "private": true,
+  "description": "Cloudflare's upload tool for the previews of the prototype. Not part of the app.",
+  "license": "UNLICENSED",
+  "dependencies": {
+    "wrangler": "4.177.0"
+  }
+}
