@@ -78,9 +78,12 @@ test('Deleting', { skip: binary ? false : 'no Chrome or Chromium on this machine
 
     page('offline it can’t be asked for', async (p, s) => {
       await p.offline(true);
-      await p.ask();
+      await p.go('Account');
+      await p.go('Delete account');
       await p.shows('You need to be online');
-      assert.equal((await p.find('button', DELETE)).disabled, true);
+      assert.equal((await p.find('button', DELETE)).disabled, true); // before it is pressed: an attempt under way turns it off too
+      await p.click('checkbox', /can’t be undone/);
+      await p.click('button', DELETE);
       await p.offline(false);
       await until(async () => !(await p.find('button', DELETE)).disabled, 'the button to work');
       assert.deepEqual([s.accounts().length, (await p.held()).length], [1, 1]);
