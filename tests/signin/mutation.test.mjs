@@ -49,6 +49,7 @@ const GROUPS = [
     ['under 18 on every device', "sub IN (SELECT sub FROM started_sign_ups WHERE substr(token_hash, 1, 16) = ?)', name", "substr(token_hash, 1, 16) = ?', name", YOUNG],
     ['ended sessions are refused', 'AND s.ends_day > ?`, hash, utcDay(now)', '`, hash', RENEWED],
     ['Continue only for its own person', "need(body.for === nameOf(started), 'SIGN_UP_ENDED');", '', 'an 18+ screen left open'],
+    ['the app can know its own account', 'await accountOf(nameOf(started)), started', 'newId(), started', 'the app can tell the account'],
     ['the cookie of the next person stays', "cookies: own ? [dropCookie('sign-up')] : []", "cookies: [dropCookie('sign-up')]", 'an 18+ screen left open'],
     ['once a day', 'const renew = session.renewed_day < today;', 'const renew = true;', RENEWED],
     ['renewed at all', 'const renew = session.renewed_day < today;', 'const renew = false;', RENEWED],
