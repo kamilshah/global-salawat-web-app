@@ -148,7 +148,8 @@ function failingTests(t, file, target, edit) {
   if (target) writeFileSync(join(dir, target), edit(readFileSync(join(dir, target), 'utf8')));
   const { NODE_TEST_CONTEXT, ...env } = process.env;
   return new Promise((resolve) => {
-    execFile(process.execPath, ['--no-warnings', '--test', '--test-reporter=tap', `tests/client/${file}.test.mjs`], { cwd: dir, env, timeout: 60_000 }, (_error, stdout) => {
+    execFile(process.execPath, ['--no-warnings', '--test', '--test-reporter=tap', `tests/client/${file}.test.mjs`], { cwd: dir, env, timeout: 180_000 }, (error, stdout) => { // the random runs take 13 seconds alone, and up to a minute beside everything else
+      if (error?.killed) t.diagnostic('stopped: it took too long');
       resolve([...stdout.matchAll(/^\s*not ok \d+ - (.*)$/gm)].map((m) => m[1]));
     });
   });
