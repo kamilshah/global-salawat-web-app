@@ -1,8 +1,10 @@
 // The answers a submission or correction can be refused with. OP_* names, MONTH_CLOSED and LIMIT_EXCEEDED are on the ADR-002 interface sheet.
-// Proposed, sheet bump pending: VALIDATION_FAILED, UNAUTHENTICATED, NOT_FOUND, STORAGE_TRANSIENT, INTERNAL, and every status except 409, 401 and 500.
+// Proposed, sheet bump pending: VALIDATION_FAILED, UNAUTHENTICATED, SIGN_UP_ENDED, NOT_FROM_THE_APP, NOT_FOUND, STORAGE_TRANSIENT, INTERNAL, and every status except 409, 401 and 500.
 export const ERRORS = Object.freeze({
   VALIDATION_FAILED: { status: 400, retryable: false, message: 'The request is not valid.' },
   UNAUTHENTICATED: { status: 401, retryable: false, message: 'Sign in first.' },
+  SIGN_UP_ENDED: { status: 401, retryable: false, message: 'This took too long, or is already done. Sign in again.' },
+  NOT_FROM_THE_APP: { status: 403, retryable: false, message: 'This did not come from the app.' },
   NOT_FOUND: { status: 404, retryable: false, message: 'There is no such submission.' },
   OP_CONFLICT: { status: 409, retryable: false, message: 'This was already sent with different details.' },
   MONTH_CLOSED: { status: 409, retryable: false, message: 'This month can no longer be changed.' },
