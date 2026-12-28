@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { signOut } from './api.mjs';
 import { Ask, Button, Problem, number, takeAway } from './controls.jsx';
 
@@ -19,12 +20,14 @@ export function Account({ person, device, corrections, onSignOut }) {
   );
 }
 
+const UNREADABLE = 'This device can’t say what is waiting on it.';
+
 /** What the device holds of this person, in words. Empty if there is nothing. */
 async function lookAt(device, corrections) {
   let view = null;
   await device.act(async (c) => { view = await c.view(); return view; });
   const taken = await corrections.held();
-  if (!view || !taken) return ['This device can’t say what is waiting on it.'];
+  if (!view || !taken) return [UNREADABLE];
   const all = [
     [view.notSubmitted, 'not submitted.'],
     [view.waiting + view.checking, 'submitted, not saved yet.'],
@@ -42,12 +45,16 @@ function SignOut({ account, device, corrections, onSignOut }) {
   const [asking, setAsking] = useState(null); // { question: 'held' or 'discard', everywhere, held }
   const [problem, setProblem] = useState('');
   const [busy, setBusy] = useState(false);
+  const [underWay, setUnderWay] = useState('');
   const turn = useRef(0); // the question that is open: what was started for an earlier one no longer signs out
 
+  /** The person has said no: the browser closes the question a moment before it tells. */
+  const over = (mine) => mine !== turn.current || !document.querySelector('dialog')?.open;
   const run = async (work) => { setBusy(true); setProblem(''); await work(); setBusy(false); };
-  const close = () => { turn.current += 1; setAsking(null); setProblem(''); setBusy(false); };
+  const close = () => { turn.current += 1; setAsking(null); setProblem(''); setBusy(false); setUnderWay(''); };
 
   async function leave(everywhere, discard) {
+    flushSync(() => setUnderWay('Signing you out…')); // at once: from here on Cancel would promise what it can't do
     const answer = await signOut(account, everywhere).catch(() => 'UNREACHABLE');
     if (await onSignOut(answer === 'DONE', { everywhere, discard })) return;
     takeAway(close);
@@ -63,7 +70,7 @@ function SignOut({ account, device, corrections, onSignOut }) {
     const stored = await device.act((c) => c.submit());
     const [sent, refused] = await Promise.all([stored && device.sync(), corrections.retry()]);
     const held = await lookAt(device, corrections);
-    if (mine !== turn.current) return;
+    if (over(mine)) return;
     if (!held.length && !refused) { await leave(asking.everywhere); return; }
     setAsking({ ...asking, held });
     setProblem(refused ? 'A correction was not saved. Cancel to see why.'
@@ -76,6 +83,15 @@ function SignOut({ account, device, corrections, onSignOut }) {
     const [counts, taken] = await Promise.all([device.act((c) => c.clear()), corrections.drop()]);
     return counts && taken;
   };
+  /** Only what the question was about: another tab can have counted since. A device that can't be read now can't discard either, and says so. */
+  const discardAndLeave = () => run(async () => {
+    const mine = turn.current;
+    const held = await lookAt(device, corrections);
+    if (over(mine)) return;
+    if (held[0] === UNREADABLE || held.join() === asking.held.join()) { await leave(asking.everywhere, discard); return; }
+    setAsking({ ...asking, question: 'held', held });
+    setProblem('What is on this device has changed. Please choose again.');
+  });
 
   return (
     <>
@@ -85,7 +101,7 @@ function SignOut({ account, device, corrections, onSignOut }) {
         <Button off={busy} once onClick={() => start(true)}>Sign out on all devices</Button>
       </div>
       {asking?.question === 'held' && (
-        <Ask key="held" title="You have counts not saved" yes="Submit now" no="Cancel" off={busy} onYes={submit} onNo={close}
+        <Ask key="held" title="You have counts not saved" yes="Submit now" no="Cancel" off={busy} underWay={underWay} onYes={submit} onNo={close}
           more={{ 'Keep for this account': () => run(() => leave(asking.everywhere)), Discard: () => { setProblem(''); setAsking({ ...asking, question: 'discard' }); } }}>
           <ul>{asking.held.map((words) => <li key={words}>{words}</li>)}</ul>
           {problem && <p className="error" role="alert">{problem}</p>}
@@ -93,7 +109,7 @@ function SignOut({ account, device, corrections, onSignOut }) {
         </Ask>
       )}
       {asking?.question === 'discard' && (
-        <Ask key="discard" title="Discard them and sign out?" yes="Discard and sign out" no="Cancel" off={busy} onYes={() => run(() => leave(asking.everywhere, discard))} onNo={close}>
+        <Ask key="discard" title="Discard them and sign out?" yes="Discard and sign out" no="Cancel" off={busy} underWay={underWay} onYes={discardAndLeave} onNo={close}>
           <p>What is not saved is taken off this device and can’t be brought back. What was sent without an answer may already have been saved, and then it stays in your totals.</p>
         </Ask>
       )}

@@ -231,6 +231,40 @@ test('Leaving', { skip: binary ? false : 'no Chrome or Chromium on this machine 
       assert.deepEqual([await p.held(), s.ledger(), s.sessions()], [[], [], 0]);
     }),
 
+    ...[['Keep for this account'], ['Discard', 'Discard and sign out'], ['Submit now']].map((answers) => page(`once it signs out, there is no way back from ${answers.at(-1)}`, async (p, s) => {
+      await p.signOut();
+      await p.evaluate("{ const real = fetch; globalThis.fetch = async (...a) => { if (String(a[0]).includes('sign-out')) await new Promise((go) => { globalThis.letGo = go; }); return real(...a); }; }");
+      for (const answer of answers) await p.click('button', answer);
+      await until(() => p.evaluate("typeof letGo === 'function'"), 'the sign-out to be held back');
+      await p.shows('Signing you out');
+      assert.equal((await p.find('button', 'Cancel')).disabled, true);
+      await p.click('button', 'Cancel');
+      for (let i = 0; i < 3; i += 1) await p.key('Escape');
+      await p.evaluate("document.querySelector('dialog').close()"); // as a browser does that closes it all the same
+      await until(() => p.evaluate("document.querySelector('dialog')?.open"), 'the question to be there again');
+      assert.equal(s.sessions(), 1);
+      await p.evaluate('letGo()');
+      await p.shows(OUT);
+      assert.deepEqual([(await p.held()).length, s.ledger()], [answers[0] === 'Keep for this account' ? 1 : 0, answers[0] === 'Submit now' ? [3] : []]);
+    })),
+
+    page('Discard asks again if more was counted since in another tab', async (p, s) => {
+      await p.signOut();
+      await p.click('button', 'Discard');
+      await p.find('button', 'Discard and sign out');
+      const other = await p.tab();
+      await other.click('button', TAP, { times: 2 });
+      await other.shows(/Not submitted\s+5\s/);
+      await p.click('button', 'Discard and sign out');
+      await p.shows('has changed');
+      await p.shows('5 not submitted.');
+      assert.deepEqual([(await p.held()).length, s.sessions()], [1, 1]);
+      await p.click('button', 'Discard');
+      await p.click('button', 'Discard and sign out');
+      await p.shows(OUT);
+      assert.deepEqual([await p.held(), s.ledger()], [[], []]);
+    }),
+
     page('Discard while the server can’t be reached: still signed in, and nothing is discarded', async (p, s) => {
       await p.signOut();
       await p.click('button', 'Discard');
