@@ -48,7 +48,7 @@ Also open: nobody owns the correction screen (#31), and there is no defined sign
 
 ## Checks
 
-- `npm run check`: 167 tests pass; docs check and privacy scan pass.
+- `npm run check`: 168 tests pass; docs check and privacy scan pass.
 - Headless Chromium at 320, 360 and 1280 px: no accessibility violations reported by axe.
 - Pre-check: two rounds, both FAIL. See [CHECKER-REPORT.md](CHECKER-REPORT.md). **The round 2 fixes and the submit-by-hand and theme changes have not been independently checked.**
 - The Owner-named Checker has not run. Task for it: [CHECKER-HANDOVER.md](CHECKER-HANDOVER.md).

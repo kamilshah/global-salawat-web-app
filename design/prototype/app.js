@@ -75,7 +75,7 @@
     else if (ui.data === 'empty' || blank()) mine = '<section class="card"><h2>Today</h2><p class="big">0</p><p>You haven’t counted yet. Your totals appear here after your first saved count.</p></section>';
     else mine = '<section class="card"><h2>Today</h2><p class="big">' + n(M.today(s)) + '</p><p class="muted">Saved, ' + day(s.todayDay).replace('Today, ', '') + ' (' + ui.tz + ') ' + prop('D2') + '</p></section><section class="card"><h2>Your lifetime total</h2><p class="big">' + n(s.lifetime) + '</p><p class="muted">Only you can see this.</p></section>';
     const p = M.pendingUnits(s);
-    return '<h1>Home</h1>' + travel + '<a class="btn primary wide" href="#count">Count Salawat</a>' + fullArt() + (M.draftUnits(s) ? '<div class="note"><strong>' + n(M.draftUnits(s)) + ' not submitted.</strong> <a href="#count">Review and submit</a></div>' : '') + (p > M.draftUnits(s) ? '<div class="note"><strong>' + n(p - M.draftUnits(s)) + ' submitted, not saved yet.</strong> <a href="#count">See status</a></div>' : '') + queueNotices() + mine + publicCard();
+    return '<h1>Home</h1>' + travel + fullArt() + '<a class="btn primary wide art-btn" href="#count">Count Salawat</a>' + (M.draftUnits(s) ? '<div class="note"><strong>' + n(M.draftUnits(s)) + ' not submitted.</strong> <a href="#count">Review and submit</a></div>' : '') + (p > M.draftUnits(s) ? '<div class="note"><strong>' + n(p - M.draftUnits(s)) + ' submitted, not saved yet.</strong> <a href="#count">See status</a></div>' : '') + queueNotices() + mine + publicCard();
   };
 
   views.count = () => {
@@ -83,8 +83,9 @@
     const options = '<option value="">Personal only</option>' + s.groups.filter((g) => g.member).map((g) => '<option value="' + g.id + '"' + (s.selectedGroup === g.id ? ' selected' : '') + '>' + esc(g.name) + '</option>').join('');
     const rej = M.rejectedUnits(s);
     const state = !p && rej ? 'Not counted: see below' : !p ? 'All saved' : !s.online ? 'Kept on this device' : ui.sending ? 'Sending…' : s.queue.some((o) => o.status === 'waiting') ? 'Waiting to retry' : 'Waiting to send';
-    return '<h1 class="sr">Count</h1>' + art('salawat-text.jpg', 760, 552, 'The Salawat in Arabic. Meaning: ' + MEANING) +
+    return '<h1 class="sr">Count</h1>' + 
       '<div class="counter"><button id="tap" class="primary" data-act="tap"><span>Tap to count one</span></button></div>' +
+      art('salawat-text.jpg', 760, 552, 'The Salawat in Arabic. Meaning: ' + MEANING) +
       '<div class="card draft"><p class="tally"><span class="muted">Not submitted</span> <span class="big">' + n(draftN) + '</span></p>' +
       '<label for="grp">Also count towards a group (optional)</label><select id="grp">' + options + '</select>' +
       '<button class="primary wide" data-act="submit"' + (draftN ? '>Submit ' + n(draftN) : ' disabled>Submit') + '</button>' +

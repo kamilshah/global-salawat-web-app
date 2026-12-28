@@ -66,8 +66,10 @@ h1, .item span, .list li span { overflow-wrap: anywhere; }
 .draft label{margin-top:0}.draft button.wide{margin-top:.6rem}
 /* Short phones: keep Submit within reach. */
 @media (max-height:700px) and (max-width:51.99rem){h1{margin-bottom:.25rem}main{padding-top:.75rem}#count-art{max-width:12rem}#tap{width:9rem}.counter{margin:.75rem 0 .5rem}}
-#count-art{max-width:14rem;padding:.4rem .6rem;background:#f2e9e2}
-#full-art{max-width:19rem}
+#count-art{max-width:14rem;margin-top:.25rem;padding:.4rem .6rem;background:#f2e9e2}
+/* The artwork and the button under it share one width. */
+#full-art,.art-btn{max-width:19rem}
+.art-btn{display:flex;margin:.5rem auto}
 /* Phones: keep Submit above the bottom bar. */
 @media (max-width:51.99rem){main{padding-top:.75rem}.counter{margin:.75rem 0 .5rem}}
 .brand{display:flex;align-items:center;justify-content:center;gap:.5rem;padding:.25rem 1rem;background:var(--card);border-bottom:2px solid var(--gold)}

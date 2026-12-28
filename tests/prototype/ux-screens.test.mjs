@@ -219,3 +219,10 @@ test('every screen carries the Global Salawat brand, outside the content that ch
   assert.ok(html.indexOf('class="brand"') < html.indexOf('<main'));
   assert.ok(readFileSync(new URL('../../design/prototype/salawat-mark.jpg', import.meta.url)).length > 0);
 });
+
+test('Home puts Count Salawat under the artwork, and Count puts the tap button above it', () => {
+  const a = boot(); a.go('home');
+  assert.ok(a.text().indexOf('src="salawat.jpg"') < a.text().indexOf('>Count Salawat<'));
+  a.go('count');
+  assert.ok(a.text().indexOf('id="tap"') < a.text().indexOf('src="salawat-text.jpg"'));
+});
