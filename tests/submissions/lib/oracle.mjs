@@ -15,6 +15,7 @@ export function snapshot(sqlite) {
   const { ledger, account_counters, global_counter: [global], month_totals } = dump(sqlite);
   const times = new Map();
   const acceptance = (row) => { const n = (times.get(opOf(row)) ?? 0) + 1; times.set(opOf(row), n); return n; };
+  const [basis] = sqlite.prepare('SELECT * FROM publication_basis WHERE slot IS NOT NULL').all();
   return {
     accounts: Object.fromEntries(account_counters.map((a) => [a.account_id, { id: a.account_id, lifetime: a.lifetime_units, folded: a.folded_units }])),
     groups: {},
@@ -23,13 +24,15 @@ export function snapshot(sqlite) {
       state: 'OPEN', accepted: m.accepted_units, live: m.live_units, aggregate: 0, pool: m.pool_units, acceptedRows: m.accepted_rows, liveRows: m.live_rows, aggregateRows: 0, poolRows: m.pool_rows,
     }])),
     ledger: ledger.map((r) => ({ id: r.id, accountId: r.account_id, opId: `${r.op_id}#${acceptance(r)}`, kind: r.kind, units: r.units, groupId: r.group_id, month: r.attributed_month, corrects: r.corrected_submission_id })),
-    chunks: [], published: 0, basis: null,
+    chunks: [], published: basis?.published_units ?? 0, step: basis?.step,
+    basis: basis ? { G: basis.gross_added_units, C: basis.corrected_units, I: basis.exact_units, P: basis.published_units } : null,
   };
 }
 
 /** Every disagreement found, as { id, counter, detail }. Empty means the totals are right. */
 export function drift(sqlite, { now, retention, prev = null }) {
-  const found = check(snapshot(sqlite), { prev });
+  const seen = snapshot(sqlite);
+  const found = check(seen, { prev, floorStep: seen.step }); // I8a to I8d with the step stored with the value
   const add = (id, counter, detail) => found.push({ id, counter, detail });
   const { ledger, operation_keys: keys, account_counters, global_counter: [global], month_totals } = dump(sqlite);
 
