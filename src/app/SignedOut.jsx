@@ -44,6 +44,7 @@ const WHY = {
   late: 'That took too long. Please sign in again.',
   unreachable: 'Google can’t be reached just now. Please try again later.',
   failed: 'Signing in didn’t work. Please try again.',
+  deleting: 'This account is being deleted, so it can’t be opened. Once that is finished, you can sign in again and start from nothing.',
   other: 'Somebody else has signed in on this browser since. Please sign in again to use your own account.',
   unavailable: 'Signing in isn’t available just now.',
 };

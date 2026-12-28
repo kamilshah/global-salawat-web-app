@@ -253,6 +253,15 @@ test('restored from a copy of before, the journal deletes the person again, and 
   assert.equal(await deletion.deleteAgain(), 0);
 });
 
+test('restored but not deleted again, a person who deletes once more in a later month is still deleted', async (t) => {
+  const s = await twoPeople(t);
+  const { id } = s.rows().accounts.find((a) => a.ref === s.one.account);
+  s.journal.prepare('INSERT INTO deletion_entries VALUES (?, ?)').run(id, '2020-01');
+  assert.equal((await s.said(s.one, DELETE))[0], 200);
+  assert.deepEqual(s.journal.prepare('SELECT deletion_month FROM deletion_entries').all().map((r) => r.deletion_month), ['2020-01']);
+  s.right();
+});
+
 test('after a restore, a person who can’t be deleted again is not passed over in silence', async (t) => {
   const s = await twoPeople(t);
   const { id } = s.rows().accounts[0];

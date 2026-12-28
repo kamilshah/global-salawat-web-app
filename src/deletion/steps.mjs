@@ -24,9 +24,10 @@ export function createDeletion({ db, journal, clock, log, rows }) {
     if (account.state !== 'DELETING') return 'ACTIVE';
 
     if (!account.entry_stored) {
-      await journal.batch([['INSERT INTO deletion_entries (account_id, deletion_month) VALUES (?, ?) ON CONFLICT DO NOTHING', id, account.deletion_month]]);
-      const [entry] = await journal.all('SELECT 1 FROM deletion_entries WHERE account_id = ?', id);
-      if (!entry) throw new Error('JOURNAL_ENTRY_MISSING');
+      const find = async () => (await journal.all('SELECT 1 FROM deletion_entries WHERE account_id = ?', id)).length === 1;
+      // One of an earlier month, from before a restore, is as good, and the journal lets nothing be changed.
+      if (!await find()) await journal.batch([['INSERT INTO deletion_entries (account_id, deletion_month) VALUES (?, ?) ON CONFLICT DO NOTHING', id, account.deletion_month]]);
+      if (!await find()) throw new Error('JOURNAL_ENTRY_MISSING');
       await db.batch([['UPDATE accounts SET entry_stored = 1 WHERE id = ?', id]]);
     }
 

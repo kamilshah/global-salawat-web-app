@@ -16,18 +16,21 @@ export function Account({ person, device, corrections, onSignOut }) {
         <p className="muted">Your days start and end in this time zone. It can’t be changed in this version.</p>
       </section>
       <SignOut account={person.account} device={device} corrections={corrections} onSignOut={onSignOut} />
+      <p><a className="button danger" href="#delete">Delete account</a></p>
     </>
   );
 }
 
-const UNREADABLE = 'This device can’t say what is waiting on it.';
+export const UNREADABLE = 'This device can’t say what is waiting on it.';
 
 /** What the device holds of this person, in words. Empty if there is nothing. */
 async function lookAt(device, corrections) {
   let view = null;
   await device.act(async (c) => { view = await c.view(); return view; });
   const taken = await corrections.held();
-  if (!view || !taken) return [UNREADABLE];
+  return view && taken ? inWords(view, taken) : [UNREADABLE];
+}
+export function inWords(view, taken) {
   const all = [
     [view.notSubmitted, 'not submitted.'],
     [view.waiting + view.checking, 'submitted, not saved yet.'],

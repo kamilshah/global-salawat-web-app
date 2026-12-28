@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { SignedOutError, readTotals } from './api.mjs';
+import { EndedError, SignedOutError, readTotals } from './api.mjs';
 import { untilNextDay } from './days.mjs';
 
 const LOADING = { state: 'loading' };
@@ -11,13 +11,14 @@ const AGAIN = 5000; // after a failure
  * The totals of the person: { state: 'loading' | 'failed' | 'ready', totals }. They are read again when the app is looked at
  * again, is back online, wakes up, or when the day ends in the zone of the account. If that fails, no old number is left.
  * signedOut: the server said that this account is not signed in here any more; the last word on it, also while reading again.
+ * ended: it said that the account is being deleted, or is 'deleted'.
  */
 export function useTotals({ account, zone }) {
   const [shown, setShown] = useState(LOADING);
   const latest = useRef(0);
   const read = useCallback(async () => {
     const turn = latest.current += 1;
-    const next = await readTotals(account).then((totals) => ({ state: 'ready', totals, signedOut: false }), (error) => ({ state: 'failed', ...(error instanceof SignedOutError && { signedOut: true }) }));
+    const next = await readTotals(account).then((totals) => ({ state: 'ready', totals, signedOut: false }), (error) => ({ state: 'failed', ...(error instanceof SignedOutError && { signedOut: true }), ...(error instanceof EndedError && { ended: error.deleted ? 'deleted' : 'deleting' }) }));
     if (turn === latest.current) setShown(({ signedOut }) => ({ signedOut, ...next }));
   }, [account]);
   /** For when the old numbers may be of another day: they are taken away first. */

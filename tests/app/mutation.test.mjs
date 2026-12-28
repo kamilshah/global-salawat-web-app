@@ -154,7 +154,7 @@ const GROUPS = [
       ['corrections count too', 'taken.reduce((sum, i) => sum + i.units, 0)', '0', 'the next person can discard'],
       ['corrections are sent again', 'corrections.retry()]);', 'false]);', 'Submit now sends an unanswered'],
       ['corrections are discarded', 'corrections.drop()]);', 'true]);', 'Discard removes a correction too'],
-      ['a device that can’t be read', 'if (!view || !taken) return', 'if (false) return', 'if the device can’t be read'],
+      ['a device that can’t be read', 'view && taken ? inWords(view, taken) : [UNREADABLE]', 'inWords(view ?? {}, taken ?? [])', 'if the device can’t be read'],
       ['Discard asks again', "setAsking({ ...asking, question: 'discard' });", 'run(() => leave(asking.everywhere, discard));', 'Discard asks once more'],
     ]],
     ['leaving', 'src/app/controls.jsx', [
@@ -200,9 +200,25 @@ const GROUPS = [
       ['somebody else is not signed out', 'return enter(now, `${now ? ', 'return enter(null, `${now ? ', 'if somebody else has signed in'],
       ['not into the account of another', "if (!done && person.account !== own) return 'other';", '', 'Continue never puts'],
       ['other devices are not said to be out', 'everywhere && !done ?', 'false ?', 'Sign out on all devices, when'],
-      ['the focus moves', 'pressed.current = true;\n    history', 'history', NEW],
+      ['the focus moves', 'pressed.current = true;\n    keepLast', 'keepLast', NEW],
     ]],
     ['signin', 'src/app/App.jsx', [['a fresh start for another person', 'key={session.person.account} ', '', 'if somebody else has signed in']]],
+    ['deleting', 'src/app/Delete.jsx', [
+      ['the tick', "if (!sure) return setWrong('Tick the box if you want to delete your account.');", '', 'the screen says'],
+      ['the tick starts empty', 'useState(false);\n  const [wrong', 'useState(true);\n  const [wrong', 'the screen says'],
+      ['only online', 'off={busy || offline}', 'off={busy}', 'offline it'],
+    ]],
+    ['deleting', 'src/app/App.jsx', [
+      ['counts go only once it is deleted', 'const cleared = deleted && await', 'const cleared = await', 'while it can’t be finished'],
+      ['counts go', 'const cleared = deleted && await clearDevice(account);', 'const cleared = deleted;', 'a person deletes'],
+      ['tried again on a device that failed', 'if (cleared) keepLast(null);', 'keepLast(null);', 'if the device can’t'],
+      ['the device knows whose it was', 'const last = lastAccount();', 'const last = null;', 'another device that was closed'],
+      ['signing out forgets it', 'keepLast(person?.account);', '', 'counts kept at signing out'],
+      ['told while it is open', "useEffect(() => { if (ended) onEnded(person.account, ended === 'deleted'); }, [ended, onEnded, person.account]);", '', 'another device is told'],
+      ['only what the server says', "if (!(error instanceof EndedError)) return", 'if (false) return', 'an answer that does not come'],
+      ['still there is told', "if (now?.account === account) return 'Your account has not been deleted. Please try again.';", '', 'an answer that does not come'],
+    ]],
+    ['deleting', 'src/client/answer.mjs', [['the code of the server', " && body?.code === 'ACCOUNT_DELETED'", '', 'an answer that does not come']]],
     ['signin', 'src/app/api.mjs', [['sign out names the account', "'/v1/sign-out', {}, naming(account)", "'/v1/sign-out', {}", NEW]]],
   ] : []),
 ];
@@ -236,5 +252,5 @@ test('each protection of the app and the local server has a test that fails with
 
 test('the unchanged copy passes, so a failure above means the removal was noticed', async (t) => {
   assert.deepEqual(await failingTests(t, 'server', 'src/app/app.css', (source) => source), []);
-  if (findBrowser()) for (const file of ['home', 'count', 'history', 'access', 'signin', 'leaving', 'everybody']) assert.deepEqual(await failingTests(t, file, 'src/app/app.css', (source) => source), []);
+  if (findBrowser()) for (const file of ['home', 'count', 'history', 'access', 'signin', 'leaving', 'everybody', 'deleting']) assert.deepEqual(await failingTests(t, file, 'src/app/app.css', (source) => source), []);
 });
