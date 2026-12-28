@@ -1,0 +1,14 @@
+// `npm run test:d1`: the tests of the server on D1's own engine, on this machine. First, once: `npm ci --prefix tools/deploy --ignore-scripts`.
+// Not here: the 12,000 random steps of the shared total, which take too long on this engine, and the tests that remove a protection
+// from a copy. They run on local SQLite, in `npm test`.
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const FILES = [
+  'd1/only-d1.mjs', 'submissions/accept.test.mjs', 'submissions/correct.test.mjs', 'submissions/read.test.mjs', 'submissions/oracle.test.mjs',
+  'signin/signin.test.mjs', 'signin/account.test.mjs', 'deletion/steps.test.mjs', 'deletion/server.test.mjs',
+  'total/batch.test.mjs', 'total/read.test.mjs', 'total/people.test.mjs',
+].map((file) => fileURLToPath(new URL(`../${file}`, import.meta.url)));
+
+const { status } = spawnSync(process.execPath, ['--import', new URL('./lib/instead.mjs', import.meta.url).href, '--test', ...process.argv.slice(2), ...FILES], { stdio: 'inherit' });
+process.exitCode = status ?? 1;
