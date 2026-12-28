@@ -16,6 +16,9 @@ export const ERRORS = Object.freeze({
   OP_INVALID_TIME: { status: 422, retryable: false, message: 'The times in this submission do not agree.' },
   // Retryable, so a client never drops a count because of a server fault. Sending the same op again cannot count it twice while its key is live.
   INTERNAL: { status: 500, retryable: true, message: 'Something went wrong. Please try again.' },
+  // Only the private test site: it is behind a code, and can be closed.
+  LOCKED: { status: 401, retryable: true, message: 'Open the page again and enter the code.' },
+  CLOSED: { status: 503, retryable: true, message: 'The test site is closed for now.' },
   TOO_MANY: { status: 429, retryable: true, message: 'Too many requests. Please wait a minute.' },
   STORAGE_TRANSIENT: { status: 503, retryable: true, message: 'The service is busy. Please try again.' },
 });

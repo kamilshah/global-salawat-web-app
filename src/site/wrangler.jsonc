@@ -1,0 +1,26 @@
+// The private test site on Cloudflare (#129). It is put online only by the workflow that the Owner starts by hand, which fills in the ids
+// of the two databases. The code, SITE_CODE, is a secret of the Worker and is in no file.
+{
+  "name": "global-salawat-test",
+  "main": "./worker.mjs",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  // Every request runs the Worker first, or the screens would be open to everybody.
+  "assets": { "directory": "../../dist", "binding": "ASSETS", "run_worker_first": true },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "global-salawat-test-main", "database_id": "MAIN_ID", "migrations_dir": "../../migrations" },
+    { "binding": "JOURNAL", "database_name": "global-salawat-test-journal", "database_id": "JOURNAL_ID", "migrations_dir": "../../migrations/journal" }
+  ],
+  // Test values. For each account and for each network address, in 60 seconds, in each place of Cloudflare.
+  "ratelimits": [
+    { "name": "ACCOUNT_LIMIT", "namespace_id": "1291", "simple": { "limit": 60, "period": 60 } },
+    { "name": "SIGN_IN_LIMIT", "namespace_id": "1292", "simple": { "limit": 30, "period": 60 } }
+  ],
+  "triggers": { "crons": ["*/15 * * * *"] },
+  // "yes" and nothing else opens the site.
+  "vars": { "OPEN": "yes" },
+  // The app's own lines only. The line that Cloudflare writes for each request holds its address, and so a sign-in code.
+  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false }, "traces": { "enabled": false } },
+  "send_metrics": false
+}
