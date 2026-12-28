@@ -1,0 +1,56 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { readTotals } from './api.mjs';
+import { untilNextDay } from './days.mjs';
+
+const LOADING = { state: 'loading' };
+const LOOK = 1000; // how often to look whether the device slept
+const SLEPT = 5000;
+
+/**
+ * The totals of the person: { state: 'loading' | 'failed' | 'ready', totals }. They are read again when the app is looked at
+ * again, is back online, wakes up, or when the day ends in the zone of the account. If that fails, no old number is left.
+ */
+export function useTotals(zone) {
+  const [shown, setShown] = useState(LOADING);
+  const latest = useRef(0);
+  const read = useCallback(async () => {
+    const turn = latest.current += 1;
+    const next = await readTotals().then((totals) => ({ state: 'ready', totals }), () => ({ state: 'failed' }));
+    if (turn === latest.current) setShown(next);
+  }, []);
+  /** For when the old numbers may be of another day: they are taken away first. */
+  const readAfresh = useCallback(() => { setShown(LOADING); return read(); }, [read]);
+
+  useEffect(() => {
+    readAfresh();
+    const seen = () => { if (document.visibilityState === 'visible') readAfresh(); };
+    const restored = (event) => { if (event.persisted) readAfresh(); };
+    // Timers can stand still while a device sleeps, but its clock goes on. The clock is used only to notice that.
+    let [clock, timer] = [Date.now(), performance.now()];
+    const watch = setInterval(() => {
+      const [c, t] = [Date.now(), performance.now()];
+      const slept = Math.abs((c - clock) - (t - timer)) > SLEPT || t - timer > LOOK + SLEPT;
+      [clock, timer] = [c, t];
+      if (slept) readAfresh();
+    }, LOOK);
+    document.addEventListener('visibilitychange', seen);
+    addEventListener('pageshow', restored);
+    addEventListener('online', read);
+    return () => {
+      latest.current += 1;
+      clearInterval(watch);
+      document.removeEventListener('visibilitychange', seen);
+      removeEventListener('pageshow', restored);
+      removeEventListener('online', read);
+    };
+  }, [read, readAfresh]);
+
+  const now = shown.totals?.now;
+  useEffect(() => {
+    if (now === undefined) return undefined;
+    const end = setTimeout(readAfresh, untilNextDay(now, zone) + 50);
+    return () => clearTimeout(end);
+  }, [now, zone, readAfresh]);
+
+  return { ...shown, read, readAfresh };
+}

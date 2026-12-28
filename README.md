@@ -36,15 +36,19 @@ Everything about the application. In particular, known gaps reported in [issue 2
 
 ## Run it locally
 
-You need Node.js 22.16 or later (see `.nvmrc`). The scripts and tests need no packages. One test opens a page in Chrome or Chromium: it uses the one on your machine (or `CHROME_BIN`) and is skipped if there is none, except in CI.
+You need Node.js 22.16 or later (see `.nvmrc`). The screens need three packages (React and Vite), which `npm ci` installs. Some tests open pages in Chrome or Chromium: they use the one on your machine (or `CHROME_BIN`) and are skipped if there is none, except in CI.
 
 ```bash
 git clone https://github.com/kamilshah/global-salawat-web-app
 cd global-salawat-web-app
+npm ci --ignore-scripts
 npm run check
+npm start             # the first screens, at http://127.0.0.1:4173
 ```
 
-The application prototype is not on `main`. To look at it, check out the branch `claude/small-test` and read its setup guide, [TEST-SETUP.md at commit `d15fcbd`](https://github.com/kamilshah/global-salawat-web-app/blob/d15fcbd/docs/operations/TEST-SETUP.md). It needs your own Cloudflare account and Google sign-in credentials, and signing in stores a real name and email address, so use only your own account. **Use synthetic data only. Do not enter real recitation data.**
+`npm start` runs an early version with one made-up person, no sign-in and test values for every limit. Only your own computer can open it. What you count is kept in the folder `.local/`; delete it to start again. **Use made-up data only.**
+
+An older test application is not on `main` and is no longer developed. To look at it, check out the branch `claude/small-test` and read its setup guide, [TEST-SETUP.md at commit `d15fcbd`](https://github.com/kamilshah/global-salawat-web-app/blob/d15fcbd/docs/operations/TEST-SETUP.md). It needs your own Cloudflare account and Google sign-in credentials, and signing in stores a real name and email address, so use only your own account. **Use synthetic data only. Do not enter real recitation data.**
 
 ## Run the tests
 

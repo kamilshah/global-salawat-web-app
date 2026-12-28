@@ -1,0 +1,35 @@
+/* The look of the prototype in design/prototype/styles.css (G-076, G-078). Colours come from the Owner's artwork. */
+:root{--bg:#f3eae1;--card:#fcf8f3;--ink:#3f322e;--muted:#6b5b54;--line:#e3d3bf;--edge:#8c7a67;--accent:#0f5621;--accent-ink:#fff;--soft:#e3edda;--gold:#b8934a;--warn-bg:#f8e8c4;--warn:#664700;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#171210;--card:#231c18;--ink:#f3e9de;--muted:#c5b5a7;--line:#41352c;--edge:#948374;--accent:#6fcb78;--accent-ink:#04210b;--soft:#22331f;--gold:#e0bf7e;--warn-bg:#3a2e12;--warn:#f1d693;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+h1{font-size:1.5rem;line-height:1.25;margin:0 0 1rem}
+h2{font-size:1.1rem;margin:0 0 .5rem}
+p{margin:.5rem 0}
+h1:focus{outline:none}
+a{color:var(--accent)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.test{margin:0;padding:.4rem .75rem;background:var(--warn-bg);color:var(--warn);font-size:.85rem;text-align:center}
+.brand{display:flex;align-items:center;justify-content:center;gap:.5rem;padding:.25rem 1rem;background:var(--card);border-bottom:2px solid var(--gold)}
+.brand img{border-radius:6px}
+.brand span{font:700 1.15rem/1.2 Georgia,"Times New Roman",serif;letter-spacing:.02em;color:var(--accent)}
+main{max-width:34rem;margin:0 auto;padding:1rem 1rem 7rem}
+button,.button{font:inherit;min-height:48px;min-width:48px;padding:.6rem 1.1rem;border-radius:12px;border:1px solid var(--edge);background:var(--card);color:var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;text-align:center}
+.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+.card{background:var(--card);border:1px solid var(--line);border-top:3px solid var(--gold);border-radius:16px;padding:1rem;margin:.75rem 0}
+.big{font-size:2.5rem;font-weight:650;line-height:1.1;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.muted{color:var(--muted);font-size:.9rem}
+/* The artwork keeps its own cream background in light and dark. It and the button under it share one width. */
+.art,.under-art{width:100%;max-width:19rem;margin:.5rem auto}
+.art{display:block;height:auto;border-radius:16px;border:1px solid var(--gold)}
+.under-art{display:flex}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav a{flex:1;min-height:56px;display:flex;align-items:center;justify-content:center;text-decoration:none;color:var(--muted);font-size:.85rem;border-top:3px solid transparent}
+nav a[aria-current=page]{color:var(--ink);font-weight:700;border-top-color:var(--accent);background:var(--soft)}
+@media (min-width:52rem){
+  .shell{display:flex;align-items:flex-start}
+  nav{position:sticky;top:0;flex-direction:column;width:12rem;min-height:100vh;border-top:0;border-right:1px solid var(--line);padding-top:1rem}
+  nav a{flex:none;justify-content:flex-start;padding-left:1.25rem;font-size:1rem;border-top:0;border-left:3px solid transparent}
+  nav a[aria-current=page]{border-left-color:var(--accent)}
+  main{flex:1;padding-top:2rem;padding-bottom:3rem}
+}

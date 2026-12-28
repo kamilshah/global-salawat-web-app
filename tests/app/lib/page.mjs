@@ -1,0 +1,138 @@
+// A real page for the app tests: the built app and the local server, opened in the Chromium or Chrome already on the machine
+// and driven from outside through the browser's own control port (DevTools protocol). The app has no switches for tests.
+import { spawn } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
+import { build } from 'vite';
+import { startLocal } from '../../../src/local/server.mjs';
+import { ALONE } from '../../client/lib/chromium.mjs';
+
+export const NOW = Date.parse('2027-01-31T10:00:00.000Z');
+const PATIENCE = Number(process.env.APP_TEST_PATIENCE ?? 10_000);
+
+/** Gives the first true answer of look(), or fails with what it last gave. */
+export async function until(look, what) {
+  const end = Date.now() + PATIENCE;
+  let last;
+  while (Date.now() < end) {
+    last = await look();
+    if (last) return last;
+    await sleep(20);
+  }
+  throw new Error(`waited too long for: ${what}`);
+}
+
+export async function buildApp() {
+  const dist = mkdtempSync(join(tmpdir(), 'app-dist-'));
+  await build({ configFile: fileURLToPath(new URL('../../../vite.config.mjs', import.meta.url)), logLevel: 'error', build: { outDir: dist } });
+  return { dist, remove: () => rmSync(dist, { recursive: true, force: true }) };
+}
+
+/** A local server with its own empty database and a clock that the test moves. */
+export async function serve(dist, more = {}) {
+  const sqlite = new DatabaseSync(':memory:');
+  const clock = { now: NOW };
+  const server = await startLocal({ dist, sqlite, port: 0, clock: () => clock.now, env: {}, ...more });
+  return { ...server, sqlite, clock };
+}
+
+/** One browser. Each open() is a new person's browser: nothing is shared with the others. */
+export async function chrome(binary) {
+  const profile = mkdtempSync(join(tmpdir(), 'app-browser-'));
+  const child = spawn(binary, ['--headless', '--no-sandbox', '--disable-gpu', '--no-first-run', ...ALONE, '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'], { stdio: 'ignore', detached: true });
+  const closed = new Promise((resolve) => { child.on('close', resolve); });
+  const file = join(profile, 'DevToolsActivePort');
+  const [port, path] = await until(() => existsSync(file) && /^\d+\n\S+/.test(readFileSync(file, 'utf8')) && readFileSync(file, 'utf8').split('\n'), 'the browser to start');
+  const socket = new WebSocket(`ws://127.0.0.1:${port}${path}`);
+  await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; });
+
+  let id = 0;
+  const waiting = new Map();
+  const listeners = new Set();
+  socket.onmessage = ({ data }) => {
+    const message = JSON.parse(data);
+    if (!message.id) return listeners.forEach((listen) => listen(message));
+    const { resolve, reject, method } = waiting.get(message.id);
+    waiting.delete(message.id);
+    return message.error ? reject(new Error(`${method}: ${message.error.message}`)) : resolve(message.result);
+  };
+  const call = (method, params = {}, sessionId = undefined) => new Promise((resolve, reject) => {
+    waiting.set(id += 1, { resolve, reject, method });
+    socket.send(JSON.stringify({ id, method, params, sessionId }));
+  });
+
+  async function open(url, { width = 390, height = 844, dark = false, before = '' } = {}) {
+    const { browserContextId } = await call('Target.createBrowserContext');
+    const tab = () => openTab(url, { width, height, dark, before, browserContextId });
+    const page = await tab();
+    return { ...page, tab };
+  }
+
+  async function openTab(url, { width, height, dark, before, browserContextId }) {
+    const { targetId } = await call('Target.createTarget', { url: 'about:blank', browserContextId });
+    const { sessionId } = await call('Target.attachToTarget', { targetId, flatten: true });
+    const send = (method, params) => call(method, params, sessionId);
+    const asked = []; // every address the page asked for
+    const said = []; // everything the page logged, and every error nobody caught
+    listeners.add(({ sessionId: from, method, params }) => {
+      if (from !== sessionId) return;
+      if (method === 'Network.requestWillBeSent') asked.push(params.request.url);
+      if (method === 'Runtime.consoleAPICalled') said.push(params.args.map((a) => a.value ?? a.description).join(' '));
+      if (method === 'Runtime.exceptionThrown') said.push(params.exceptionDetails.exception?.description ?? params.exceptionDetails.text);
+    });
+    for (const domain of ['Page', 'Runtime', 'Network', 'DOM', 'Accessibility']) await send(`${domain}.enable`);
+    await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+    await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: dark ? 'dark' : 'light' }] });
+    if (before) await send('Page.addScriptToEvaluateOnNewDocument', { source: before });
+
+    const evaluate = async (expression) => {
+      const { result, exceptionDetails } = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, userGesture: true });
+      if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
+      return result.value;
+    };
+    const text = () => evaluate('document.body?.innerText ?? ""');
+    /** The controls and headings as assistive technology is told of them: [{ role, name, ... }]. */
+    const tree = async () => (await send('Accessibility.getFullAXTree')).nodes.filter((n) => !n.ignored)
+      .map((n) => ({ role: n.role?.value, name: n.name?.value ?? '', node: n.backendDOMNodeId, ...Object.fromEntries((n.properties ?? []).map((p) => [p.name, p.value.value])) }));
+    const find = (role, name) => until(async () => (await tree()).find((n) => n.role === role && (name instanceof RegExp ? name.test(n.name) : n.name === name)), `${role} "${name}"`);
+    const page = {
+      asked, said, send, evaluate, text, tree, find,
+      shows: (words) => until(async () => (words instanceof RegExp ? words.test(await text()) : (await text()).includes(words)), `the words "${words}"`).catch(async (error) => { throw new Error(`${error.message}; the page says: ${await text()}`); }),
+      /** A real click in the middle of a control, found by its role and name. */
+      async click(role, name) {
+        const { node } = await find(role, name);
+        await send('DOM.scrollIntoViewIfNeeded', { backendNodeId: node });
+        const { model: { content: q } } = await send('DOM.getBoxModel', { backendNodeId: node });
+        const at = { x: (q[0] + q[4]) / 2, y: (q[1] + q[5]) / 2, button: 'left', clickCount: 1 };
+        for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, ...at });
+      },
+      async key(key, more = {}) {
+        const code = { Tab: 9, Enter: 13, ' ': 32 }[key];
+        await send('Input.dispatchKeyEvent', { type: 'keyDown', key, windowsVirtualKeyCode: code, text: { Enter: '\r', ' ': ' ' }[key], ...more });
+        await send('Input.dispatchKeyEvent', { type: 'keyUp', key, windowsVirtualKeyCode: code });
+      },
+      offline: (offline) => send('Network.emulateNetworkConditions', { offline, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }),
+      block: (...urls) => send('Network.setBlockedURLs', { urls }),
+      /** The person goes to another app and comes back. */
+      async lookAway() { await evaluate(`Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange'))`); },
+      async lookBack() { await evaluate(`delete document.visibilityState; document.dispatchEvent(new Event('visibilitychange'))`); },
+      reload: () => send('Page.reload'),
+      close: () => call('Target.closeTarget', { targetId }),
+      picture: async () => Buffer.from((await send('Page.captureScreenshot', { captureBeyondViewport: true })).data, 'base64'),
+    };
+    await send('Page.navigate', { url });
+    return page;
+  }
+
+  async function close() {
+    socket.close();
+    try { process.kill(-child.pid, 'SIGKILL'); } catch { /* it has already ended */ }
+    await closed;
+    rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }
+  return { open, close };
+}
