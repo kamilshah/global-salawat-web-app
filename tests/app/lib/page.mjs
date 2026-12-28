@@ -190,7 +190,7 @@ async function start(binary, patience, onEnd) {
         await Promise.all(all);
       },
       async key(key, more = {}) {
-        const code = { Tab: 9, Enter: 13, ' ': 32 }[key];
+        const code = { Tab: 9, Enter: 13, Escape: 27, ' ': 32 }[key];
         await send('Input.dispatchKeyEvent', { type: 'keyDown', key, windowsVirtualKeyCode: code, text: { Enter: '\r', ' ': ' ' }[key], ...more });
         await send('Input.dispatchKeyEvent', { type: 'keyUp', key, windowsVirtualKeyCode: code });
       },
