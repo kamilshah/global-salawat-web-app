@@ -91,9 +91,37 @@ test('the same form sent twice makes one entry, also after a failed try', async 
   d.store.broken = true;
   await assert.rejects(second.add('6'), NotSavedError);
   d.store.broken = false;
-  d.clock += MINUTE;
   await second.add('6');
-  assert.deepEqual([d.held().length, d.held()[2].units, d.held()[2].claimedAt], [3, 6, NOW]);
+  assert.deepEqual([d.held().length, d.held()[2].units], [3, 6]);
+});
+
+test('a form stores the number last typed, and once stored it takes no other', async () => {
+  const d = device();
+  const app = d.open();
+  const form = app.form();
+  d.store.broken = true;
+  await assert.rejects(form.add('6'), NotSavedError);
+  d.store.broken = false;
+  await form.add('7');
+  assert.deepEqual(brief(d.held()), [['waiting', 7, 'MANUAL', '2027-01-31']]);
+  await assert.rejects(changesNothing(d, () => form.add('6')), /already/);
+  const quick = app.form();
+  const [one, two] = await Promise.allSettled([quick.add('8'), quick.add('9')]);
+  assert.deepEqual([one.status, two.status, d.held().map((i) => i.units)], ['fulfilled', 'rejected', [7, 8]]);
+});
+
+test('a form that was stored adds nothing when sent again, even after its entry has gone', async () => {
+  const d = device();
+  const app = d.open();
+  const form = app.form();
+  await form.add('5');
+  d.clock += 24 * HOUR;
+  await app.view();
+  await app.addAgain(d.held()[0].opId);
+  await changesNothing(d, () => form.add('5'));
+  await app.clear();
+  await changesNothing(d, () => form.add('5'));
+  assert.deepEqual(d.held(), []);
 });
 
 test('a number that is not whole, or outside 1 to the maximum, is refused and nothing is stored', async () => {
@@ -111,6 +139,10 @@ test('the age of the oldest count not submitted is given, with a reminder', asyn
   assert.deepEqual([(await app.view()).oldest, (await app.view()).remind], [null, false]);
   await app.tap();
   d.clock += SETTINGS.REMIND_AFTER - 1;
+  await app.form().add('3');
+  d.zone = 'Etc/GMT-14'; // another date, so another count
+  await app.tap();
+  assert.equal(d.held().length, 3);
   assert.deepEqual([(await app.view()).oldest, (await app.view()).remind], [SETTINGS.REMIND_AFTER - 1, false]);
   d.clock += 1;
   assert.equal((await app.view()).remind, true);
