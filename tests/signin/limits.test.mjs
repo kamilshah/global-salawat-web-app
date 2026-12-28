@@ -18,7 +18,7 @@ const start = async (t, more) => {
   asked.length = 0;
   return { s, p, id, ask, body, asked, over };
 };
-const CHANGES = ['POST /v1/submissions', 'POST /v1/corrections', 'POST /v1/sign-out', 'POST /v1/sign-out/everywhere', 'POST /v1/me/delete'];
+const CHANGES = ['POST /v1/submissions', 'POST /v1/corrections', 'POST /v1/me/delete'];
 
 test('whatever changes something is counted for the account, and over the limit it is refused and changes nothing', async (t) => {
   const { s, id, ask, body, asked, over } = await start(t);
@@ -44,6 +44,14 @@ test('starting to sign in is counted for where it comes from, and over the limit
   assert.deepEqual([status, to, set, asked], [303, '/#signin.busy', [], [['signIn', 'here']]]);
   over.clear();
   assert.notEqual((await p.ask('GET /v1/sign-in')).to, '/#signin.busy');
+});
+
+test('signing out is never limited, as somebody else may use the device next', async (t) => {
+  for (const route of ['POST /v1/sign-out', 'POST /v1/sign-out/everywhere']) {
+    const { s, ask, asked, over } = await start(t);
+    over.add('account');
+    assert.deepEqual([(await ask(route)).status, s.rows().sessions.length, asked], [200, 0, []], route);
+  }
 });
 
 test('reading is counted for nobody', async (t) => {
