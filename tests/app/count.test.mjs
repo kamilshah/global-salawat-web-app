@@ -162,6 +162,7 @@ test('Count', { skip: binary ? false : 'no Chrome or Chromium on this machine (s
       assert.doesNotMatch(await p.text(), /Everything submitted is saved./);
       await p.reload();
       await p.shows('8 waiting to be saved.');
+      await p.shows('the app keeps trying'); // the attempt on opening has failed too, so only the wait can send it
       await p.meet(SUBMISSIONS, null);
       await p.shows('Everything submitted is saved.'); // by itself, after the wait
       await p.shows(savedToday(8));
