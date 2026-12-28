@@ -20,6 +20,7 @@ export function useCounter({ account, zone, settings }, onSaved) {
   const again = useRef(0);
   const running = useRef(false);
   const askedAgain = useRef(false);
+  const failed = useRef(false); // the device could not store or read, so sending may have stopped half way
 
   const sync = useCallback(async () => {
     clearTimeout(again.current);
@@ -37,6 +38,7 @@ export function useCounter({ account, zone, settings }, onSaved) {
       if (soon || wait !== null) again.current = setTimeout(sync, soon ? 0 : wait);
     } catch (error) {
       if (!(error instanceof NotSavedError)) throw error;
+      failed.current = true;
       show({ view: null, notSaved: true, sending: false });
     } finally {
       running.current = false;
@@ -48,11 +50,13 @@ export function useCounter({ account, zone, settings }, onSaved) {
       show({ view: await work(counter), notSaved: false });
     } catch (error) {
       if (!(error instanceof NotSavedError)) throw error;
+      failed.current = true;
       show({ view: null, notSaved: true });
       return false;
     }
+    if (failed.current) { failed.current = false; sync(); }
     return true;
-  }, [counter, show]);
+  }, [counter, show, sync]);
   const look = useCallback(async () => { if (await act((c) => c.view())) sync(); }, [act, sync]);
 
   useEffect(() => {

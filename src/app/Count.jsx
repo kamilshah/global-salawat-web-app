@@ -45,23 +45,23 @@ export function Count({ person, totals, device }) {
 function TypedNumber({ device: { newForm, act, sync }, most }) {
   const [value, setValue] = useState('');
   const [wrong, setWrong] = useState(false);
-  // One form of the counter for each number typed: pressing twice sends the same form, which adds nothing.
+  // { value, form }: one form of the counter for each number typed. Pressing twice sends the same form, which adds nothing.
   const form = useRef(null);
   const add = async () => {
-    form.current ??= newForm();
+    if (form.current?.value !== value) form.current = { value, form: newForm() };
     const mine = form.current;
     try {
-      if (!(await act(() => mine.add(value)))) return; // not saved: the number stays, to try again
+      if (!(await act(() => mine.form.add(value)))) return; // not saved: the number stays, to try again
     } catch (error) {
       if (!(error instanceof RangeError)) throw error;
       setWrong(true);
       return;
     }
+    sync();
     if (form.current !== mine) return;
     form.current = null;
     setWrong(false);
-    setValue('');
-    sync();
+    setValue((now) => (now === value ? '' : now)); // a number typed meanwhile stays
   };
   return (
     <section className="card">

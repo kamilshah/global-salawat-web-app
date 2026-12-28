@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Button, focusHeading, number } from './controls.jsx';
+import { Button, focusHeading, keepFocus, number } from './controls.jsx';
 import { dayName } from './days.mjs';
 
 const REFUSED = {
@@ -37,10 +37,8 @@ export function Correct({ entry, date, saved, most, start, onClose }) {
     // A second press finds the first one stored, so it is 'locked'; by then this question is closed.
     if (Object.hasOwn(NOT_STARTED, outcome)) setError(NOT_STARTED[outcome]);
   };
-  // The browser gives the focus back to the button that opened this, unless that has gone meanwhile.
-  const closed = () => { if (document.activeElement === document.body) focusHeading(); onClose(); };
   return (
-    <dialog ref={dialog} aria-labelledby="correct" onClose={closed}>
+    <dialog ref={dialog} aria-labelledby="correct" onClose={() => { keepFocus(dialog.current); onClose(); }}>
       <h2 id="correct" ref={heading} tabIndex={-1}>{units ? `Take ${number(units)} off this entry?` : 'Correct this entry'}</h2>
       <p>Entry of {number(entry.units)} for {dayName(date)}, {saved}.</p>
       {units ? (
@@ -53,7 +51,7 @@ export function Correct({ entry, date, saved, most, start, onClose }) {
         <form noValidate onSubmit={next}>
           <label htmlFor="off">How many to take off?</label>
           <input id="off" ref={field} type="text" inputMode="numeric" autoComplete="off" value={value} onChange={(event) => setValue(event.target.value)}
-            onKeyDown={(event) => { if (event.key === 'Enter' && event.repeat) event.preventDefault(); }} aria-invalid={error ? true : undefined} aria-describedby={error ? 'off-wrong' : undefined} />
+            aria-invalid={error ? true : undefined} aria-describedby={error ? 'off-wrong' : undefined} />
           {error && <p id="off-wrong" className="error" role="alert">{error}</p>}
           <div className="row"><Button key="next" type="submit" className="primary">Continue</Button><Button onClick={() => dialog.current.close()}>Cancel</Button></div>
         </form>

@@ -106,8 +106,13 @@ test('For everybody', { skip: binary ? false : 'no Chrome or Chromium on this ma
     await look('History with a correction that is not answered');
     await p.unanswered();
     await p.meet(CORRECTIONS, { status: 422, body: { code: 'LIMIT_EXCEEDED' } });
-    await p.click('button', 'Check again');
-    await p.shows('Less than that is left of it.');
+    await p.go('home', 'Your lifetime total');
+    await p.back();
+    await p.shows('A correction was not saved.');
+    await p.shows('Your lifetime total');
+    await look('Home with a refused correction');
+    await p.go('history', 'Less than that is left of it.');
+    await p.shows('Your lifetime total');
     await look('History with a refused correction');
     await p.meet(CORRECTIONS, null);
     await p.meet('/totals', { status: 500, body: {} });

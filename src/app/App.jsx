@@ -59,6 +59,7 @@ function SignedIn({ person }) {
       </nav>
       <main>
         <h1 ref={heading} tabIndex={-1}>{titleOf(screen)}</h1>
+        {name !== 'history' && corrections.answers.some((a) => a.outcome === 'refused') && <p className="note bad" role="alert"><strong>A correction was not saved.</strong> <a href="#history">See why</a></p>}
         <Screen key={date} date={date} person={person} totals={totals} device={device} corrections={corrections} />
       </main>
     </div>

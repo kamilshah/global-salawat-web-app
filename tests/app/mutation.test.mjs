@@ -18,6 +18,8 @@ const MAYBE = 'it may already be counted';
 const UNREAD = 'totals that can’t be read';
 const LOST = 'a lost answer locks the entry';
 const TOLD = 'what is wrong and what was saved';
+const CHANGED = 'a number changed while';
+const FAILS = 'when the device fails while sending';
 const TRIED = 'it is tried again when';
 // test file, source file, then: what is protected, the text to replace (exactly one), the replacement, the test that must notice
 const GROUPS = [
@@ -48,17 +50,28 @@ const GROUPS = [
       ['nobody signed in', "if (response.status === 401 || response.status === 404) return null;", '', 'the stand-in sign-in'],
     ]],
     ['home', 'src/app/Home.jsx', [['today is that of the server', 'd.date === today', 'd.date === new Date().toISOString().slice(0, 10)', 'a device clock that is']]],
+    ['count', 'src/app/api.mjs', [['no endless wait to send', ', signal: AbortSignal.timeout(SENDING)', '', 'an answer that never comes']]],
+    ['history', 'src/app/controls.jsx', [['a double press', '(once && event.detail > 1)', 'false', 'a double press or a held key makes one correction'],
+      ['the focus after a question', ' || dialog.contains(at)', '', 'if the button of a question']]],
     ['home', 'src/app/useScreen.mjs', [['the focus moves', 'heading.current?.focus();', '', 'the screens change the title']]],
     ['count', 'src/app/controls.jsx', [
       ['a held key presses once', "if (event.repeat && event.key !== 'Tab') event.preventDefault();", '', PRESS],
       ['off does nothing, with the focus kept', 'if (off || (once', 'if ((once', 'Submit and Remove one do nothing'],
     ]],
     ['count', 'src/app/Count.jsx', [
-      ['one form for one number', 'form.current ??= newForm();', 'form.current = newForm();', 'a number pressed twice while the device is slow'],
-      ['an unsaved number stays in the field', 'if (!(await act(() => mine.add(value)))) return;', 'await act(() => mine.add(value));', STORE],
+      ['one form for one number', 'if (form.current?.value !== value) form.current =', 'form.current =', 'a number pressed twice while the device is slow'],
+      ['an unsaved number stays in the field', 'if (!(await act(() => mine.form.add(value)))) return;', 'await act(() => mine.form.add(value));', STORE],
+      ['a new form for a changed number', 'form.current?.value !== value', '!form.current', CHANGED],
+      ['a number typed meanwhile stays', '(now) => (now === value ? \'\' : now)', "''", CHANGED],
+      ['the form of the newer number is kept', 'if (form.current !== mine) return;', '', CHANGED],
+      ['a held key submits once', "if (event.key === 'Enter' && event.repeat) event.preventDefault();", '', PRESS],
+      ['what is being checked is not saved', 'view.waiting + view.checking', 'view.waiting', MAYBE],
       ['no number when it is not saved', "{view && <span", '{<span', STORE],
     ]],
     ['count', 'src/app/useCounter.mjs', [
+      ['no number when sending can’t store', 'show({ view: null, notSaved: true, sending: false });', 'show({ notSaved: true, sending: false });', FAILS],
+      ['sent once it can store again', 'if (failed.current) { failed.current = false; sync(); }', '', FAILS],
+      ['the age is looked at each minute', 'setInterval(() => act((c) => c.view()), LOOK_AT_AGE)', '0', 'the reminder comes by itself'],
       ['not saved is told', 'show({ view: null, notSaved: true });\n      return false;', 'return false;', STORE],
       ['sent when back online', "addEventListener('online', online);", '', 'offline: it is kept'],
       ['asked again while it stops', 'const soon = stopped && askedAgain.current;', 'const soon = false;', 'back online just as'],
@@ -67,6 +80,7 @@ const GROUPS = [
       ['looked at again', "if (document.visibilityState === 'visible') look();", '', 'too old: it says'],
     ]],
     ['count', 'src/app/Held.jsx', [
+      ['the words for one that may be counted', "removing.state === 'unknown'", 'false', MAYBE],
       ['only what may be added again', 'item.canAddAgain && ', '', MAYBE],
       ['an entry of an earlier month', ' && localDate.slice(0, 7) === month', '', MAYBE],
       ['removing is asked first', 'onClick={() => setRemoving(item)}', 'onClick={() => done((c) => c.remove(item.opId))}', 'too old: it says'],
@@ -76,11 +90,14 @@ const GROUPS = [
       ['the month is that of the server', 'month(date) === month(totals.today)', 'true', 'a day that this month'],
       ['read again with the totals', '[date, held, totals]', '[date, held]', 'a correction is asked twice'],
       ['an entry that is being corrected', 'corrections.items?.find((i) => i.submissionId === entry.id)', 'null', LOST],
+      ['an old answer is not used', 'if (wanted) setRead(next);', 'setRead(next);', 'an old answer of a day'],
+      ['the words for a late one', "entry.late && ", "false && ", 'an entry counted in this month'],
       ['nothing left', 'entry.units ? <Button', 'true ? <Button', 'a correction is asked twice'],
       ['the words for last month', 'totals && month(item.date) !== month(totals.today)', 'false', 'an unanswered correction of last month'],
       ['the day it was saved', "day === date ? '' : ", "true ? '' : ", 'an entry saved on a later day'],
     ]],
     ['history', 'src/app/Correct.jsx', [
+      ['no more than the limit', 'Math.min(entry.units, most)', 'entry.units', 'one correction takes off no more'],
       ['no more than is left', 'typed <= limit', 'true', 'only a whole number from 1'],
       ['a double press does not confirm', 'className="primary" once', 'className="primary"', 'a double press or a held key makes one correction'],
       ['what was not started is said', 'if (Object.hasOwn(NOT_STARTED, outcome)) setError(NOT_STARTED[outcome]);', '', 'if the device can’t keep it'],
@@ -89,6 +106,8 @@ const GROUPS = [
     ]],
     ['history', 'src/app/useCorrections.mjs', [
       ['totals are read after an answer', 'if (answers.length) onAnswer();', '', 'a correction is asked twice'],
+      ['nothing old if it can’t be read', 'show({ items: null, notSaved: true });', 'show({ notSaved: true });', 'if the device can’t be read'],
+      ['one answer is shown once', 'old.answers.filter((a) => answers.every((b) => b.item.opId !== a.item.opId))', 'old.answers', 'an answer that comes twice'],
       ['tried again on opening', '    retry();\n    const seen', '    const seen', LOST],
       ['tried again when looked at', "if (document.visibilityState === 'visible') retry();", '', TRIED],
       ['tried again when online', "addEventListener('online', retry);", '', TRIED],
@@ -100,7 +119,7 @@ const GROUPS = [
       ['text can be read in light', '--muted:#6b5b54', '--muted:#8b7b74', 'every screen in light'],
       ['text can be read in dark', '--muted:#c5b5a7', '--muted:#6b5b54', 'every screen in dark'],
       ['an edge can be seen', '--edge:#8c7a67', '--edge:#c9b9a6', 'every screen in light'],
-      ['small links are big enough', '.note a{display:inline-flex;align-items:center;min-height:44px}', '', 'every screen in light'],
+      ['small links are big enough', '.note a{color:inherit;display:inline-flex;align-items:center;min-height:44px}', '', 'every screen in light'],
       ['buttons go on the next line', '.row{display:flex;gap:.6rem;flex-wrap:wrap;', '.row{display:flex;gap:.6rem;', 'every screen at 200%'],
       ['the end is not covered', 'padding:1rem 1rem 7rem', 'padding:1rem', 'every screen in light'],
       ['the focus can be seen', ':focus-visible{outline:3px solid var(--accent);outline-offset:3px}', ':focus-visible{outline:none}', 'with the keyboard alone'],
@@ -116,6 +135,10 @@ const GROUPS = [
       ['the field is marked', 'aria-invalid={wrong || undefined} ', '', TOLD],
     ]],
     ['access', 'src/app/Held.jsx', [['a save is told', '<p role="status">', '<p>', TOLD]]],
+    ['history', 'src/app/App.jsx', [
+      ['a refusal is told everywhere', "corrections.answers.some((a) => a.outcome === 'refused')", 'false', 'a refusal is told'],
+      ['a fresh screen for each day', '<Screen key={date}', '<Screen', 'an old answer of a day'],
+    ]],
     ['home', 'src/app/App.jsx', [['the stand-in stays out', "import mark from", "import { session as made } from '../local/stand-in.mjs'; globalThis.made = made;\nimport mark from", 'the stand-in sign-in']]],
   ] : []),
 ];
