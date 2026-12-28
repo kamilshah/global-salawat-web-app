@@ -25,7 +25,7 @@ test('the value is the exact total rounded down, and its basis is what it was ma
   s.count('a', 9);
   s.correct('a', s.first, 2);
   await s.batch();
-  assert.deepEqual(s.basis(), [39, 2, 37, 30, 10]);
+  assert.deepEqual(s.basis(), [39, 2, 37, 30, 10, 1]);
   right(s);
 });
 
@@ -73,7 +73,7 @@ test('the example of the design: 10 published, 1 corrected, a step of 10', async
   s.correct('a', id, 1);
   right(s);
   assert.equal(await s.batch(), 'PUBLISHED');
-  assert.deepEqual([s.shown(), s.basis()], [0, [10, 1, 9, 0, 10]]);
+  assert.deepEqual([s.shown(), s.basis()], [0, [10, 1, 9, 0, 10, 2]]);
   right(s);
 });
 
@@ -116,7 +116,7 @@ test('another step takes effect with the next published value, and the old one s
   const seven = { ...VALUES, PUB_STEP: 7 };
   assert.equal(await s.batch({ ...seven, PUB_MIN_DELTA: 13 }), 'NOT_YET');
   assert.equal(await s.batch(seven), 'PUBLISHED'); // 45 is 42
-  assert.deepEqual(s.basis(), [45, 0, 45, 42, 7]);
+  assert.deepEqual(s.basis(), [45, 0, 45, 42, 7, 2]);
   right(s);
 });
 
@@ -124,9 +124,9 @@ const damage = {
   MONTHS_DISAGREE: ['UPDATE global_counter SET gross_added_units = gross_added_units + 1', 'UPDATE month_totals SET live_units = live_units - 1', 'UPDATE month_totals SET pool_units = pool_units + 1', 'UPDATE month_totals SET accepted_units = accepted_units + 1',
     'UPDATE month_totals SET gross_units = gross_units + 1', 'UPDATE month_totals SET corrected_units = corrected_units + 1', 'DELETE FROM month_totals'],
   VALUE_DISAGREES: ['UPDATE publication_basis SET published_units = 20', 'UPDATE publication_basis SET published_units = -10, exact_units = -10, gross_added_units = -10', 'UPDATE publication_basis SET published_units = 400, exact_units = 400, gross_added_units = 400',
-    'UPDATE publication_basis SET exact_units = 31', 'UPDATE publication_basis SET step = NULL', 'UPDATE publication_basis SET step = 0', 'UPDATE publication_basis SET slot = NULL, step = NULL', 'UPDATE publication_basis SET gross_added_units = 31, corrected_units = 1',
+    'UPDATE publication_basis SET exact_units = 31', 'UPDATE publication_basis SET step = NULL', 'UPDATE publication_basis SET ended_period = NULL', 'UPDATE publication_basis SET step = 0', 'UPDATE publication_basis SET slot = NULL, step = NULL', 'UPDATE publication_basis SET gross_added_units = 31, corrected_units = 1',
     'UPDATE publication_basis SET corrected_units = -5, gross_added_units = 25'],
-  PERIOD_TOO_LOW: ['UPDATE period_cohort SET n = 2', 'UPDATE period_cohort SET period_id = 1'],
+  PERIOD_TOO_LOW: ['UPDATE period_cohort SET n = 2', 'UPDATE period_cohort SET period_id = 1', 'UPDATE account_counters SET last_period_id = 5 WHERE last_period_id = 2; UPDATE period_cohort SET n = 0'],
   COUNTER_MISSING: ['DELETE FROM period_cohort', 'DELETE FROM total_cohort', 'DELETE FROM global_counter', 'DELETE FROM publication_basis', 'DELETE FROM publication_run'],
 };
 for (const [reason, all] of Object.entries(damage)) {
@@ -135,7 +135,7 @@ for (const [reason, all] of Object.entries(damage)) {
       const s = four();
       await s.batch();
       for (const account of ['a', 'b', 'c']) s.count(account, 100);
-      s.sqlite.exec(`DROP TRIGGER publication_basis_exact; PRAGMA ignore_check_constraints = ON; ${sql}`);
+      s.sqlite.exec(`DROP TRIGGER publication_basis_exact; DROP TRIGGER publication_basis_stays; PRAGMA ignore_check_constraints = ON; ${sql}`);
       const shown = s.shown();
       for (const _ of [1, 2]) assert.equal(await s.batch(), 'FAULT', sql); // every later one too
       assert.equal(s.shown(), shown, sql);
@@ -145,7 +145,8 @@ for (const [reason, all] of Object.entries(damage)) {
 }
 
 test('after the number of the period is repaired, the next slot publishes again', async () => {
-  for (const [sql, period] of [['UPDATE period_cohort SET n = 1', 2], ['UPDATE period_cohort SET period_id = 1', 2], ['DELETE FROM period_cohort', 2]]) {
+  for (const [sql, period] of [['UPDATE period_cohort SET n = 1', 2], ['UPDATE period_cohort SET period_id = 1', 2], ['DELETE FROM period_cohort', 2],
+    ['UPDATE account_counters SET last_period_id = 5 WHERE last_period_id = 2; UPDATE period_cohort SET n = 0', 5]]) {
     const s = four();
     await s.batch();
     for (const account of ['a', 'b', 'c']) s.count(account, 100);
@@ -159,6 +160,32 @@ test('after the number of the period is repaired, the next slot publishes again'
     assert.equal(s.shown(), 330);
     assert.deepEqual(s.logs.map((l) => l.outcome), ['PUBLISHED', 'FAULT', 'PERIOD_REPAIRED', 'SLOT_USED', 'PUBLISHED']);
   }
+});
+
+test('damage just after a published value, before anybody has counted: a repair never goes back to the period that it ended', async () => {
+  for (const sql of ['DELETE FROM period_cohort', 'UPDATE period_cohort SET period_id = 1', 'UPDATE period_cohort SET period_id = 1, n = 4']) {
+    const s = four();
+    await s.batch();
+    s.sqlite.exec(sql);
+    assert.equal(await s.batch(), 'FAULT', sql);
+    await s.total().repairPeriod();
+    assert.deepEqual(s.people(), [2, 0], sql);
+    s.count('a', 500);
+    assert.equal(await s.batch(), 'NOT_YET', sql);
+    assert.equal(s.shown(), 30);
+    for (const account of ['b', 'c']) s.count(account, 1);
+    assert.equal(await s.batch(), 'PUBLISHED');
+    right(s);
+  }
+});
+
+test('without the published value nobody knows which period it ended, so nothing is repaired, and that is told', async () => {
+  const s = four();
+  await s.batch();
+  s.sqlite.exec('DROP TRIGGER publication_basis_stays; DELETE FROM publication_basis; UPDATE period_cohort SET period_id = 1');
+  await s.total().repairPeriod();
+  assert.deepEqual(s.people(), [1, 0]);
+  assert.deepEqual(s.logs.at(-1), { event: 'public-total', outcome: 'FAULT', reason: 'COUNTER_MISSING' });
 });
 
 test('a repair without a fault, and just after a published value, changes nothing', async () => {
@@ -201,8 +228,9 @@ test('two batches at once, and a count while one runs, end as in one order', asy
 test('a number can’t be put in by hand', async () => {
   const s = four();
   await s.batch();
-  for (const sql of ['UPDATE publication_basis SET published_units = 40', 'UPDATE publication_basis SET gross_added_units = 40, exact_units = 40, published_units = 40', "INSERT INTO publication_basis (id) VALUES (2)", 'UPDATE publication_basis SET step = NULL', 'UPDATE publication_basis SET slot = 0']) {
-    assert.throws(() => s.sqlite.exec(sql), /CHECK constraint|PUBLICATION_NOT_EXACT/, sql);
+  for (const sql of ['UPDATE publication_basis SET published_units = 40', 'UPDATE publication_basis SET gross_added_units = 40, exact_units = 40, published_units = 40', "INSERT INTO publication_basis (id) VALUES (2)", 'UPDATE publication_basis SET step = NULL', 'UPDATE publication_basis SET slot = 0',
+    'UPDATE publication_basis SET ended_period = NULL', 'UPDATE publication_basis SET ended_period = 0', 'UPDATE publication_basis SET id = 2', 'DELETE FROM publication_basis', 'INSERT OR REPLACE INTO publication_basis VALUES (1, 1, 990, 0, 990, 990, 10, 1)', 'INSERT OR REPLACE INTO publication_basis (id) VALUES (1)']) {
+    assert.throws(() => s.sqlite.exec(sql), /CHECK constraint|PUBLICATION_NOT_EXACT|PUBLICATION_STAYS/, sql);
   }
   assert.equal(s.shown(), 30);
 });

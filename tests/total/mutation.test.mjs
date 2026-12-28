@@ -20,6 +20,7 @@ const ONE = 'there is one of each number';
 const OLD = 'a database that held counts before';
 
 // [test file, changed file, [[what, text, replacement, start of the test that must fail]]]
+const AFTER = 'damage just after a published value';
 const GROUPS = [
   [PEOPLE, 'migrations/0007_taking_part.sql', [
     ['one period', "CREATE TABLE period_cohort (\n  id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1)", "CREATE TABLE period_cohort (\n  id INTEGER NOT NULL PRIMARY KEY", ONE],
@@ -43,6 +44,9 @@ const GROUPS = [
     ['the value is the rounded one', '\n      AND published_units = exact_units / step * step', '', BY_HAND],
     ['whole or nothing', ') IS 1)', '))', BY_HAND],
     ['made of the counters', 'WHEN NOT EXISTS (SELECT 1 FROM global_counter', 'WHEN 0 AND NOT EXISTS (SELECT 1 FROM global_counter', BY_HAND],
+    ['a real period with the value', 'ended_period >= 1 AND ', '', BY_HAND],
+    ['no replacement', 'BEFORE INSERT ON publication_basis BEGIN', 'BEFORE INSERT ON publication_basis WHEN 0 BEGIN', BY_HAND],
+    ['no removal', 'BEFORE DELETE ON publication_basis BEGIN', 'BEFORE DELETE ON publication_basis WHEN 0 BEGIN', BY_HAND],
   ]],
   [BATCH, 'src/total/batch.mjs', [
     ['rounded down', "slot, step) AS (SELECT CAST(? AS INTEGER), CAST(? AS INTEGER))", "slot, step) AS (SELECT CAST(? AS INTEGER), ?)", 'the value is the exact'],
@@ -55,7 +59,7 @@ const GROUPS = [
     ['what was accepted', 'm.accepted = g.i AND ', '', damaged('MONTHS')],
     ['what was added', 'm.gross = g.g AND ', '', damaged('MONTHS')],
     ['what was corrected', ' AND m.corrected = g.c', '', damaged('MONTHS')],
-    ['part of a basis', 'coalesce(b.slot, b.gross_added_units, b.corrected_units, b.exact_units, b.published_units, b.step) IS NOT NULL', 'b.slot IS NOT NULL', damaged('VALUE')],
+    ['part of a basis', 'coalesce(b.slot, b.gross_added_units, b.corrected_units, b.exact_units, b.published_units, b.step, b.ended_period) IS NOT NULL', 'b.slot IS NOT NULL', damaged('VALUE')],
     ['missing is a fault', 'g.c >= b.corrected_units) IS NOT 1', 'g.c >= b.corrected_units) = 0', damaged('VALUE')],
     ['the exact total of the basis', 'b.exact_units = b.gross_added_units - b.corrected_units\n        AND ', '', damaged('VALUE')],
     ['no negative correction', 'b.corrected_units >= 0 AND ', '', damaged('VALUE')],
@@ -63,7 +67,11 @@ const GROUPS = [
     ['the value of the basis', ' AND b.published_units = b.exact_units / b.step * b.step', '', damaged('VALUE')],
     ['never less added', 'g.g >= b.gross_added_units AND ', '', damaged('VALUE')],
     ['never less corrected', ' AND g.c >= b.corrected_units)', ')', damaged('VALUE')],
-    ['the number of the period', "      WHEN p.n < (SELECT count(*) FROM account_counters WHERE last_period_id >= p.period_id) THEN 'PERIOD_TOO_LOW'\n", '', damaged('PERIOD')],
+    ['the number of the period', "      WHEN p.period_id <= b.ended_period OR p.n < (SELECT count(*) FROM account_counters WHERE last_period_id >= p.period_id) THEN 'PERIOD_TOO_LOW'\n", '', damaged('PERIOD')],
+    ['a period that has ended', 'p.period_id <= b.ended_period OR ', '', AFTER],
+    ['the period of the value', 'b.ended_period >= 1 AND ', '', damaged('VALUE')],
+    ['repair to after the published value', 'coalesce(ended_period, 0) + 1', '1', AFTER],
+    ['no repair without the value', "if (!(await db.all('SELECT 1 FROM publication_basis')).length) return", 'if (false) return', 'without the published value'],
     ['a period that went back', 'last_period_id >= p.period_id', 'last_period_id = p.period_id', damaged('PERIOD')],
     ['enough people now', 'p.n >= s.min_n AND ', '', EXACTLY],
     ['not one too many now', 'p.n >= s.min_n', 'p.n > s.min_n', EXACTLY],
