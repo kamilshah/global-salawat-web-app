@@ -7,6 +7,8 @@ import { MINUTE, NOW, op, service } from './lib/service.mjs';
 const HOUR = 60 * MINUTE;
 const TODAY = '2027-01-31';
 const refusal = (result) => [result.status, result.body.code, result.body.retryable];
+/** The totals, without the day and time of the server, which have their own test. */
+const sums = ({ body: { today, now, ...rest } }) => rest;
 const days = (result) => Object.fromEntries(result.body.days.map((d) => [d.local_date, d.units]));
 
 /** A service with one more account, acct-3, in the given zone. */
@@ -32,7 +34,7 @@ test('totals give the lifetime and each day of this month, net of corrections', 
   await s.correct(5, id, 2);
   const result = await s.totals('');
   assert.equal(result.status, 200);
-  assert.deepEqual(result.body, { lifetime_units: 16, days: [{ local_date: '2027-01-30', units: 3 }, { local_date: TODAY, units: 6 }] });
+  assert.deepEqual(sums(result), { lifetime_units: 16, days: [{ local_date: '2027-01-30', units: 3 }, { local_date: TODAY, units: 6 }] });
   assert.deepEqual(result.headers, { 'cache-control': 'private, no-store', 'content-type': 'application/json' });
   for (const [query, expected] of [['?from=2027-01-31', { [TODAY]: 6 }], ['?to=2027-01-30', { '2027-01-30': 3 }], ['?from=2027-01-01&to=2027-01-29', {}], ['?from=2027-01-30&to=2027-01-31', { '2027-01-30': 3, [TODAY]: 6 }]]) {
     const part = await s.totals(query);
@@ -40,10 +42,24 @@ test('totals give the lifetime and each day of this month, net of corrections', 
   }
 });
 
+test('the totals say which day it is for the account, and the time, from the clock reading that the days are read for', async () => {
+  const s = inZone('Pacific/Kiritimati', '2027-01-31T09:59:59.999Z');
+  const day = async () => { const { body } = await s.totals('', 'acct-3'); return [body.today, body.now]; };
+  assert.deepEqual(await day(), ['2027-01-31', '2027-01-31T09:59:59.999Z']);
+  s.clock.now += 1;
+  assert.deepEqual(await day(), ['2027-02-01', '2027-01-31T10:00:00.000Z']);
+  move(s, 'UTC');
+  assert.deepEqual(await day(), ['2027-01-31', '2027-01-31T10:00:00.000Z']);
+  let readings = 0;
+  const once = service({ clock: () => { readings += 1; return NOW; } });
+  await once.totals('');
+  assert.equal(readings, 1);
+});
+
 test('an account with nothing has a lifetime of 0, no days and no entries', async () => {
   const s = service();
   await s.send(1, { account: 'acct-2' });
-  assert.deepEqual((await s.totals('')).body, { lifetime_units: 0, days: [] });
+  assert.deepEqual(sums(await s.totals('')), { lifetime_units: 0, days: [] });
   assert.deepEqual((await s.entries(TODAY)).body, { entries: [] });
 });
 
@@ -91,11 +107,11 @@ test('an earlier entry keeps its day after a zone change, and the month is the o
   const s = inZone('Etc/GMT-14');
   await s.at('2027-01-31T10:00:00Z', 3); // 1 February there
   move(s, 'Etc/GMT+12'); // where it is still 30 January
-  assert.deepEqual((await s.totals('', 'acct-3')).body, { lifetime_units: 3, days: [] });
+  assert.deepEqual(sums(await s.totals('', 'acct-3')), { lifetime_units: 3, days: [] });
   assert.deepEqual(refusal(await s.entries('2027-02-01', 'acct-3')), [400, 'VALIDATION_FAILED', false]);
   assert.equal((await s.entries('2027-01-30', 'acct-3')).status, 200);
   s.clock.now = Date.parse('2027-02-01T12:00:00Z');
-  assert.deepEqual((await s.totals('', 'acct-3')).body, { lifetime_units: 3, days: [{ local_date: '2027-02-01', units: 3 }] });
+  assert.deepEqual(sums(await s.totals('', 'acct-3')), { lifetime_units: 3, days: [{ local_date: '2027-02-01', units: 3 }] });
   assert.equal((await s.entries('2027-02-01', 'acct-3')).body.entries.length, 1);
 });
 
@@ -104,7 +120,7 @@ test('a correction of a late submission lowers the day it was counted on', async
   s.clock.now = NOW + 15 * HOUR;
   const { body } = await s.send(1, { age: 10 * HOUR, units: 5 });
   await s.correct(2, body.submission_id, 2);
-  assert.deepEqual((await s.totals('')).body, { lifetime_units: 3, days: [{ local_date: '2027-02-01', units: 3 }] });
+  assert.deepEqual(sums(await s.totals('')), { lifetime_units: 3, days: [{ local_date: '2027-02-01', units: 3 }] });
   assert.deepEqual((await s.entries('2027-02-01')).body.entries, [{ ...body, units: 3, source: 'TAP' }]);
   assert.equal(body.late_attribution, true);
 });
@@ -132,7 +148,7 @@ test('a day whose entries were all corrected to nothing is still there, with 0',
   const s = service();
   const { body } = await s.send(1, { units: 3 });
   await s.correct(2, body.submission_id, 3);
-  assert.deepEqual((await s.totals('')).body, { lifetime_units: 0, days: [{ local_date: TODAY, units: 0 }] });
+  assert.deepEqual(sums(await s.totals('')), { lifetime_units: 0, days: [{ local_date: TODAY, units: 0 }] });
 });
 
 test('without a known account nothing is returned, whatever is asked', async () => {

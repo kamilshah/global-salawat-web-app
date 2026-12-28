@@ -33,21 +33,24 @@ const reader = (event, { db, clock, principal, log }, read) => respond(event, lo
   const { id, zone } = await signedIn(db, principal, request);
   const history = await zoneHistory(db, id);
   const now = clock();
-  const month = localDate(now, zoneIn(zone, history)(now)).slice(0, 7);
-  return { status: 200, outcome: 'READ', body: await read(db, request, id, month) };
+  const today = localDate(now, zoneIn(zone, history)(now));
+  return { status: 200, outcome: 'READ', body: await read(db, request, id, { now, today, month: today.slice(0, 7) }) };
 });
 
-/** Takes the same services as createSubmissionHandler. A day with no entries is left out; a day whose entries were all corrected to nothing is there, with 0. */
-export const createTotalsHandler = (services) => reader('totals', services, async (db, request, accountId, month) => {
+/**
+ * Takes the same services as createSubmissionHandler. today and now tell the app which day it is, so that it never has to
+ * trust the clock of the device (#106). A day with no entries is left out; a day whose entries were all corrected to nothing is there, with 0.
+ */
+export const createTotalsHandler = (services) => reader('totals', services, async (db, request, accountId, { now, today, month }) => {
   const { from = `${month}-01`, to = `${month}-31` } = dates(request, ['from', 'to'], month);
   need(from <= to);
   const rows = await db.all(TOTALS, accountId, accountId, from, to);
   const lifetime = rows.find((row) => row.local_date === null);
   if (!lifetime) throw new Error('COUNTER_MISSING');
-  return { lifetime_units: lifetime.units, days: rows.filter((row) => row !== lifetime) };
+  return { today, now: new Date(now).toISOString(), lifetime_units: lifetime.units, days: rows.filter((row) => row !== lifetime) };
 });
 
-export const createEntriesHandler = (services) => reader('entries', services, async (db, request, accountId, month) => {
+export const createEntriesHandler = (services) => reader('entries', services, async (db, request, accountId, { month }) => {
   const { date } = dates(request, ['date'], month);
   need(date !== undefined);
   const rows = await db.all(ENTRIES, accountId, date);

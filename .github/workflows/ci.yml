@@ -33,4 +33,6 @@ jobs:
       - id: changes
         run: node scripts/ci-changes.mjs
       - if: steps.changes.outputs.code == 'true'
+        run: npm ci --ignore-scripts
+      - if: steps.changes.outputs.code == 'true'
         run: npm test
