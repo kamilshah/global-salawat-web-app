@@ -85,5 +85,6 @@ Two project rules apply to everyone:
 | `src/db/` | Migration runner for a local SQLite database |
 | `src/submissions/` | Accepting submissions and corrections, and reading own totals and entries (in progress; nothing serves it yet) |
 | `migrations/` | Database tables and rules for counting (local SQLite only so far) |
+| `src/client/` | Keeping counts on the device until they are saved (in progress; no screens yet) |
 
 The privacy scan's postcode and address patterns are for the UK. Change `scripts/lib/privacy-patterns.mjs` if the project needs something else.
