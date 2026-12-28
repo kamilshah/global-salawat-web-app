@@ -79,11 +79,11 @@ test('the site in Cloudflare’s engine and a real browser', { skip: binary ? fa
   await enter(one);
   await until(async () => /17/.test(await one.text()), 'the total of 17');
 
-  // More than the limit of a minute: some are refused, and what the server said is what is stored.
+  // More than the limit of two minutes, as a new one can start in between: some are refused, and what the server said is what is stored.
   const statuses = await one.evaluate(`(async () => {
     const { account } = await (await fetch('/v1/session')).json();
     const now = new Date().toISOString();
-    return Promise.all(Array.from({ length: 70 }, () => fetch('/v1/submissions', { method: 'POST', headers: { 'content-type': 'application/json', 'x-account': account }, body: JSON.stringify({ op_id: crypto.randomUUID(), units: 1, source: 'TAP', claimed_occurred_at: now, sent_at: now }) }).then((r) => r.status)));
+    return Promise.all(Array.from({ length: 130 }, () => fetch('/v1/submissions', { method: 'POST', headers: { 'content-type': 'application/json', 'x-account': account }, body: JSON.stringify({ op_id: crypto.randomUUID(), units: 1, source: 'TAP', claimed_occurred_at: now, sent_at: now }) }).then((r) => r.status)));
   })()`);
   const saved = statuses.filter((s) => s === 201).length;
   assert.ok(statuses.includes(429) && saved > 30 && statuses.every((s) => [201, 429].includes(s)), String(statuses));
