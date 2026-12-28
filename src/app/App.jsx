@@ -39,10 +39,20 @@ export function App() {
     setSession({ state: person ? 'ready' : 'nobody', person, note });
     return true;
   };
-  const onSignedIn = async () => { const person = await readSession().catch(() => null); return person !== null && enter(person); };
-  const onSignOut = async (done) => {
+  /**
+   * After Continue. done: the server made or found the account; if not, its answer can have been lost, so own is the account that
+   * it would have made. Gives 'in', 'other' if somebody else is signed in here now, or 'nobody'.
+   */
+  const onSignedIn = async (done, own) => {
+    const person = await readSession().catch(() => null);
+    if (person === null) return 'nobody';
+    if (!done && person.account !== own) return 'other';
+    enter(person);
+    return 'in';
+  };
+  const onSignOut = async (done, { everywhere = false } = {}) => {
     const now = done ? null : await readSession().catch(() => undefined); // the answer can be lost after the server signed out
-    if (now === null) return enter(null, 'You are signed out.');
+    if (now === null) return enter(null, `You are signed out.${everywhere && !done ? ' Your other devices may still be signed in. To be sure, sign in and choose this again.' : ''}`);
     return now !== undefined && now.account !== session.person.account && enter(now, 'Somebody else has signed in on this browser since. They are still signed in.');
   };
 

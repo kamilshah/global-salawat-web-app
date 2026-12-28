@@ -100,11 +100,11 @@ test('Signing in', { skip: binary ? false : 'no Chrome or Chromium on this machi
 
     page('each way that signing in can fail has its own words', async (p) => {
       const said = new Set();
-      for (const why of ['cancelled', 'late', 'unreachable', 'failed', 'unavailable']) {
+      for (const why of ['cancelled', 'late', 'unreachable', 'failed', 'other', 'unavailable']) {
         await p.evaluate(`location.hash = 'signin.${why}'`);
         said.add(await until(() => p.evaluate(`(location.hash.endsWith('${why}') && document.querySelector('[role=alert]')?.textContent) || ''`).then((words) => !said.has(words) && words), why));
       }
-      assert.equal(said.size, 5);
+      assert.equal(said.size, 6);
       await p.evaluate("location.hash = 'signin.<b>'");
       await until(() => p.evaluate("!document.querySelector('[role=alert]')"), 'no words for what the server never says');
       await p.find('link', 'Sign in with Google');
@@ -148,6 +148,38 @@ test('Signing in', { skip: binary ? false : 'no Chrome or Chromium on this machi
       await q.agree();
       assert.deepEqual(s.count(), [1, 1, 1, 1, 1]);
     }),
+
+    page('Continue never puts a new person into the account of somebody who has signed in since', async (p, s) => {
+      const other = await s.open(); // somebody who has an account already
+      await other.choose(TWO);
+      await other.agree();
+      await p.choose(ONE);
+      await p.find('heading', 'Before you start');
+      const q = await p.newTab();
+      await q.choose(TWO);
+      await q.find('heading', 'Home');
+      await p.click('checkbox', /18 or over/);
+      await p.click('button', 'Continue');
+      await p.shows('Somebody else has signed in on this browser');
+      await p.find('heading', 'Sign in');
+      assert.doesNotMatch(await p.text(), /Today|Count/);
+      assert.equal(s.count()[0], 1);
+      await p.click('link', 'Sign in with Google');
+      await p.click('link', ONE);
+      await p.agree();
+      assert.equal(s.count()[0], 2);
+    }),
+
+    page('Sign out on all devices, when this one is signed out already, does not say that the others are too', async (p, s) => {
+      await p.shows('Sign-in');
+      const cookie = await p.newTab();
+      await cookie.click('link', 'Account');
+      await cookie.click('button', 'Sign out');
+      await cookie.shows('You are signed out.');
+      await p.click('button', 'Sign out on all devices');
+      await p.shows('Your other devices may still be signed in');
+      assert.equal(s.count()[3], 0);
+    }, { signedIn: true, at: '#account' }),
 
     page('a lost answer to Continue makes one account, and the person is in it', async (p, s) => {
       await p.choose(ONE);

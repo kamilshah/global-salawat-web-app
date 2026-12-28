@@ -6,6 +6,7 @@ import { readText } from '../submissions/request.mjs';
 import { dropCookie, hashToken, newToken, readCookie, setCookie } from './cookies.mjs';
 import { isFromTheApp } from './from-the-app.mjs';
 import { NotSignedIn } from './google.mjs';
+import { accountOf, nameOf } from './name.mjs';
 
 const DAY = 86_400_000;
 const SESSION_DAYS = 400; // G-061
@@ -45,7 +46,6 @@ export function createSignIn({ db, clock, google, origin, settings, log, about =
 
   // The 18+ screen names the sign-up that it is about, or one left open in a tab would answer for the next new person. The name
   // is the start of the hash, which signs nobody in, and it is on the page only, never in an address that is asked for.
-  const nameOf = (hash) => hash.slice(0, 16);
   async function readBody(request) {
     try {
       return JSON.parse(await readText(request, MAX_BODY_BYTES)) ?? {};
@@ -145,7 +145,7 @@ export function createSignIn({ db, clock, google, origin, settings, log, about =
     try {
       await db.batch([
         endOld,
-        [`INSERT INTO accounts (id, zone, created_at, ref) SELECT ?, ?, ?, ? ${from}`, accountId, zone, now, newId(), started, now],
+        [`INSERT INTO accounts (id, zone, created_at, ref) SELECT ?, ?, ?, ? ${from}`, accountId, zone, now, await accountOf(nameOf(started)), started, now],
         [`INSERT INTO sign_in_identities (sub, account_id) SELECT sub, ? ${from}`, accountId, started, now],
         [`INSERT INTO adult_confirmations (account_id, confirmed_at, terms_version) SELECT ?, ?, ? ${from}`, accountId, now, TERMS_VERSION, started, now],
         [`INSERT INTO sessions (token_hash, account_id, created_day, renewed_day, ends_day) SELECT ?, ?, ?, ?, ? ${from}`, hash, accountId, ...daysFrom(now), started, now],

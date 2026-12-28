@@ -2,14 +2,14 @@ import { useState } from 'react';
 import { signOut } from './api.mjs';
 import { Button, Problem } from './controls.jsx';
 
-/** onSignOut(done): looks who is signed in now, after a request to sign out. Gives false if it is still this person. */
+/** onSignOut(done, { everywhere }): looks who is signed in now, after a request to sign out. Gives false if it is still this person. */
 export function Account({ person, onSignOut }) {
   const [state, setState] = useState('');
   const leave = async (everywhere) => {
     if (state === 'busy') return;
     setState('busy');
     const answer = await signOut(person.account, everywhere).catch(() => 'UNREACHABLE');
-    if (!(await onSignOut(answer === 'DONE'))) setState('failed');
+    if (!(await onSignOut(answer === 'DONE', { everywhere }))) setState('failed');
   };
   return (
     <>
