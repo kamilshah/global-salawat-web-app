@@ -6,6 +6,7 @@ import { readText } from '../submissions/request.mjs';
 import { dropCookie, hashToken, newToken, readCookie, setCookie } from './cookies.mjs';
 import { isFromTheApp } from './from-the-app.mjs';
 import { NotSignedIn } from './google.mjs';
+import { accountOf, nameOf } from './name.mjs';
 
 const DAY = 86_400_000;
 const SESSION_DAYS = 400; // G-061
@@ -42,6 +43,16 @@ function knownZone(zone) {
  */
 export function createSignIn({ db, clock, google, origin, settings, log, about = {}, newId = () => crypto.randomUUID() }) {
   const { SIGN_IN_LASTS, SIGN_UP_LASTS, TERMS_VERSION, MAX_BODY_BYTES } = check(settings);
+
+  // The 18+ screen names the sign-up that it is about, or one left open in a tab would answer for the next new person. The name
+  // is the start of the hash, which signs nobody in, and it is on the page only, never in an address that is asked for.
+  async function readBody(request) {
+    try {
+      return JSON.parse(await readText(request, MAX_BODY_BYTES)) ?? {};
+    } catch {
+      return need(false);
+    }
+  }
 
   // Nothing else removes what has ended, so each sign-in does it for everybody. A clean-up by the clock comes with hosting.
   const removeEnded = (now) => [['DELETE FROM sessions WHERE ends_day <= ?', utcDay(now)], ['DELETE FROM started_sign_ups WHERE ends_at <= ?', now]];
@@ -113,21 +124,17 @@ export function createSignIn({ db, clock, google, origin, settings, log, about =
       return ['/#home', [dropCookie('sign-in'), dropCookie('sign-up'), sessionCookie(token)]];
     }
     await db.batch([endOld, ['INSERT INTO started_sign_ups (token_hash, sub, ends_at) VALUES (?, ?, ?)', hash, sub, now + SIGN_UP_LASTS]]);
-    return ['/#confirm', [dropCookie('sign-in'), dropCookie('session'), setCookie('sign-up', token, Math.ceil(SIGN_UP_LASTS / 1000))]];
+    return [`/#confirm.${nameOf(hash)}`, [dropCookie('sign-in'), dropCookie('session'), setCookie('sign-up', token, Math.ceil(SIGN_UP_LASTS / 1000))]];
   });
 
   const signUp = change('sign-up', async (request) => {
-    let body;
-    try {
-      body = JSON.parse(await readText(request, MAX_BODY_BYTES));
-    } catch {
-      need(false);
-    }
-    const zone = knownZone(body?.zone);
-    need(body?.adult === true && zone && Object.keys(body).length === 2);
+    const body = await readBody(request);
+    const zone = knownZone(body.zone);
+    need(body.adult === true && zone && typeof body.for === 'string' && Object.keys(body).length === 3);
 
     const now = clock();
     const started = await hashToken(readCookie(request, 'sign-up'));
+    need(body.for === nameOf(started), 'SIGN_UP_ENDED');
     const token = newToken();
     const hash = await hashToken(token);
     const accountId = newId();
@@ -138,7 +145,7 @@ export function createSignIn({ db, clock, google, origin, settings, log, about =
     try {
       await db.batch([
         endOld,
-        [`INSERT INTO accounts (id, zone, created_at, ref) SELECT ?, ?, ?, ? ${from}`, accountId, zone, now, newId(), started, now],
+        [`INSERT INTO accounts (id, zone, created_at, ref) SELECT ?, ?, ?, ? ${from}`, accountId, zone, now, await accountOf(nameOf(started)), started, now],
         [`INSERT INTO sign_in_identities (sub, account_id) SELECT sub, ? ${from}`, accountId, started, now],
         [`INSERT INTO adult_confirmations (account_id, confirmed_at, terms_version) SELECT ?, ?, ? ${from}`, accountId, now, TERMS_VERSION, started, now],
         [`INSERT INTO sessions (token_hash, account_id, created_day, renewed_day, ends_day) SELECT ?, ?, ?, ?, ? ${from}`, hash, accountId, ...daysFrom(now), started, now],
@@ -160,9 +167,12 @@ export function createSignIn({ db, clock, google, origin, settings, log, about =
   });
 
   const underAge = change('sign-up-stopped', async (request) => {
-    // Every started sign-up of this person goes, also one of another device.
-    await db.batch([['DELETE FROM started_sign_ups WHERE sub IN (SELECT sub FROM started_sign_ups WHERE token_hash = ?)', await hashToken(readCookie(request, 'sign-up'))]]);
-    return { status: 200, outcome: 'STOPPED', body: {}, cookies: [dropCookie('sign-up')] };
+    const { for: name } = await readBody(request);
+    need(typeof name === 'string');
+    // Every started sign-up of this person goes, also one of another device. The next person's stays, and so does their cookie.
+    await db.batch([['DELETE FROM started_sign_ups WHERE sub IN (SELECT sub FROM started_sign_ups WHERE substr(token_hash, 1, 16) = ?)', name]]);
+    const own = name === nameOf(await hashToken(readCookie(request, 'sign-up')));
+    return { status: 200, outcome: 'STOPPED', body: {}, cookies: own ? [dropCookie('sign-up')] : [] };
   });
 
   // The app asks this when it is opened, which renews the session.

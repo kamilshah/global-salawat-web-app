@@ -4,6 +4,8 @@ import test from 'node:test';
 import { PEOPLE } from '../../src/local/made-up-google.mjs';
 import { createSignIn } from '../../src/signin/handler.mjs';
 import { DAY, MINUTE, NOW, ORIGIN, TEST_SETTINGS, service } from './lib/service.mjs';
+import { hashToken } from '../../src/signin/cookies.mjs';
+import { accountOf, nameOf } from '../../src/signin/name.mjs';
 
 const EMPTY = { accounts: [], sign_in_identities: [], adult_confirmations: [], sessions: [], started_sign_ups: [] };
 const day = (ms) => new Date(ms).toISOString().slice(0, 10);
@@ -174,7 +176,7 @@ test('Continue is refused without the tick, with an unknown time zone, or with a
   for (const body of [
     { zone: 'Europe/London' }, { adult: false, zone: 'Europe/London' }, { adult: 'true', zone: 'Europe/London' }, { adult: 1, zone: 'Europe/London' },
     { adult: true }, { adult: true, zone: 'Mars/Phobos' }, { adult: true, zone: '+01:00' }, { adult: true, zone: '' }, { adult: true, zone: 5 },
-    { adult: true, zone: 'Europe/London', born: 1990 }, null, [], 'x', '{', 'x'.repeat(1001),
+    { adult: true, zone: 'Europe/London', born: 1990 }, { adult: true, zone: 'Europe/London', for: 5 }, null, [], 'x', '{', 'x'.repeat(1001),
   ]) {
     const { status, body: said, set } = await p.agree(body);
     assert.deepEqual([status, said.code, set], [400, 'VALIDATION_FAILED', []], JSON.stringify(body));
@@ -188,10 +190,34 @@ test('I am under 18 leaves nothing in the database, and nothing to continue with
   const [p, tab] = [s.browser(), s.browser()];
   await tab.choose(1);
   await p.choose(1);
-  assert.equal((await p.ask('POST /v1/sign-up/under-18')).status, 200);
+  assert.equal((await p.tooYoung()).status, 200);
   assert.deepEqual(s.rows(), EMPTY);
   for (const b of [p, tab]) assert.deepEqual([(await b.agree()).body.code, await b.principal()], ['SIGN_UP_ENDED', null]);
   assert.deepEqual(s.rows(), EMPTY);
+});
+
+test('an 18+ screen left open answers only for its own person, not for the next new one on the same browser', async (t) => {
+  const s = await service(t);
+  const p = s.browser();
+  await p.choose(1);
+  const old = p.leaveOpen();
+  await p.choose(2);
+  const refused = await old.agree();
+  assert.deepEqual([refused.status, refused.body.code, refused.set], [401, 'SIGN_UP_ENDED', []]);
+  assert.deepEqual(s.rows().accounts, []);
+  assert.deepEqual([(await old.tooYoung()).status, s.rows().started_sign_ups.map((r) => r.sub)], [200, [PEOPLE[1].sub]]);
+  assert.equal((await p.agree()).status, 201);
+  assert.equal(s.rows().sign_in_identities[0].sub, PEOPLE[1].sub);
+  assert.equal(s.rows().accounts[0].zone, 'Europe/London');
+});
+
+test('the app can tell the account that its own Continue made from every other', async (t) => {
+  const s = await service(t);
+  const p = s.browser();
+  await p.choose(1);
+  const name = p.jar.get('__Host-sign-up').value;
+  await p.agree();
+  assert.equal(s.rows().accounts[0].ref, await accountOf(nameOf(await hashToken(name))));
 });
 
 test('somebody who leaves at the 18+ screen: refused once it has ended, and gone at the next sign-in of anybody', async (t) => {

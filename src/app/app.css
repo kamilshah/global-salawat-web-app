@@ -3,7 +3,7 @@
 @media (prefers-color-scheme:dark){:root{--bg:#171210;--card:#231c18;--ink:#f3e9de;--muted:#c5b5a7;--line:#41352c;--edge:#948374;--accent:#6fcb78;--accent-ink:#04210b;--soft:#22331f;--gold:#e0bf7e;--warn-bg:#3a2e12;--warn:#f1d693;--bad:#ffb4a6;--bad-bg:#40201a;color-scheme:dark}}
 *{box-sizing:border-box}
 html{scroll-padding-bottom:6rem} /* a control that gets the focus is not left under the navigation */
-body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{margin:0;overflow-wrap:break-word;background:var(--bg);color:var(--ink);font:1rem/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 h1{font-size:1.5rem;line-height:1.25;margin:0 0 1rem}
 h2{font-size:1.1rem;margin:0 0 .5rem}
 p{margin:.5rem 0}
@@ -43,7 +43,10 @@ button[aria-disabled=true]{opacity:.55;cursor:not-allowed}
 .pair .card{margin:0;min-height:7rem} /* so that nothing below moves when the numbers arrive */
 .pair .big{font-size:1.8rem}
 label{display:block;font-weight:600;margin:.75rem 0 .25rem}
-input{font:inherit;width:100%;min-height:48px;padding:.6rem .75rem;border-radius:12px;border:1px solid var(--edge);background:var(--card);color:var(--ink)}
+input,select{font:inherit;width:100%;min-height:48px;padding:.6rem .75rem;border-radius:12px;border:1px solid var(--edge);background:var(--card);color:var(--ink)}
+label.check{display:flex;gap:.75rem;align-items:flex-start;font-weight:400;min-height:48px}
+label.check input{width:1.75rem;min-height:1.75rem;height:1.75rem;margin:0;flex:none;accent-color:var(--accent)}
+.placeholder{border:2px dashed var(--edge);border-radius:12px;padding:1rem;text-align:center;color:var(--muted);margin:.75rem 0}
 dialog{border:1px solid var(--edge);border-radius:16px;background:var(--card);color:var(--ink);width:min(30rem,94vw);max-height:88vh;padding:1.25rem}
 dialog::backdrop{background:rgba(0,0,0,.55)}
 @media (prefers-reduced-motion:reduce){.tap:active{transform:none}}
@@ -52,13 +55,13 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 .art{display:block;height:auto;border-radius:16px;border:1px solid var(--gold)}
 .small{max-width:14rem;padding:.4rem .6rem;background:#f2e9e2}
 .under-art{display:flex}
-nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;flex-wrap:wrap;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
 nav a{flex:1;min-height:56px;display:flex;align-items:center;justify-content:center;text-decoration:none;color:var(--muted);font-size:.85rem;border-top:3px solid transparent}
 nav a[aria-current=page]{color:var(--ink);font-weight:700;border-top-color:var(--accent);background:var(--soft)}
 @media (min-width:52rem){
   html{scroll-padding-bottom:0}
   .shell{display:flex;align-items:flex-start}
-  nav{position:sticky;top:0;flex-direction:column;width:12rem;min-height:100vh;border-top:0;border-right:1px solid var(--line);padding-top:1rem}
+  nav{position:sticky;top:0;flex-direction:column;flex-wrap:nowrap;width:12rem;min-height:100vh;border-top:0;border-right:1px solid var(--line);padding-top:1rem}
   nav a{flex:none;justify-content:flex-start;padding-left:1.25rem;font-size:1rem;border-top:0;border-left:3px solid transparent}
   nav a[aria-current=page]{border-left-color:var(--accent)}
   main{flex:1;padding-top:2rem;padding-bottom:3rem}

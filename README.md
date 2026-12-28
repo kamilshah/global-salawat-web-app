@@ -43,10 +43,10 @@ git clone https://github.com/kamilshah/global-salawat-web-app
 cd global-salawat-web-app
 npm ci --ignore-scripts
 npm run check
-npm start             # the first screens, at http://127.0.0.1:4173
+npm start             # the app so far, at http://127.0.0.1:4173
 ```
 
-`npm start` runs an early version with one made-up person, no sign-in and test values for every limit. Only your own computer can open it. What you count is kept in the folder `.local/`; delete it to start again. **Use made-up data only.**
+`npm start` runs an early version with test values for every limit. **Sign in with Google** leads to a made-up Google on your own computer, where you choose one of two made-up people; nothing is sent to the real Google. Only your own computer can open it. Use Chrome, Edge or Firefox: Safari may not keep you signed in, because the address has no HTTPS. What you count is kept in the folder `.local/`; delete it to start again. **Use made-up data only.**
 
 An older test application is not on `main` and is no longer developed. To look at it, check out the branch `claude/small-test` and read its setup guide, [TEST-SETUP.md at commit `d15fcbd`](https://github.com/kamilshah/global-salawat-web-app/blob/d15fcbd/docs/operations/TEST-SETUP.md). It needs your own Cloudflare account and Google sign-in credentials, and signing in stores a real name and email address, so use only your own account. **Use synthetic data only. Do not enter real recitation data.**
 

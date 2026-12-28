@@ -25,6 +25,9 @@ export function Button({ off = false, once = false, onClick, className, children
   );
 }
 
+/** What went wrong or needs to be known, told at once by assistive technology. */
+export const Problem = ({ children }) => <p className="note warn" role="alert">{children}</p>;
+
 /** A question on top of the page. Escape and the second button both mean no. */
 export function Ask({ title, children, yes, no, onYes, onNo }) {
   const dialog = useRef(null);

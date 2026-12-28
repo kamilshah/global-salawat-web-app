@@ -1,5 +1,5 @@
-// Runs the app on one computer, to try it with made-up data (#106 scope 8). It has no real sign-in, so it must never be
-// reachable from another computer, or usable by another website that is open in the same browser.
+// Runs the app on one computer, to try it with made-up data (#106 scope 8, #112 scope 9). Everybody can sign in as the people
+// of its made-up Google, so it must never be reachable from another computer, or usable by another website in the same browser.
 import { readFileSync, readdirSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, relative, sep } from 'node:path';
@@ -7,10 +7,10 @@ import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { localDatabase } from '../db/local.mjs';
 import { migrate, readMigrations } from '../db/migrate.mjs';
-import { createCorrectionHandler } from '../submissions/correct.mjs';
-import { createSubmissionHandler } from '../submissions/handler.mjs';
-import { createEntriesHandler, createTotalsHandler } from '../submissions/read.mjs';
-import { ACCOUNT, SERVER_SETTINGS, ZONE, principal, session } from './stand-in.mjs';
+import { createRoutes } from '../routes.mjs';
+import { createGoogle } from '../signin/google.mjs';
+import { CLIENT, startMadeUpGoogle } from './made-up-google.mjs';
+import { ABOUT, COUNT_SETTINGS, SIGN_IN_SETTINGS } from './test-values.mjs';
 
 const HERE = '127.0.0.1';
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.jpg': 'image/jpeg' };
@@ -29,20 +29,13 @@ function readFiles(dist) {
 
 /** sqlite: an open node:sqlite database. dist: the folder of the built app. Gives { url, address, close }. */
 export async function startLocal({ dist, sqlite, host = HERE, port = 0, clock = Date.now, env = process.env }) {
-  if (host !== HERE) throw new Error(`it starts only on ${HERE}: it has no real sign-in`);
-  if (env.NODE_ENV === 'production') throw new Error('it never runs as production: it has no real sign-in');
+  if (host !== HERE) throw new Error(`it starts only on ${HERE}: anybody can sign in as its made-up people`);
+  if (env.NODE_ENV === 'production') throw new Error('it never runs as production: anybody can sign in as its made-up people');
   migrate(sqlite, readMigrations(fileURLToPath(new URL('../../migrations/', import.meta.url))));
-  sqlite.prepare('INSERT INTO accounts (id, zone, created_at) SELECT ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM accounts WHERE id = ?)').run(ACCOUNT, ZONE, clock(), ACCOUNT);
-
   const files = readFiles(dist);
-  const services = { db: localDatabase(sqlite), clock, principal, settings: SERVER_SETTINGS, log: () => {} };
-  const routes = new Map(Object.entries({
-    'POST /v1/submissions': createSubmissionHandler(services),
-    'POST /v1/corrections': createCorrectionHandler(services),
-    'GET /v1/me/totals': createTotalsHandler(services),
-    'GET /v1/me/entries': createEntriesHandler(services),
-    'GET /v1/session': async () => Response.json(session, { headers: { 'cache-control': 'private, no-store' } }),
-  }));
+  // Both need the address of the app, which is known only once it listens. Until then a request waits.
+  let set;
+  const ready = new Promise((resolve) => { set = resolve; });
 
   const server = createServer(async (request, response) => {
     const own = `${HERE}:${server.address().port}`;
@@ -54,14 +47,22 @@ export async function startLocal({ dist, sqlite, host = HERE, port = 0, clock = 
     const key = `${request.method} ${path}`;
     const file = files.get(key);
     if (file) return response.setHeader('content-type', file.type).end(file.bytes);
-    const route = routes.get(key);
+    const route = (await ready)[key];
     if (!route) return response.writeHead(404).end();
     const body = request.method === 'POST' ? { body: Readable.toWeb(request), duplex: 'half' } : {};
     const answer = await route(new Request(`http://${own}${request.url}`, { method: request.method, headers: request.headers, ...body }));
-    return response.writeHead(answer.status, Object.fromEntries(answer.headers)).end(await answer.text());
+    for (const [name, value] of answer.headers) if (name !== 'set-cookie') response.setHeader(name, value);
+    for (const cookie of answer.headers.getSetCookie()) response.appendHeader('set-cookie', cookie);
+    return response.writeHead(answer.status).end(await answer.text());
   });
   await new Promise((resolve, reject) => { server.on('error', reject); server.listen(port, HERE, resolve); });
   const { address, port: given } = server.address();
-  const close = () => new Promise((resolve) => { server.close(resolve); server.closeAllConnections(); });
-  return { url: `http://${HERE}:${given}`, address, close };
+  const url = `http://${HERE}:${given}`;
+  const redirectUri = `${url}/v1/sign-in/return`;
+  const stop = () => new Promise((resolve) => { server.close(resolve); server.closeAllConnections(); });
+  const madeUp = await startMadeUpGoogle({ redirectUri, env }).catch(async (error) => { await stop(); throw error; });
+  const google = createGoogle({ ...CLIENT, redirectUri, madeUp: madeUp.url });
+  const { routes } = createRoutes({ db: localDatabase(sqlite), clock, google, origin: url, settings: SIGN_IN_SETTINGS, countSettings: COUNT_SETTINGS, about: ABOUT, log: () => {} });
+  set(routes);
+  return { url, address, google: madeUp.url, close: () => Promise.all([stop(), madeUp.close()]) };
 }

@@ -1,6 +1,7 @@
 // A real page for the app tests: the built app and the local server, opened in the Chromium or Chrome already on the machine
 // and driven from outside through the browser's own control port (DevTools protocol). The app has no switches for tests.
 import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -49,12 +50,27 @@ export async function buildApp() {
   return { dist, remove: () => rmSync(dist, { recursive: true, force: true }) };
 }
 
-/** A local server with its own empty database and a clock that the test moves. */
-export async function serve(dist, more = {}) {
+/** The made-up person that most tests are about. account: what the app is told, not the id in the database. */
+export const PERSON = { id: 'made-up-account-1', account: 'made-up-person', zone: 'Europe/London' };
+const TOKEN = 'made-up-session-of-person-1';
+const cookiesOf = new Map(); // the address of a server: the cookie that a browser starts with there
+
+/**
+ * A local server with its own empty database and a clock that the test moves. PERSON is signed in: headers are theirs, for what
+ * another device of theirs does, and a browser opened there has their cookie. signedIn: false leaves the database empty.
+ */
+export async function serve(dist, { signedIn = true, ...more } = {}) {
   const sqlite = new DatabaseSync(':memory:');
   const clock = { now: NOW };
   const server = await startLocal({ dist, sqlite, port: 0, clock: () => clock.now, env: {}, ...more });
-  return { ...server, sqlite, clock };
+  if (signedIn) {
+    const day = new Date(NOW).toISOString().slice(0, 10);
+    sqlite.prepare('INSERT INTO accounts (id, zone, created_at, ref) VALUES (?, ?, ?, ?)').run(PERSON.id, PERSON.zone, NOW, PERSON.account);
+    sqlite.prepare('INSERT INTO sessions (token_hash, account_id, created_day, renewed_day, ends_day) VALUES (?, ?, ?, ?, ?)').run(createHash('sha256').update(TOKEN).digest('hex'), PERSON.id, day, day, '2028-03-06');
+    cookiesOf.set(server.url, { name: '__Host-session', value: TOKEN, url: server.url, path: '/', secure: true, httpOnly: true, sameSite: 'Lax' });
+  }
+  const headers = { origin: server.url, 'content-type': 'application/json', cookie: `__Host-session=${TOKEN}`, 'x-account': PERSON.account };
+  return { ...server, sqlite, clock, headers };
 }
 
 /** One browser. Each open() is a new person's browser: nothing is shared with the others. */
@@ -98,6 +114,8 @@ async function start(binary, patience, onEnd) {
 
   async function open(url, { width = 390, height = 844, dark = false, before = '' } = {}) {
     const { browserContextId } = await call('Target.createBrowserContext');
+    const cookie = cookiesOf.get(new URL(url).origin);
+    if (cookie) await call('Storage.setCookies', { browserContextId, cookies: [cookie] });
     const tab = () => openTab(url, { width, height, dark, before, browserContextId });
     const page = await tab();
     return { ...page, tab };

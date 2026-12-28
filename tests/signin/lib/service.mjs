@@ -37,6 +37,7 @@ export async function service(t, { sqlite = openDatabase(), wrap = (db) => db, g
   /** Somebody's browser: it keeps cookies as a browser does, as long as they last. */
   function browser() {
     const jar = new Map();
+    let shown = ''; // the started sign-up that the 18+ screen of this browser is about
     const cookies = () => [...jar].filter(([, c]) => c.until > clock.now).map(([name, c]) => `${name}=${c.value}`).join('; ');
     async function ask(route, { headers = {}, body, query = '' } = {}) {
       const [method, path] = route.split(' ');
@@ -57,9 +58,18 @@ export async function service(t, { sqlite = openDatabase(), wrap = (db) => db, g
       const page = await (await fetch(to)).text();
       return Object.fromEntries([...page.matchAll(/<a href="([^"]+)">([^<]+)</g)].map(([, href, name]) => [name, new URL(href.replaceAll('&amp;', '&')).search]));
     }
-    const comeBack = (query) => ask('GET /v1/sign-in/return', { query });
+    async function comeBack(query) {
+      const back = await ask('GET /v1/sign-in/return', { query });
+      const [to, name] = back.to.split('/#confirm.');
+      if (name) shown = name;
+      return { ...back, to: name ? '/#confirm' : to };
+    }
     const choose = async (n) => comeBack((await atGoogle())[`Made-up person ${n}`]);
-    const agree = (body = { adult: true, zone: 'Europe/London' }) => ask('POST /v1/sign-up', { body });
+    /** body: besides the name of the started sign-up. */
+    const agree = (body = { adult: true, zone: 'Europe/London' }) => ask('POST /v1/sign-up', { body: body?.constructor === Object ? { for: shown, ...body } : body });
+    const tooYoung = () => ask('POST /v1/sign-up/under-18', { body: { for: shown } });
+    /** A second tab, with the same cookies, that shows another screen. */
+    const leaveOpen = () => { const name = shown; return { agree: () => ask('POST /v1/sign-up', { body: { for: name, adult: true, zone: 'Asia/Karachi' } }), tooYoung: () => ask('POST /v1/sign-up/under-18', { body: { for: name } }) }; };
     /** All of it: a person who is new or known ends up signed in. Gives what the app is told of them. */
     async function signIn(n = 1) {
       if ((await choose(n)).to === '/#confirm') await agree();
@@ -73,7 +83,7 @@ export async function service(t, { sqlite = openDatabase(), wrap = (db) => db, g
       }
       return null;
     }
-    return { jar, cookies, ask, atGoogle, comeBack, choose, agree, signIn, principal: signedInAs };
+    return { jar, cookies, ask, atGoogle, comeBack, choose, agree, tooYoung, leaveOpen, signIn, principal: signedInAs };
   }
   return { sqlite, clock, logs, madeUp, routes, rows, browser };
 }

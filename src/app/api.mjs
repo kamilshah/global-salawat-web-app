@@ -10,8 +10,10 @@ const isCount = (n) => Number.isSafeInteger(n) && n >= 0;
 const naming = (account) => ({ 'x-account': account });
 const get = (path, headers = {}) => fetch(path, { cache: 'no-store', headers, signal: AbortSignal.timeout(PATIENCE) });
 
+const post = (path, body, headers = {}) => fetch(path, { method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json', ...headers }, signal: AbortSignal.timeout(SENDING) });
+
 /** For the counter and the corrections: one attempt to send a body of an account to a path. */
-export const sendTo = (path, account) => (body) => fetch(path, { method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json', ...naming(account) }, signal: AbortSignal.timeout(SENDING) });
+export const sendTo = (path, account) => (body) => post(path, body, naming(account));
 
 /** Who is signed in: { account, zone, settings, test }, or null for nobody. Throws if it can't be known. */
 export async function readSession() {
@@ -21,6 +23,18 @@ export async function readSession() {
   if (!response.ok || typeof session.account !== 'string' || typeof session.zone !== 'string') throw new Error('not a session');
   return session;
 }
+
+/** Status and code of a request to change who is signed in. Anything that does not surely come from the server throws. */
+async function sent(response) {
+  const { code } = await response.json(); // the server always answers with an object
+  if (![200, 201, 400, 401].includes(response.status) || (response.status >= 400 && !code)) throw new Error('not an answer');
+  return code ?? 'DONE';
+}
+/** name: which started sign-up the screen is about, from its address. Makes the account: 'DONE', 'VALIDATION_FAILED' (the zone) or 'SIGN_UP_ENDED'. */
+export const signUp = (name, zone) => post('/v1/sign-up', { for: name, adult: true, zone }).then(sent);
+export const stopSignUp = (name) => post('/v1/sign-up/under-18', { for: name }).then(sent);
+/** 'DONE', or 'UNAUTHENTICATED' if this account is not signed in here any more. */
+export const signOut = (account, everywhere) => post(everywhere ? '/v1/sign-out/everywhere' : '/v1/sign-out', {}, naming(account)).then(sent);
 
 /** { today, now, lifetime, days: [{ date, units }] }. Which day is today comes from the server, never from the device. */
 export async function readTotals(account) {
