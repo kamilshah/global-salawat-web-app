@@ -1,4 +1,5 @@
-// `npm run test:d1`: the tests of the server on D1's own engine, on this machine. First, once: `npm ci --prefix tools/deploy --ignore-scripts`.
+// `npm run test:d1`: the tests of the server on D1's own engine, on this machine (Node.js 22.19 or later, as wrangler asks).
+// First, once: `npm ci --prefix tools/deploy --ignore-scripts`.
 // Not here: the 12,000 random steps of the shared total, which take too long on this engine, and the tests that remove a protection
 // from a copy. They run on local SQLite, in `npm test`.
 import { spawnSync } from 'node:child_process';
