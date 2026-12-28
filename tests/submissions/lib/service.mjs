@@ -1,0 +1,44 @@
+// Runs the submission handler on a local SQLite database, not Cloudflare D1. Synthetic data only.
+import { DatabaseSync } from 'node:sqlite';
+import { localDatabase } from '../../../src/db/local.mjs';
+import { migrate } from '../../../src/db/migrate.mjs';
+import { createSubmissionHandler } from '../../../src/submissions/handler.mjs';
+import { MIGRATIONS, insert } from '../../db/lib/database.mjs';
+import { TEST_VALUES } from './config.mjs';
+
+export const NOW = Date.parse('2027-01-31T10:00:00.000Z');
+export const MINUTE = 60_000;
+export const op = (n) => `00000000-0000-4000-9000-${String(n).padStart(12, '0')}`;
+
+/** Test-only stand-in for sign-in (E0). It trusts a header, so it must never be served. */
+export const stubPrincipal = async (request) => {
+  const accountId = request.headers.get('x-test-account');
+  return accountId ? { accountId } : null;
+};
+
+export function openDatabase(path = ':memory:') {
+  const sqlite = new DatabaseSync(path);
+  sqlite.exec('PRAGMA busy_timeout = 0');
+  if (migrate(sqlite, MIGRATIONS).length) for (const id of ['acct-1', 'acct-2']) insert(sqlite, 'accounts', { id, zone: 'UTC', created_at: 0 });
+  return sqlite;
+}
+
+export function service({ sqlite = openDatabase(), wrap = (db) => db, settings = {}, ...deps } = {}) {
+  const clock = { now: NOW };
+  const logs = [];
+  const handle = createSubmissionHandler({
+    db: wrap(localDatabase(sqlite)), clock: () => clock.now, principal: stubPrincipal, settings: { ...TEST_VALUES, ...settings }, log: (entry) => logs.push(entry), ...deps,
+  });
+  async function post(body, { account = 'acct-1' } = {}) {
+    const response = await handle(new Request('https://example.com/v1/submissions', {
+      method: 'POST', headers: account ? { 'x-test-account': account } : {}, body: typeof body === 'string' ? body : JSON.stringify(body),
+    }));
+    const text = await response.text();
+    return { status: response.status, text, body: JSON.parse(text), headers: Object.fromEntries(response.headers) };
+  }
+  /** Sends op number n, made `age` ms before it is sent. */
+  const send = (n, { age = 0, account, ...change } = {}) => post({
+    op_id: op(n), units: 3, source: 'TAP', claimed_occurred_at: new Date(clock.now - age).toISOString(), sent_at: new Date(clock.now).toISOString(), ...change,
+  }, { account });
+  return { sqlite, clock, logs, post, send };
+}
