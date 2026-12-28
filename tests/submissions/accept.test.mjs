@@ -48,7 +48,7 @@ test('a replay is answered before any check: later sent_at, lower limit, changed
 test('the same op with different details is a conflict and changes nothing', async () => {
   const s = service();
   await s.send(1);
-  for (const change of [{ units: 4 }, { source: 'MIXED' }, { age: 1 }, { units: 0 }]) assert.deepEqual(refusal(await changesNothing(s, () => s.send(1, change))), [409, 'OP_CONFLICT', false]);
+  for (const change of [{ units: 4 }, { source: 'MANUAL' }, { age: 1 }, { units: 0 }]) assert.deepEqual(refusal(await changesNothing(s, () => s.send(1, change))), [409, 'OP_CONFLICT', false]);
 });
 
 test('two ops count once each, and two accounts may use the same op_id, while keys are live', async () => {
@@ -62,11 +62,11 @@ test('two ops count once each, and two accounts may use the same op_id, while ke
 test('the ledger row and its key hold the values the server worked out', async () => {
   const s = service({ isOpen: (month) => month !== '2027-01' });
   s.clock.now = NOW + 15 * 60 * MINUTE;
-  const { body } = await s.send(1, { age: 600 * MINUTE, units: 5, source: 'MIXED' });
+  const { body } = await s.send(1, { age: 600 * MINUTE, units: 5, source: 'MANUAL' });
   assert.deepEqual([body.attributed_local_date, body.late_attribution], ['2027-02-01', true]);
   const shared = { account_id: 'acct-1', op_id: op(1), accepted_at: s.clock.now, attributed_local_date: '2027-02-01', attributed_month: '2027-02', late_attribution: 1, public_id: body.submission_id };
   const { ledger: [row], operation_keys: [{ payload_hash, ...key }] } = dump(s.sqlite);
-  assert.deepEqual(row, { ...shared, id: 1, salawat_type_id: 1, kind: 'ADD', units: 5, source: 'MIXED', group_id: null, effective_at: s.clock.now - 600 * MINUTE, occurred_local_date: '2027-01-31', corrected_submission_id: null, reason_code: null });
+  assert.deepEqual(row, { ...shared, id: 1, salawat_type_id: 1, kind: 'ADD', units: 5, source: 'MANUAL', group_id: null, effective_at: s.clock.now - 600 * MINUTE, occurred_local_date: '2027-01-31', corrected_submission_id: null, reason_code: null });
   assert.deepEqual(key, { ...shared, submission_id: 1, expires_at: s.clock.now + TEST_VALUES.KEY_RETENTION });
   assert.match(payload_hash, /^sha256-1:/);
 });

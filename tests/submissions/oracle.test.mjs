@@ -82,7 +82,7 @@ async function history(seed, steps) {
     const n = pick(6);
     const last = told.get(`${account}|${n}`);
     // Half the time, repeat the earlier details for this op, as a retry does.
-    const details = last && pick(2) ? last.details : { units: pick(TEST_VALUES.MAX_UNITS_PER_OP + 2), source: ['TAP', 'MANUAL', 'MIXED'][pick(3)], claimed: s.clock.now - pick(2) * pick(700) * MINUTE };
+    const details = last && pick(2) ? last.details : { units: pick(TEST_VALUES.MAX_UNITS_PER_OP + 2), source: ['TAP', 'MANUAL'][pick(2)], claimed: s.clock.now - pick(2) * pick(700) * MINUTE };
     const sent = pick(4) ? s.clock.now : details.claimed; // sometimes a device whose clock moved back
     const fault = pick(8) === 0;
     if (fault) s.sqlite.exec("CREATE TRIGGER fault AFTER INSERT ON operation_keys BEGIN SELECT RAISE(ABORT, 'FAULT'); END");
