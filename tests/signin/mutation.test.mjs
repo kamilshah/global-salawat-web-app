@@ -58,7 +58,7 @@ const GROUPS = [
     ['signing out names the account', "need(session === null || names(request, session), 'UNAUTHENTICATED');", '', OLD_TAB],
     ['the server ends it', "if (session) await db.batch([['DELETE FROM sessions WHERE token_hash = ?', session.hash]]);", '', OUT],
     ['on every device', "'DELETE FROM sessions WHERE account_id = ?', session.id", "'DELETE FROM sessions WHERE token_hash = ?', session.hash", EVERYWHERE],
-    ['not said to be done', "need(session, 'UNAUTHENTICATED');\n    await db.batch([['DELETE FROM sessions WHERE account", "if (session) await db.batch([['DELETE FROM sessions WHERE account", EVERYWHERE],
+    ['not said to be done', "await namedSession(request) ?? await refuseSignedOut(request);\n    await db.batch([['DELETE FROM sessions WHERE account", "await namedSession(request);\n    if (session) await db.batch([['DELETE FROM sessions WHERE account", EVERYWHERE],
     ['no private detail in the log', "'INTERNAL';\n      return [", 'error.message;\n      return [', 'a fault of the database'],
     ['a sign-in that is not set up', "const comeBack = visit('sign-in-return', async (request) => {\n    if (!google) throw new NotSignedIn('unavailable');", "const comeBack = visit('sign-in-return', async (request) => {", 'without a Google'],
     ['every setting', "if (!right) throw new Error(`${name} is [TBD]`);", '', 'it does not start until'],
@@ -69,7 +69,7 @@ const GROUPS = [
   ]],
   ['account', 'src/signin/handler.mjs', [
     ['counting names the account', 'session && names(request, session) ?', 'session ?', 'a request that names another account'],
-    ['not in the address', "request.headers.get('x-account') === session.ref", "[request.headers.get('x-account'), new URL(request.url).searchParams.get('account')].includes(session.ref)", 'there are these eleven routes'],
+    ['not in the address', "request.headers.get('x-account') === session.ref", "[request.headers.get('x-account'), new URL(request.url).searchParams.get('account')].includes(session.ref)", 'there are these twelve routes'],
   ]],
   ['account', 'src/routes.mjs', [
     ['counts only from the app', "change('submission', createSubmissionHandler(services))", 'createSubmissionHandler(services)', 'counts and corrections too'],

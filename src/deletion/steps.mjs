@@ -6,13 +6,15 @@ const BY_ACCOUNT = ['operation_keys', 'sessions', 'adult_confirmations', 'timezo
 /**
  * db, journal: the two databases, as from localDatabase. rows: how many ledger rows leave in one piece. It is [TBD], so it must be given.
  * begin(id): the account takes nothing more and is signed out everywhere. goOn(id): the rest, from wherever it stopped; gives 'DELETED',
- * or 'ACTIVE' if nobody asked for it. goOnAll(): the same for every deletion that is waiting; it never throws.
+ * or 'ACTIVE' if nobody asked for it. tryToGoOn(id): the same, but it never throws and gives 'STOPPED' if it can't be finished now.
+ * goOnAll(): that for every deletion that is waiting. standing(ref): how it is with the account of a reference: 'DELETED', 'STOPPED', or
+ * null if it isn't being deleted. deleteAgain(): once after a restore, before anybody can use the app; gives how many it deleted.
  */
 export function createDeletion({ db, journal, clock, log, rows }) {
   if (!Number.isSafeInteger(rows) || rows < 1) throw new Error('DELETE_CHUNK_ROWS is [TBD]');
 
-  const begin = (id) => db.batch([
-    ["UPDATE accounts SET state = 'DELETING', deletion_reason = 'USER', deletion_month = ? WHERE id = ? AND state = 'ACTIVE'", new Date(clock()).toISOString().slice(0, 7), id],
+  const begin = (id, month = new Date(clock()).toISOString().slice(0, 7)) => db.batch([
+    ["UPDATE accounts SET state = 'DELETING', deletion_reason = 'USER', deletion_month = ? WHERE id = ? AND state = 'ACTIVE'", month, id],
     ['DELETE FROM sessions WHERE account_id = ?', id],
   ]);
 
@@ -42,13 +44,37 @@ export function createDeletion({ db, journal, clock, log, rows }) {
     return 'DELETED';
   }
 
+  /** Only the fixed names of the database are logged, as any other text could hold details. */
+  const stopped = (error) => {
+    log({ event: 'deletion-waiting', outcome: 'STOPPED', ...(/^[A-Z_]+$/.test(error.message) && { reason: error.message }) });
+    return 'STOPPED';
+  };
+  const tryToGoOn = (id) => goOn(id).then((outcome) => { log({ event: 'deletion-waiting', outcome }); return outcome; }, stopped);
+
   async function goOnAll() {
-    // Only the fixed names of the database are logged, as any other text could hold details.
-    const tell = (outcome, reason) => log({ event: 'deletion-waiting', outcome, ...(/^[A-Z_]+$/.test(reason) && { reason }) });
-    const stopped = (error) => tell('STOPPED', error.message);
     const waiting = await db.all(WAITING).catch((error) => { stopped(error); return []; });
-    for (const { id } of waiting) await goOn(id).then(tell, stopped);
+    for (const { id } of waiting) await tryToGoOn(id);
   }
 
-  return { begin, goOn, goOnAll };
+  async function standing(ref) {
+    const [waiting] = await db.all("SELECT id FROM accounts WHERE ref = ? AND state = 'DELETING'", ref);
+    if (waiting) return tryToGoOn(waiting.id);
+    const [gone] = await db.all('SELECT 1 FROM deleted_accounts WHERE ref = ?', ref);
+    return gone ? 'DELETED' : null;
+  }
+
+  // A backup from before a deletion holds the person again. Only the journal, which is not restored with it, knows better.
+  // Unlike the others it throws, as the app must not open with somebody in it who was told that they are deleted.
+  async function deleteAgain() {
+    let count = 0;
+    for (const { account_id: id, deletion_month: month } of await journal.all('SELECT account_id, deletion_month FROM deletion_entries ORDER BY account_id')) {
+      if (!(await db.all('SELECT 1 FROM accounts WHERE id = ?', id)).length) continue;
+      await begin(id, month);
+      await goOn(id);
+      count += 1;
+    }
+    return count;
+  }
+
+  return { begin, goOn, tryToGoOn, goOnAll, standing, deleteAgain };
 }

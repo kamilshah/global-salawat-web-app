@@ -13,7 +13,7 @@ writeFileSync(join(dist, 'index.html'), '<!doctype html><title>x</title>');
 after(() => rmSync(dist, { recursive: true, force: true }));
 /** Starts one, and closes it when the test ends, also if it should not have started. */
 async function start(t, more = {}) {
-  const server = await startLocal({ dist, sqlite: new DatabaseSync(':memory:'), port: 0, env: {}, ...more });
+  const server = await startLocal({ dist, sqlite: new DatabaseSync(':memory:'), journal: new DatabaseSync(':memory:'), port: 0, env: {}, ...more });
   t.after(server.close);
   return server;
 }
@@ -51,6 +51,19 @@ async function signIn(server) {
   return { ...headers(), 'x-account': session.account };
 }
 const submission = () => JSON.stringify({ op_id: crypto.randomUUID(), units: 5, source: 'TAP', claimed_occurred_at: new Date().toISOString(), sent_at: new Date().toISOString() });
+
+test('a deletion that was stopped with the last server is finished as the next one starts, and a line says so', async (t) => {
+  const [sqlite, journal, lines] = [new DatabaseSync(':memory:'), new DatabaseSync(':memory:'), []];
+  const first = await start(t, { sqlite, journal });
+  const person = await signIn(first);
+  assert.equal((await ask(first.url, { path: '/v1/submissions', method: 'POST', headers: person, body: submission() })).status, 201);
+  await first.close();
+  sqlite.exec("UPDATE accounts SET state = 'DELETING', deletion_reason = 'USER', deletion_month = '2027-01'; DELETE FROM sessions");
+  const next = await start(t, { sqlite, journal, log: (line) => lines.push(line) });
+  assert.deepEqual(lines, [{ event: 'deletion-waiting', outcome: 'DELETED' }]);
+  assert.equal((await ask(next.url, { headers: { 'x-account': person['x-account'] } })).status, 410);
+  assert.equal(journal.prepare('SELECT count(*) AS n FROM deletion_entries').get().n, 1);
+});
 
 test('it starts only on 127.0.0.1, and never as production', async (t) => {
   for (const host of ['0.0.0.0', '::', '::1', 'localhost', '192.0.2.1', '']) await assert.rejects(start(t, { host }), /127\.0\.0\.1/, host);

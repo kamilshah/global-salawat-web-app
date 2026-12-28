@@ -39,9 +39,9 @@ function knownZone(zone) {
 /**
  * db, clock, log: as for createSubmissionHandler. google: from createGoogle, or null. origin: the app's own address, such as
  * https://example.com. about: what the app is told next to the account and its zone.
- * Gives { routes, principal }. principal(request): { accountId }, or null if nobody is signed in or the app names another account.
+ * deletion: from createDeletion. Gives { routes, principal }. principal(request): { accountId }; it refuses if nobody is signed in or the app names another account.
  */
-export function createSignIn({ db, clock, google, origin, settings, log, about = {}, newId = () => crypto.randomUUID() }) {
+export function createSignIn({ db, clock, google, deletion, origin, settings, log, about = {}, newId = () => crypto.randomUUID() }) {
   const { SIGN_IN_LASTS, SIGN_UP_LASTS, TERMS_VERSION, MAX_BODY_BYTES } = check(settings);
 
   // The 18+ screen names the sign-up that it is about, or one left open in a tab would answer for the next new person. The name
@@ -78,10 +78,18 @@ export function createSignIn({ db, clock, google, origin, settings, log, about =
     return session;
   }
 
+  /** For a request that opens no account. If the one that it names is being deleted or is gone, that is said: the name signs nobody in. */
+  async function refuseSignedOut(request) {
+    const name = request.headers.get('x-account');
+    const standing = name ? await deletion.standing(name) : null;
+    throw new SubmissionError(standing === 'DELETED' ? 'ACCOUNT_DELETED' : standing ? 'ACCOUNT_DELETING' : 'UNAUTHENTICATED');
+  }
+
   /** A route that a person comes to with their browser. work gives [screen or address, cookies]. The screens are fixed names of the app. */
   const visit = (event, work) => async (request) => {
     let outcome = 'DONE';
-    const [to, cookies] = await work(request).catch((error) => {
+    const [to, cookies] = await work(request).catch((fault) => {
+      const error = fault.message === 'ACCOUNT_DELETING' ? new NotSignedIn('deleting') : fault; // the deletion has just started
       const why = error instanceof NotSignedIn ? error.why : 'failed';
       outcome = error instanceof NotSignedIn ? why.toUpperCase() : 'INTERNAL';
       return [`/#signin.${why}`, why === 'unavailable' ? [] : [dropCookie('sign-in')]];
@@ -99,6 +107,7 @@ export function createSignIn({ db, clock, google, origin, settings, log, about =
 
   const start = visit('sign-in', async () => {
     if (!google) throw new NotSignedIn('unavailable');
+    await deletion.goOnAll(); // also for everybody, and it stops nobody's sign-in
     const now = clock();
     await db.batch(removeEnded(now));
     const { url, attempt } = await google.start();
@@ -114,7 +123,11 @@ export function createSignIn({ db, clock, google, origin, settings, log, about =
     if (!(Number(until) > now)) throw new NotSignedIn('late');
     const sub = await google.finish(new URL(request.url).searchParams, { state, nonce, verifier });
 
-    const [known] = await db.all('SELECT account_id FROM sign_in_identities WHERE sub = ?', sub);
+    const [known] = await db.all('SELECT account_id, state FROM sign_in_identities JOIN accounts ON id = account_id WHERE sub = ?', sub);
+    if (known?.state === 'DELETING') {
+      await deletion.tryToGoOn(known.account_id);
+      throw new NotSignedIn('deleting');
+    }
     const token = newToken();
     const hash = await hashToken(token);
     // Whoever was signed in on this browser before is signed out, also if the next person is new.
@@ -178,8 +191,7 @@ export function createSignIn({ db, clock, google, origin, settings, log, about =
   // The app asks this when it is opened, which renews the session.
   const whoAmI = respond('session', log, async (request) => {
     const now = clock();
-    const session = await findSession(request, now);
-    need(session, 'UNAUTHENTICATED');
+    const session = await findSession(request, now) ?? await refuseSignedOut(request);
     const [today, , ends] = daysFrom(now);
     const renew = session.renewed_day < today;
     if (renew) await db.batch([['UPDATE sessions SET renewed_day = ?, ends_day = ? WHERE token_hash = ?', today, ends, session.hash]]);
@@ -193,10 +205,17 @@ export function createSignIn({ db, clock, google, origin, settings, log, about =
   });
 
   const signOutEverywhere = change('sign-out-everywhere', async (request) => {
-    const session = await namedSession(request);
-    need(session, 'UNAUTHENTICATED');
+    const session = await namedSession(request) ?? await refuseSignedOut(request);
     await db.batch([['DELETE FROM sessions WHERE account_id = ?', session.id]]);
     return { status: 200, outcome: 'SIGNED_OUT', body: {}, cookies: [dropCookie('session')] };
+  });
+
+  // Whoever holds an open session can do this. The first step can't be taken back; the rest is gone on with if it stops here.
+  const deleteAccount = change('delete-account', async (request) => {
+    const { id } = await namedSession(request) ?? await refuseSignedOut(request);
+    await deletion.begin(id);
+    need(await deletion.tryToGoOn(id) === 'DELETED', 'ACCOUNT_DELETING');
+    return { status: 200, outcome: 'DELETED', body: {}, cookies: [dropCookie('session')] };
   });
 
   return {
@@ -208,10 +227,11 @@ export function createSignIn({ db, clock, google, origin, settings, log, about =
       'GET /v1/session': whoAmI,
       'POST /v1/sign-out': signOut,
       'POST /v1/sign-out/everywhere': signOutEverywhere,
+      'POST /v1/me/delete': deleteAccount,
     },
     async principal(request) {
       const session = await findSession(request, clock());
-      return session && names(request, session) ? { accountId: session.id } : null;
+      return session && names(request, session) ? { accountId: session.id } : refuseSignedOut(request);
     },
   };
 }

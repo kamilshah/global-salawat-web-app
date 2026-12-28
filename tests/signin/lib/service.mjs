@@ -6,7 +6,8 @@ import { migrate } from '../../../src/db/migrate.mjs';
 import { CLIENT, startMadeUpGoogle } from '../../../src/local/made-up-google.mjs';
 import { createGoogle } from '../../../src/signin/google.mjs';
 import { createSignIn } from '../../../src/signin/handler.mjs';
-import { MIGRATIONS } from '../../db/lib/database.mjs';
+import { createDeletion } from '../../../src/deletion/steps.mjs';
+import { JOURNAL_MIGRATIONS, MIGRATIONS } from '../../db/lib/database.mjs';
 
 export const NOW = Date.now(); // the ID token is checked against the clock of the machine
 export const MINUTE = 60_000;
@@ -15,20 +16,22 @@ export const ORIGIN = 'https://example.com';
 export const TEST_SETTINGS = { SIGN_IN_LASTS: 10 * MINUTE, SIGN_UP_LASTS: 15 * MINUTE, TERMS_VERSION: 'made-up-1', MAX_BODY_BYTES: 1000 };
 const TABLES = ['accounts', 'sign_in_identities', 'adult_confirmations', 'sessions', 'started_sign_ups'];
 
-export function openDatabase(path = ':memory:') {
+export function openDatabase(path = ':memory:', migrations = MIGRATIONS) {
   const sqlite = new DatabaseSync(path);
   sqlite.exec('PRAGMA busy_timeout = 0');
-  migrate(sqlite, MIGRATIONS);
+  migrate(sqlite, migrations);
   return sqlite;
 }
 
-export async function service(t, { sqlite = openDatabase(), wrap = (db) => db, google, settings = {}, create = createSignIn, ...more } = {}) {
+export async function service(t, { sqlite = openDatabase(), journal = openDatabase(':memory:', JOURNAL_MIGRATIONS), wrap = (db) => db, google, settings = {}, create = createSignIn, ...more } = {}) {
   const clock = { now: NOW };
   const logs = [];
   const madeUp = await startMadeUpGoogle({ redirectUri: `${ORIGIN}/v1/sign-in/return` });
   t.after(madeUp.close);
+  const [db, log] = [wrap(localDatabase(sqlite), 'main'), (entry) => logs.push(entry)];
+  const deletion = createDeletion({ db, journal: wrap(localDatabase(journal), 'journal'), clock: () => clock.now, log, rows: 2 });
   const { routes, principal } = create({
-    db: wrap(localDatabase(sqlite)), clock: () => clock.now, origin: ORIGIN, log: (entry) => logs.push(entry), settings: { ...TEST_SETTINGS, ...settings },
+    db, deletion, clock: () => clock.now, origin: ORIGIN, log, settings: { ...TEST_SETTINGS, ...settings },
     google: google === undefined ? createGoogle({ ...CLIENT, redirectUri: `${ORIGIN}/v1/sign-in/return`, madeUp: madeUp.url }) : google,
     about: { test: true }, ...more,
   });
@@ -78,12 +81,12 @@ export async function service(t, { sqlite = openDatabase(), wrap = (db) => db, g
     /** The account that the cookies of this browser open, whichever it is, or null. */
     async function signedInAs() {
       for (const { ref } of rows().accounts) {
-        const found = await principal(new Request(ORIGIN, { headers: { cookie: cookies(), 'x-account': ref } }));
+        const found = await principal(new Request(ORIGIN, { headers: { cookie: cookies(), 'x-account': ref } })).catch(() => null);
         if (found) return found;
       }
       return null;
     }
     return { jar, cookies, ask, atGoogle, comeBack, choose, agree, tooYoung, leaveOpen, signIn, principal: signedInAs };
   }
-  return { sqlite, clock, logs, madeUp, routes, rows, browser };
+  return { sqlite, journal, deletion, clock, logs, madeUp, routes, rows, browser };
 }

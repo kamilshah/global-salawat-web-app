@@ -14,8 +14,9 @@ const INSERT_KEY = `INSERT INTO operation_keys (account_id, op_id, payload_hash,
 /** The signed-in account, as { id, zone }. */
 export async function signedIn(db, principal, request) {
   const accountId = (await principal(request))?.accountId;
-  const [account] = accountId ? await db.all('SELECT id, zone FROM accounts WHERE id = ?', accountId) : [];
+  const [account] = accountId ? await db.all('SELECT id, zone, state FROM accounts WHERE id = ?', accountId) : [];
   if (!account) throw new SubmissionError('UNAUTHENTICATED');
+  if (account.state !== 'ACTIVE') throw new SubmissionError('ACCOUNT_DELETING'); // since the request was let in
   return account;
 }
 
@@ -46,7 +47,8 @@ export const save = (db, { accountId, op, now, config, publicId }, insert) => db
 ]);
 
 function refuse(error) {
-  const code = error instanceof SubmissionError ? error.code : error instanceof StorageBusyError ? 'STORAGE_TRANSIENT' : 'INTERNAL';
+  const code = error instanceof SubmissionError ? error.code : error instanceof StorageBusyError ? 'STORAGE_TRANSIENT'
+    : error?.message === 'ACCOUNT_DELETING' ? error.message : 'INTERNAL'; // the database refuses it, if the deletion has just started
   const { status, retryable, message } = ERRORS[code];
   // Only the fixed names raised by the database triggers are logged. Any other error text could hold details.
   const reason = code === 'INTERNAL' && /^[A-Z_]+$/.test(error?.message) ? { reason: error.message } : {};
