@@ -11,6 +11,11 @@ const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const COPIED = ['package.json', 'src', 'migrations', 'tests/db', 'tests/total', 'tests/submissions', 'tests/synthetic'];
 const PEOPLE = 'tests/total/people.test.mjs';
 const ONCE = 'each account is counted once';
+const BATCH = 'tests/total/batch.test.mjs';
+const EXACTLY = 'it publishes at exactly';
+const SLOT = 'a slot is used once';
+const BY_HAND = 'a number can’t be put in';
+const damaged = (reason) => `with something damaged nothing is published, the value stays, and the reason is told: ${reason}`;
 const ONE = 'there is one of each number';
 const OLD = 'a database that held counts before';
 
@@ -31,6 +36,50 @@ const GROUPS = [
     ['once in a period', '(SELECT last_period_id FROM account_counters WHERE account_id = NEW.account_id) IS NOT period_id', '1', ONCE],
     ['once ever', '(SELECT ever_contributed FROM account_counters WHERE account_id = NEW.account_id) = 0', '1', ONCE],
     ['only on its own account', "ever_contributed = 1\n    WHERE account_id = NEW.account_id", 'ever_contributed = 1', ONCE],
+  ]],
+  [BATCH, 'migrations/0008_public_total.sql', [
+    ['one value', 'CREATE TABLE publication_basis (\n  id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1)', 'CREATE TABLE publication_basis (\n  id INTEGER NOT NULL PRIMARY KEY', BY_HAND],
+    ['a real slot', 'slot > 0 AND ', '', BY_HAND],
+    ['the value is the rounded one', '\n      AND published_units = exact_units / step * step', '', BY_HAND],
+    ['whole or nothing', ') IS 1)', '))', BY_HAND],
+    ['made of the counters', 'WHEN NOT EXISTS (SELECT 1 FROM global_counter', 'WHEN 0 AND NOT EXISTS (SELECT 1 FROM global_counter', BY_HAND],
+  ]],
+  [BATCH, 'src/total/batch.mjs', [
+    ['rounded down', "slot, step) AS (SELECT CAST(? AS INTEGER), CAST(? AS INTEGER))", "slot, step) AS (SELECT CAST(? AS INTEGER), ?)", 'the value is the exact'],
+    ['a missing basis', 'b.id IS NULL OR ', '', damaged('COUNTER')],
+    ['a missing period', 'p.id IS NULL OR ', '', damaged('COUNTER')],
+    ['a missing number ever', 't.id IS NULL OR ', '', damaged('COUNTER')],
+    ['a missing total', ' OR g.id IS NULL', '', damaged('COUNTER')],
+    ['a missing note of the last batch', "if (!last) return tell('FAULT', 'COUNTER_MISSING');", "if (!last) return tell('NOT_YET');", damaged('COUNTER')],
+    ['what is kept', 'm.kept = g.i AND ', '', damaged('MONTHS')],
+    ['what was accepted', 'm.accepted = g.i AND ', '', damaged('MONTHS')],
+    ['what was added', 'm.gross = g.g AND ', '', damaged('MONTHS')],
+    ['what was corrected', ' AND m.corrected = g.c', '', damaged('MONTHS')],
+    ['part of a basis', 'coalesce(b.slot, b.gross_added_units, b.corrected_units, b.exact_units, b.published_units, b.step) IS NOT NULL', 'b.slot IS NOT NULL', damaged('VALUE')],
+    ['missing is a fault', 'g.c >= b.corrected_units) IS NOT 1', 'g.c >= b.corrected_units) = 0', damaged('VALUE')],
+    ['the exact total of the basis', 'b.exact_units = b.gross_added_units - b.corrected_units\n        AND ', '', damaged('VALUE')],
+    ['no negative correction', 'b.corrected_units >= 0 AND ', '', damaged('VALUE')],
+    ['no negative value', 'b.published_units >= 0 AND ', '', damaged('VALUE')],
+    ['the value of the basis', ' AND b.published_units = b.exact_units / b.step * b.step', '', damaged('VALUE')],
+    ['never less added', 'g.g >= b.gross_added_units AND ', '', damaged('VALUE')],
+    ['never less corrected', ' AND g.c >= b.corrected_units)', ')', damaged('VALUE')],
+    ['the number of the period', "      WHEN p.n < (SELECT count(*) FROM account_counters WHERE last_period_id >= p.period_id) THEN 'PERIOD_TOO_LOW'\n", '', damaged('PERIOD')],
+    ['a period that went back', 'last_period_id >= p.period_id', 'last_period_id = p.period_id', damaged('PERIOD')],
+    ['enough people now', 'p.n >= s.min_n AND ', '', EXACTLY],
+    ['not one too many now', 'p.n >= s.min_n', 'p.n > s.min_n', EXACTLY],
+    ['enough people ever', 't.n >= s.min_ever AND ', '', EXACTLY],
+    ['not one too many ever', 't.n >= s.min_ever', 't.n > s.min_ever', EXACTLY],
+    ['enough difference', ' AND abs(g.i / s.step * s.step - coalesce(b.published_units, 0)) >= s.min_delta', '', EXACTLY],
+    ['a first value too', 'coalesce(b.published_units, 0)', 'coalesce(b.published_units, -1000)', EXACTLY],
+    ['down too', 'abs(g.i / s.step * s.step - coalesce(b.published_units, 0))', '(g.i / s.step * s.step - coalesce(b.published_units, 0))', 'the difference is measured'],
+    ['a slot once', 'WHERE last_slot < (SELECT slot FROM s)`', '`', SLOT],
+    ['only its own work', "WHERE run = ? AND outcome = 'PUBLISHED'", "WHERE ? <> '' AND outcome = 'PUBLISHED'", SLOT],
+    ['a new period', 'period_id = period_id + 1, n = 0', 'period_id = period_id + 1', 'the difference is measured'],
+    ['a later slot is told', "last.last_slot > slot ? 'SLOT_AHEAD' : ", '', SLOT],
+    ['one transaction', "        [NEXT_PERIOD, run],\n      ]);", "      ]);\n      await db.batch([[NEXT_PERIOD, run]]);", 'two batches at once'],
+    ['repair to the latest period', '(SELECT max(last_period_id) FROM account_counters)', 'NULL', 'after the number of the period'],
+    ['repair of what is there', ' ON CONFLICT (id) DO UPDATE SET period_id = excluded.period_id, n = excluded.n', ' ON CONFLICT DO NOTHING', 'after the number of the period'],
+    ['every value', "throw new Error(`${name} is [TBD]`)", 'continue', 'it does not start'],
   ]],
 ];
 
@@ -58,5 +107,5 @@ test('each protection of the public total has a test that fails without it', { c
 });
 
 test('the unchanged copy passes, so a failure above means the removal was noticed', async (t) => {
-  for (const file of [PEOPLE]) assert.deepEqual(await failingTests(t, file), []);
+  for (const file of [PEOPLE, BATCH, 'tests/total/history.test.mjs']) assert.deepEqual(await failingTests(t, file), []);
 });
