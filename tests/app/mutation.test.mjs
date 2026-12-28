@@ -1,0 +1,256 @@
+// Removes one protection of the app or the local server at a time, and expects the named test to fail. Synthetic data only.
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { findBrowser } from '../client/lib/chromium.mjs';
+
+const ROOT = fileURLToPath(new URL('../../', import.meta.url));
+const COPIED = ['package.json', 'vite.config.mjs', 'src', 'migrations', 'design/prototype', 'tests/app', 'tests/client/lib/chromium.mjs', 'tests/db/lib'];
+const OTHERS = 'another website open';
+const ONLY_HERE = 'it starts only on 127.0.0.1';
+const PRESS = 'a double press or a held key';
+const STORE = 'when the device cannot store';
+const MAYBE = 'it may already be counted';
+const UNREAD = 'totals that can’t be read';
+const LOST = 'a lost answer locks the entry';
+const TOLD = 'what is wrong and what was saved';
+const CHANGED = 'a number changed while';
+const FAILS = 'when the device fails while sending';
+const TRIED = 'it is tried again when';
+const NEW = 'a new person signs in';
+// test file, source file, then: what is protected, the text to replace (exactly one), the replacement, the test that must notice
+const GROUPS = [
+  ['server', 'src/local/server.mjs', [
+    ['only this computer', 'if (host !== HERE) throw', 'if (false) throw', ONLY_HERE],
+    ['never production', "if (env.NODE_ENV === 'production') throw", 'if (false) throw', ONLY_HERE],
+    ['the Host header', 'asked !== own || ', '', OTHERS],
+    ['the Origin header', ' || (origin !== undefined && origin !== `http://${own}`)', '', OTHERS],
+    ['the page policy', "connect-src 'self'", 'connect-src *', 'every answer carries the page policy'],
+  ]],
+  ...(findBrowser() ? [
+    ['home', 'src/app/useTotals.mjs', [
+      ['a failed read leaves no number', "(error) => ({ state: 'failed', ", "(error) => ({ ...shown, ", UNREAD],
+      ['read again when looked at', "if (document.visibilityState === 'visible') readAfresh();", '', 'coming back to the app'],
+      ['read again when online', "addEventListener('online', read);", '', 'coming back to the app'],
+      ['the day ends', 'setTimeout(readAfresh, untilNextDay(now, zone) + 50)', '0', 'after midnight'],
+      ['a device that slept', 'Math.abs((c - clock) - (t - timer)) > SLEPT || ', '', 'a device that slept'],
+      ['a frozen page', ' || t - timer > LOOK + SLEPT', '', 'a page that was frozen'],
+      ['not while hidden', "slept && document.visibilityState === 'visible'", 'slept', 'a hidden page'],
+      ['the newest answer', 'if (turn === latest.current) ', '', 'the old number goes'],
+      ['the old number goes', 'setShown(({ signedOut }) => ({ signedOut, ...LOADING })); return read();', 'return read();', 'the old number goes'],
+      ['asked again after a failure', "if (document.visibilityState === 'visible') read();", '', 'an answer that never comes'],
+      ['shown again by the browser', "addEventListener('pageshow', restored);", '', 'a page that the browser kept'],
+    ]],
+    ['home', 'src/app/api.mjs', [
+      ['the shape of the totals', 'if (!right) throw new Error(\'not totals\')', 'if (false) throw 0', 'totals with a wrong shape'],
+      ['no endless wait', 'signal: AbortSignal.timeout(PATIENCE)', '', 'an answer that never comes'],
+      ['nobody signed in', "if (response.status === 401 || response.status === 404) return null;", '', 'the made-up Google'],
+    ]],
+    ['home', 'src/app/Home.jsx', [['today is that of the server', 'd.date === today', 'd.date === new Date().toISOString().slice(0, 10)', 'a device clock that is']]],
+    ['count', 'src/app/api.mjs', [['no endless wait to send', ', signal: AbortSignal.timeout(SENDING)', '', 'an answer that never comes']]],
+    ['count', 'src/app/controls.jsx', [['the focus after removing is not asked for', 'keepFocus(dialog.current); return onNo();', 'return onNo();', 'if the button of the question']]],
+    ['history', 'src/app/controls.jsx', [['a double press', '(once && event.detail > 1)', 'false', 'a double press or a held key makes one correction'],
+      ['the focus after a question', ' || dialog.contains(at)', '', 'if the button of a question']]],
+    ['home', 'src/app/useScreen.mjs', [['the focus moves', 'heading.current?.focus();', '', 'the screens change the title']]],
+    ['count', 'src/app/controls.jsx', [
+      ['a held key presses once', "if (event.repeat && event.key !== 'Tab') event.preventDefault();", '', PRESS],
+      ['off does nothing, with the focus kept', 'if (off || (once', 'if ((once', 'Submit and Remove one do nothing'],
+    ]],
+    ['count', 'src/app/Count.jsx', [
+      ['one form for one number', 'form.current ??=', 'form.current =', 'a number pressed twice while the device is slow'],
+      ['an unsaved number stays in the field', 'if (!(await act(() => mine.add(value)))) return;', 'await act(() => mine.add(value));', STORE],
+      ['a new form for a changed number', 'form.current = null; ', '', CHANGED],
+      ['a number typed meanwhile stays', 'if (form.current !== mine) return;', '', CHANGED],
+      ['storing does not end the form', "setValue('');", "form.current = null; setValue('');", 'a number pressed again just after'],
+      ['a held key submits once', "if (event.key === 'Enter' && event.repeat) event.preventDefault();", '', PRESS],
+      ['what is being checked is not saved', 'view.waiting + view.checking', 'view.waiting', MAYBE],
+      ['no number when it is not saved', "{view && <span", '{<span', STORE],
+    ]],
+    ['count', 'src/app/useCounter.mjs', [
+      ['no number when sending can’t store', 'show({ view: null, notSaved: true, sending: false });', 'show({ notSaved: true, sending: false });', FAILS],
+      ['sent once it can store again', 'if (failed.current) { failed.current = false; sync(); }', '', FAILS],
+      ['the age is looked at each minute', 'setInterval(() => act((c) => c.view()), LOOK_AT_AGE)', '0', 'the reminder comes by itself'],
+      ['not saved is told', 'show({ view: null, notSaved: true });\n      return false;', 'return false;', STORE],
+      ['sent when back online', "addEventListener('online', online);", '', 'offline: it is kept'],
+      ['asked again while it stops', 'const soon = stopped && askedAgain.current;', 'const soon = false;', 'back online just as'],
+      ['tried again after the wait', 'soon || wait !== null', 'soon', 'a lost answer'],
+      ['totals are read after a save', 'if (saved.length) onSaved();', '', 'a typed number'],
+      ['looked at again', "if (document.visibilityState === 'visible') look();", '', 'too old: it says'],
+    ]],
+    ['count', 'src/app/Held.jsx', [
+      ['the words for one that may be counted', "removing.state === 'unknown'", 'false', MAYBE],
+      ['only what may be added again', 'item.canAddAgain && ', '', MAYBE],
+      ['an entry of an earlier month', ' && localDate.slice(0, 7) === month', '', MAYBE],
+      ['removing is asked first', 'onClick={() => setRemoving(item)}', 'onClick={() => done((c) => c.remove(item.opId))}', 'too old: it says'],
+      ['the focus is kept', 'heading.current.focus(); ', '', 'too old: it says'],
+    ]],
+    ['history', 'src/app/History.jsx', [
+      ['the month is that of the server', 'month(date) === month(totals.today)', 'true', 'a day that this month'],
+      ['read again with the totals', '[person.account, date, held, totals]', '[person.account, date, held]', 'a correction is asked twice'],
+      ['an entry that is being corrected', 'corrections.items?.find((i) => i.submissionId === entry.id)', 'null', LOST],
+      ['an old answer is not used', 'if (wanted) setRead(next);', 'setRead(next);', 'an old answer of a day'],
+      ['the words for a late one', "entry.late && ", "false && ", 'an entry counted in this month'],
+      ['nothing left', 'entry.units ? <Button', 'true ? <Button', 'a correction is asked twice'],
+      ['the words for last month', 'totals && month(item.date) !== month(totals.today)', 'false', 'an unanswered correction of last month'],
+      ['the day it was saved', "day === date ? '' : ", "true ? '' : ", 'an entry saved on a later day'],
+    ]],
+    ['history', 'src/app/Correct.jsx', [
+      ['no more than the limit', 'Math.min(entry.units, most)', 'entry.units', 'one correction takes off no more'],
+      ['no more than is left', 'typed <= limit', 'true', 'only a whole number from 1'],
+      ['a double press does not confirm', 'className="primary" once', 'className="primary"', 'a double press or a held key makes one correction'],
+      ['what was not started is said', 'if (Object.hasOwn(NOT_STARTED, outcome)) setError(NOT_STARTED[outcome]);', '', 'if the device can’t keep it'],
+      ['the focus after it has gone', 'if (mine.contains(document.activeElement)) focusHeading();', '', LOST],
+      ['answers go with the screen', 'useEffect(() => clear, [clear]);', '', 'a correction is asked twice'],
+    ]],
+    ['history', 'src/app/useCorrections.mjs', [
+      ['totals are read after an answer', 'if (answers.length) onAnswer();', '', 'a correction is asked twice'],
+      ['nothing old if it can’t be read', 'show({ items: null, notSaved: true });', 'show({ notSaved: true });', 'if the device can’t be read'],
+      ['one answer is shown once', 'old.answers.filter((a) => answers.every((b) => b.item.opId !== a.item.opId))', 'old.answers', 'an answer that comes twice'],
+      ['tried again on opening', '    retry();\n    const seen', '    const seen', LOST],
+      ['tried again when looked at', "if (document.visibilityState === 'visible') retry();", '', TRIED],
+      ['tried again when online', "addEventListener('online', retry);", '', TRIED],
+      ['a store of its own', "name: 'global-salawat-corrections'", "name: 'global-salawat'", 'what is held of a correction'],
+    ]],
+    ['history', 'src/app/api.mjs', [['the shape of the entries', 'if (!right) throw new Error(\'not entries\')', 'if (false) throw 0', 'entries that can’t be read']]],
+    ['history', 'src/app/useScreen.mjs', [['only a real day', ' && isDate(date)', ' && date', 'a day that this month']]],
+    ['access', 'src/app/app.css', [
+      ['text can be read in light', '--muted:#6b5b54', '--muted:#8b7b74', 'every screen in light'],
+      ['text can be read in dark', '--muted:#c5b5a7', '--muted:#6b5b54', 'every screen in dark'],
+      ['an edge can be seen', '--edge:#8c7a67', '--edge:#c9b9a6', 'every screen in light'],
+      ['small links are big enough', '.note a{color:inherit;display:inline-flex;align-items:center;min-height:44px}', '', 'every screen in light'],
+      ['buttons go on the next line', '.row{display:flex;gap:.6rem;flex-wrap:wrap;', '.row{display:flex;gap:.6rem;', 'every screen at 200%'],
+      ['the end is not covered', 'padding:1rem 1rem 7rem', 'padding:1rem', 'every screen in light'],
+      ['the focus can be seen', ':focus-visible{outline:3px solid var(--accent);outline-offset:3px}', ':focus-visible{outline:none}', 'with the keyboard alone'],
+      ['the focus is not under the navigation', 'html{scroll-padding-bottom:6rem}', '', 'with the keyboard alone'],
+      ['less motion', '@media (prefers-reduced-motion:reduce){.tap:active{transform:none}}', '', 'a person who asks for less motion'],
+    ]],
+    ['access', 'src/app/Correct.jsx', [
+      ['an answer is told', '<div role="status">', '<div>', TOLD],
+      ['the reason belongs to the field', " aria-describedby={error ? 'off-wrong' : undefined}", '', TOLD],
+      ['the field has the focus', ' field.current.focus();', '', 'with the keyboard alone'],
+    ]],
+    ['access', 'src/app/Count.jsx', [
+      ['a wrong number is told', '<p id="units-wrong" className="error" role="alert">', '<p id="units-wrong" className="error">', TOLD],
+      ['the reason belongs to the field', " aria-describedby={wrong ? 'units-wrong' : undefined}", '', TOLD],
+      ['the field is marked', 'aria-invalid={wrong || undefined} ', '', TOLD],
+    ]],
+    ['access', 'src/app/Held.jsx', [['a save is told', '<p role="status">', '<p>', TOLD]]],
+    ['history', 'src/app/App.jsx', [
+      ['a refusal is told everywhere', "corrections.answers.some((a) => a.outcome === 'refused')", 'false', 'a refusal is told'],
+      ['a fresh screen for each day', '<Screen key={date}', '<Screen', 'an old answer of a day'],
+    ]],
+    ['home', 'src/app/App.jsx', [['the made-up Google stays out', "import mark from", "import { PEOPLE } from './people.mjs'; globalThis.made = PEOPLE;\nimport mark from", 'the made-up Google']], { 'src/app/people.mjs': "export const PEOPLE = ['Made-up person 1'];" }],
+    ['leaving', 'src/app/Account.jsx', [
+      ['it asks first', 'if (held.length) setAsking', 'if (false) setAsking', 'signing out with counts asks first'],
+      ['not over what is left', 'if (!held.length && !refused)', 'if (!refused)', 'Submit now that can’t send'],
+      ['not over a refused correction', 'if (!held.length && !refused)', 'if (!held.length)', 'a correction that is refused'],
+      ['Cancel means no', "mine !== turn.current || !document.querySelector('dialog')?.open", 'false', 'Cancel while Submit now'],
+      ['no way back once it signs out', "flushSync(() => setUnderWay('Signing you out…'));", '', 'once it signs out'],
+      ['only what was asked about is discarded', 'held.join() === asking.held.join()', 'true', 'Discard asks again'],
+      ['corrections count too', 'taken.reduce((sum, i) => sum + i.units, 0)', '0', 'the next person can discard'],
+      ['corrections are sent again', 'corrections.retry()]);', 'false]);', 'Submit now sends an unanswered'],
+      ['corrections are discarded', 'corrections.drop()]);', 'true]);', 'Discard removes a correction too'],
+      ['a device that can’t be read', 'view && taken ? inWords(view, taken) : [UNREADABLE]', 'inWords(view ?? {}, taken ?? [])', 'if the device can’t be read'],
+      ['Discard asks again', "setAsking({ ...asking, question: 'discard' });", 'run(() => leave(asking.everywhere, discard));', 'Discard asks once more'],
+    ]],
+    ['leaving', 'src/app/controls.jsx', [
+      ['Cancel does nothing then', 'off={Boolean(underWay)} ', '', 'once it signs out'],
+      ['closed all the same', 'if (underWay) return dialog.current.showModal();', '', 'once it signs out'],
+    ]],
+    ['leaving', 'src/app/App.jsx', [
+      ['discarded only once signed out', 'if (now === undefined || now?', "if (now === undefined) { await discard(); return false; }\n    if (now?", 'Discard while the server'],
+      ['signed out in the middle is told', '{signedOut && <Problem>', '{false && <Problem>', 'signed out in the middle'],
+      ['sent after signing in again', 'if (was.current && !signedOut) { sync(); retry(); }', '', 'signed in again in another tab'],
+      ['asked at once', 'if (asked) read();', '', 'signed out while sending'],
+      ['a device that can’t discard is told', '(await discard()) ? ', '(await discard(), true) ? ', 'if the device can’t discard'],
+    ]],
+    ['leaving', 'src/app/Home.jsx', [['it doesn’t move under a finger', '<OtherAccounts account={person.account} />\n      <Totals zone={person.zone} {...totals} />', '<Totals zone={person.zone} {...totals} />\n      <OtherAccounts account={person.account} />', 'what another account left']]],
+    ['leaving', 'src/app/OtherAccounts.jsx', [
+      ['corrections of others too', ", indexedDbStore({ name: 'global-salawat-corrections' })]", ']', 'the next person can discard'],
+      ['no silent failure', 'setThere(!done); setFailed(!done);', 'setThere(false);', 'if the device can’t discard'],
+    ]],
+    ['everybody', 'src/app/SignedOut.jsx', [
+      ['the reason belongs to the field', ", 'aria-describedby': `${name}-wrong`", '', 'what is wrong is told'],
+      ['a wrong field is told', 'className="error" role="alert"', 'className="error"', 'what is wrong is told'],
+      ['a sign-out is told', '<p className="note" role="status">', '<p className="note">', 'what is wrong is told'],
+      ['the zone has a name', '<label htmlFor="zone">', '<label>', 'every screen in light'],
+    ]],
+    ['everybody', 'src/app/controls.jsx', [['a problem is told', '<p className="note warn" role="alert">', '<p className="note warn">', 'what is wrong is told']]],
+    ['everybody', 'src/app/app.css', [
+      ['the menu wraps', 'display:flex;flex-wrap:wrap;', 'display:flex;', 'every screen at 200%'],
+      ['the size of the tick-box line', 'font-weight:400;min-height:48px}', 'font-weight:400}', 'every screen on a wide'],
+    ]],
+    ['everybody', 'src/signin/handler.mjs', [['a count is only for the account it names', 'session && names(request, session) ?', 'session ?', 'two people in two tabs']]],
+    ['signin', 'src/app/SignedOut.jsx', [
+      ['the box must be ticked', "adult: !adult && 'Tick", "adult: false && 'Tick", NEW],
+      ['the box starts empty', 'useState(false)', 'useState(true)', NEW],
+      ['a zone must be chosen', "zone: !zone && 'Choose", "zone: false && 'Choose", 'if the device has no time zone'],
+      ['a lost yes is still a yes', "await onSignedIn(answer === 'DONE', await accountOf(name))", "answer === 'DONE' ? await onSignedIn(true) : 'nobody'", 'a lost answer to Continue'],
+      ['under 18 is told only once it is true', "await stopSignUp(name); return 'STOPPED';", "stopSignUp(name).catch(() => {}); return 'STOPPED';", 'someone under 18'],
+      ['pressing again works', 'busy.current = false;', '', 'Continue that reaches nothing'],
+      ['only words of the app', "Object.hasOwn(WHY, why ?? '')", 'why', 'each way that signing in'],
+    ]],
+    ['signin', 'src/app/App.jsx', [
+      ['a lost sign-out is still one', 'await readSession().catch(() => undefined)', 'undefined', 'a lost answer to Sign out'],
+      ['still signed in is told', 'now === undefined || now?.account', 'now?.account', 'signing out while'],
+      ['somebody else is not signed out', 'return enter(now, `${now ? ', 'return enter(null, `${now ? ', 'if somebody else has signed in'],
+      ['not into the account of another', "if (!done && person.account !== own) return 'other';", '', 'Continue never puts'],
+      ['other devices are not said to be out', 'everywhere && !done ?', 'false ?', 'Sign out on all devices, when'],
+      ['the focus moves', 'pressed.current = true;\n    keepLast', 'keepLast', NEW],
+    ]],
+    ['signin', 'src/app/App.jsx', [['a fresh start for another person', 'key={session.person.account} ', '', 'if somebody else has signed in']]],
+    ['deleting', 'src/app/Delete.jsx', [
+      ['the tick', "if (!sure) return setWrong('Tick the box if you want to delete your account.');", '', 'the screen says'],
+      ['the tick starts empty', 'useState(false);\n  const [wrong', 'useState(true);\n  const [wrong', 'the screen says'],
+      ['only online', 'off={busy || offline}', 'off={busy}', 'offline it'],
+    ]],
+    ['deleting', 'src/app/App.jsx', [
+      ['counts go only once it is deleted', 'const cleared = deleted && await', 'const cleared = await', 'while it can’t be finished'],
+      ['counts go', 'const cleared = deleted && await clearDevice(account);', 'const cleared = deleted;', 'a person deletes'],
+      ['tried again on a device that failed', 'if (cleared) keepLast(null);', 'keepLast(null);', 'if the device can’t'],
+      ['the device knows whose it was', 'const last = lastAccount();', 'const last = null;', 'another device that was closed'],
+      ['signing out forgets it', 'keepLast(person?.account);', '', 'counts kept at signing out'],
+      ['told while it is open', "useEffect(() => { if (ended) onEnded(person.account, ended === 'deleted'); }, [ended, onEnded, person.account]);", '', 'another device is told'],
+      ['only what the server says', "if (!(error instanceof EndedError)) return", 'if (false) return', 'an answer that does not come'],
+      ['still there is told', "if (now?.account === account) return 'Your account has not been deleted. Please try again.';", '', 'an answer that does not come'],
+    ]],
+    ['deleting', 'src/client/answer.mjs', [['the code of the server', " && body?.code === 'ACCOUNT_DELETED'", '', 'an answer that does not come']]],
+    ['signin', 'src/app/api.mjs', [['sign out names the account', "'/v1/sign-out', {}, naming(account)", "'/v1/sign-out', {}", NEW]]],
+  ] : []),
+];
+
+function failingTests(t, file, target, edit, only = {}, more = {}) {
+  const dir = mkdtempSync(join(tmpdir(), 'app-mutant-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  for (const path of COPIED) cpSync(join(ROOT, path), join(dir, path), { recursive: true });
+  symlinkSync(join(ROOT, 'node_modules'), join(dir, 'node_modules'));
+  for (const [path, text] of Object.entries(more)) writeFileSync(join(dir, path), text);
+  writeFileSync(join(dir, target), edit(readFileSync(join(dir, target), 'utf8')));
+  const { NODE_TEST_CONTEXT, ...inherited } = process.env;
+  const env = { ...inherited, ...only };
+  return new Promise((resolve) => {
+    execFile(process.execPath, ['--no-warnings', '--test', '--test-reporter=tap', `tests/app/${file}.test.mjs`], { cwd: dir, env, timeout: 90_000, maxBuffer: 1e8 }, (_error, stdout) => {
+      if (!only.APP_TEST_ONLY) for (const [why] of stdout.matchAll(/^\s*error: .*\n(?:.*\n){1,20}/gm)) t.diagnostic(why); // here nothing should fail, so say why
+      resolve([...stdout.matchAll(/^\s*not ok \d+ - (.*)$/gm)].map((m) => m[1]));
+    });
+  });
+}
+
+test('each protection of the app and the local server has a test that fails without it', { concurrency: 3 }, async (t) => {
+  await Promise.all(GROUPS.flatMap(([file, target, list, more = {}]) => list.map(([name, text, replacement, expected]) => t.test(`${expected} | ${name}`, async (t) => {
+    const failed = await failingTests(t, file, target, (source) => {
+      assert.equal(source.split(text).length, 2, `expected exactly one: ${text}`);
+      return source.replace(text, () => replacement);
+    }, { APP_TEST_ONLY: expected, APP_TEST_PATIENCE: '4000' }, more);
+    assert.ok(failed.some((title) => title.startsWith(expected)), `"${expected}" still passes; failed: ${failed.join('; ') || 'none'}`);
+  }))));
+});
+
+test('the unchanged copy passes, so a failure above means the removal was noticed', async (t) => {
+  assert.deepEqual(await failingTests(t, 'server', 'src/app/app.css', (source) => source), []);
+  if (findBrowser()) for (const file of ['home', 'count', 'history', 'access', 'signin', 'leaving', 'everybody', 'deleting']) assert.deepEqual(await failingTests(t, file, 'src/app/app.css', (source) => source), []);
+});

@@ -5,9 +5,19 @@
   "type": "module",
   "engines": { "node": ">=22.16.0" },
   "scripts": {
+    "build": "vite build",
+    "start": "vite build && node src/local/start.mjs",
     "test": "node --test",
     "docs:check": "node scripts/docs-check.mjs",
     "privacy:scan": "node scripts/privacy-scan.mjs",
     "check": "npm test && npm run docs:check && npm run privacy:scan"
+  },
+  "dependencies": {
+    "oauth4webapi": "3.8.9",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "vite": "8.4.6"
   }
 }

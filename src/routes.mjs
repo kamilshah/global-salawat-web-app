@@ -1,0 +1,30 @@
+// Every route of the server, with real sign-in, and one rule for all that change something: only from the app's own page.
+// No rate limit yet, so nothing here may be exposed to a network.
+import { isFromTheApp } from './signin/from-the-app.mjs';
+import { createSignIn } from './signin/handler.mjs';
+import { respond } from './submissions/accept.mjs';
+import { createCorrectionHandler } from './submissions/correct.mjs';
+import { SubmissionError } from './submissions/errors.mjs';
+import { createSubmissionHandler } from './submissions/handler.mjs';
+import { createEntriesHandler, createTotalsHandler } from './submissions/read.mjs';
+
+/** countSettings: see submissions/config.mjs. The rest is as for createSignIn. Gives { routes, principal }, routes as { 'GET /path': handler }. */
+export function createRoutes({ countSettings, ...signIn }) {
+  const { db, clock, log, origin } = signIn;
+  const { routes, principal } = createSignIn(signIn);
+  const services = { db, clock, log, principal, settings: countSettings };
+  const change = (event, handle) => {
+    const refuse = respond(event, log, async () => { throw new SubmissionError('NOT_FROM_THE_APP'); });
+    return async (request) => (isFromTheApp(request, origin) ? handle(request) : refuse(request));
+  };
+  return {
+    principal,
+    routes: {
+      ...routes,
+      'POST /v1/submissions': change('submission', createSubmissionHandler(services)),
+      'POST /v1/corrections': change('correction', createCorrectionHandler(services)),
+      'GET /v1/me/totals': createTotalsHandler(services),
+      'GET /v1/me/entries': createEntriesHandler(services),
+    },
+  };
+}

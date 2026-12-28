@@ -1,0 +1,57 @@
+import { useEffect, useState } from 'react';
+import { UNREADABLE, inWords } from './Account.jsx';
+import { Button, focusHeading } from './controls.jsx';
+
+/** onDelete(): asks for it, and shows how it ended. If the account is still there, it gives why. */
+export function DeleteAccount({ device, corrections, onDelete }) {
+  const [sure, setSure] = useState(false);
+  const [wrong, setWrong] = useState('');
+  const [busy, setBusy] = useState(false);
+  const offline = device.stopped === 'offline';
+  const held = device.notSaved || corrections.notSaved ? [UNREADABLE] : device.view && corrections.items ? inWords(device.view, corrections.items) : [];
+  const go = async () => {
+    if (!sure) return setWrong('Tick the box if you want to delete your account.');
+    setBusy(true);
+    setWrong('');
+    const why = await onDelete();
+    setBusy(false);
+    return setWrong(why);
+  };
+  return (
+    <>
+      <p><a className="back" href="#account">Back to Account</a></p>
+      <p>This permanently removes your account, your history and your lifetime total. It can’t be undone.</p>
+      <p>What you have counted stays in the total of everybody, without your account.</p>
+      {held.length > 0 && <div className="note warn"><strong>On this device, and lost if you delete your account:</strong><ul>{held.map((words) => <li key={words}>{words}</li>)}</ul></div>}
+      <label className="check"><input type="checkbox" checked={sure} onChange={(event) => setSure(event.target.checked)} {...(wrong && !sure && { 'aria-invalid': true, 'aria-describedby': 'delete-wrong' })} /><span>I understand that this can’t be undone.</span></label>
+      {wrong && <p id="delete-wrong" className="error" role="alert">{wrong}</p>}
+      <div className="row"><Button className="danger wide" off={busy || offline} once onClick={go}>Delete my account</Button></div>
+      {busy && <p role="status">Deleting your account…</p>}
+      {offline && <p>You need to be online to delete your account.</p>}
+    </>
+  );
+}
+
+/** Instead of every other screen, once the server has said that the account is being deleted or is gone. */
+export function Ended({ deleted, cleared, onCheck, onLeave }) {
+  const title = deleted ? 'Account deleted' : 'Deletion in progress';
+  useEffect(() => { document.title = `${title} · Global Salawat`; focusHeading(); }, [title]);
+  return (
+    <main>
+      <h1 tabIndex={-1}>{title}</h1>
+      {deleted ? (
+        <>
+          <p>Your account, your history and your lifetime total are gone. What you had counted stays in the total of everybody, without your account.</p>
+          <p>{cleared ? 'This device keeps nothing of it. Copies in backups expire later.' : 'This device couldn’t remove what it still had of it. It tries again when you next open the app.'}</p>
+          <Button onClick={onLeave}>Back to the start</Button>
+        </>
+      ) : (
+        <>
+          <p>Your account is being deleted, and you are signed out. This is not finished yet, but you don’t have to wait for it.</p>
+          <p>What is on this device stays here until it is finished. It can’t be submitted any more.</p>
+          <div className="row"><Button onClick={onCheck}>Check again</Button><a className="button" href="/v1/sign-in">Use another account</a></div>
+        </>
+      )}
+    </main>
+  );
+}

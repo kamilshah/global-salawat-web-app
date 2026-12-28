@@ -1,0 +1,106 @@
+# A link on Cloudflare Pages for each proposed change of the clickable prototype, and a steady one for main (Owner decision S-4).
+# How it works, how to switch it off and what the Owner sets up: docs/engineering/PREVIEWS.md.
+# Started by CI or a push, GitHub runs main's copy of this file. The files of a pull request are only data here: nothing of it is
+# installed, built or run. The key is in the environment "preview", which only main may use.
+name: Preview
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+  push:
+    branches: [main]
+    paths: ['design/prototype/**']
+  workflow_dispatch:
+
+permissions: {}
+
+# A newer run replaces an older one of the same branch. The repository is in the name, so that a fork can't stop the run of others.
+concurrency:
+  group: preview-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: true
+
+jobs:
+  which:
+    name: which commit
+    if: vars.PREVIEW_ENABLED == 'true' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      sha: ${{ steps.which.outputs.sha }}
+      alias: ${{ steps.which.outputs.alias }}
+      pr: ${{ steps.which.outputs.pr }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - id: which
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/preview-site.mjs which
+
+  upload:
+    name: upload
+    needs: which
+    if: needs.which.outputs.sha != '' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: preview
+    permissions:
+      contents: read
+    outputs:
+      address: ${{ steps.upload.outputs.address }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Data only.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.which.outputs.sha }}
+          path: proposed
+          persist-credentials: false
+          sparse-checkout: /design/prototype/
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - run: node scripts/preview-site.mjs prepare proposed . "$RUNNER_TEMP/site"
+      - run: npm ci --prefix tools/deploy --ignore-scripts --no-audit --no-fund
+      - id: upload
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PREVIEW_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          ALIAS: ${{ needs.which.outputs.alias }}
+          SHA: ${{ needs.which.outputs.sha }}
+        run: node scripts/preview-site.mjs upload "$RUNNER_TEMP/site" tools/deploy/node_modules/.bin/wrangler
+
+  post:
+    name: post the link
+    needs: [which, upload]
+    if: needs.which.outputs.pr != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      # One comment for each pull request, changed by the next upload.
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ needs.which.outputs.pr }}
+          SHA: ${{ needs.which.outputs.sha }}
+          ADDRESS: ${{ needs.upload.outputs.address }}
+        run: |
+          set -euo pipefail
+          mark='<!-- prototype-preview -->'
+          body="$(printf '%s\n**Preview of the prototype:** %s\n\nMade-up data only. From commit %s.' "$mark" "$ADDRESS" "$SHA")"
+          comments="repos/$GITHUB_REPOSITORY/issues/$PR/comments"
+          id="$(gh api --paginate "$comments?per_page=100" --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$mark\"))) | .id" | head -n 1)"
+          if [ -n "$id" ]; then gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -f body="$body" --silent
+          else gh api -X POST "$comments" -f body="$body" --silent; fi

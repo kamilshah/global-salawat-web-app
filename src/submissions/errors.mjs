@@ -1,0 +1,27 @@
+// The answers a submission or correction can be refused with. OP_* names, MONTH_CLOSED and LIMIT_EXCEEDED are on the ADR-002 interface sheet.
+// Proposed, sheet bump pending: VALIDATION_FAILED, UNAUTHENTICATED, SIGN_UP_ENDED, NOT_FROM_THE_APP, NOT_FOUND, ACCOUNT_DELETING, ACCOUNT_DELETED, STORAGE_TRANSIENT, INTERNAL, and every status except 409, 401 and 500.
+export const ERRORS = Object.freeze({
+  VALIDATION_FAILED: { status: 400, retryable: false, message: 'The request is not valid.' },
+  UNAUTHENTICATED: { status: 401, retryable: false, message: 'Sign in first.' },
+  SIGN_UP_ENDED: { status: 401, retryable: false, message: 'This took too long, or is already done. Sign in again.' },
+  NOT_FROM_THE_APP: { status: 403, retryable: false, message: 'This did not come from the app.' },
+  NOT_FOUND: { status: 404, retryable: false, message: 'There is no such submission.' },
+  OP_CONFLICT: { status: 409, retryable: false, message: 'This was already sent with different details.' },
+  ACCOUNT_DELETING: { status: 409, retryable: true, message: 'This account is being deleted.' },
+  ACCOUNT_DELETED: { status: 410, retryable: false, message: 'This account is deleted.' },
+  MONTH_CLOSED: { status: 409, retryable: false, message: 'This month can no longer be changed.' },
+  // Permanent here, although the sheet lets it be retried for caps (#96).
+  LIMIT_EXCEEDED: { status: 422, retryable: false, message: 'This is more than is left.' },
+  OP_TOO_OLD: { status: 422, retryable: false, message: 'This submission is too old to accept.' },
+  OP_INVALID_TIME: { status: 422, retryable: false, message: 'The times in this submission do not agree.' },
+  // Retryable, so a client never drops a count because of a server fault. Sending the same op again cannot count it twice while its key is live.
+  INTERNAL: { status: 500, retryable: true, message: 'Something went wrong. Please try again.' },
+  STORAGE_TRANSIENT: { status: 503, retryable: true, message: 'The service is busy. Please try again.' },
+});
+
+export class SubmissionError extends Error {
+  constructor(code) {
+    super(code);
+    this.code = code;
+  }
+}

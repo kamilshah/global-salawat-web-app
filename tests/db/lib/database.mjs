@@ -5,6 +5,7 @@ import { migrate, readMigrations } from '../../../src/db/migrate.mjs';
 
 // The mutation test points this at a copy of the migrations with one protection removed.
 export const MIGRATIONS = readMigrations(process.env.TEST_MIGRATIONS_DIR ?? fileURLToPath(new URL('../../../migrations/', import.meta.url)));
+export const JOURNAL_MIGRATIONS = readMigrations(fileURLToPath(new URL('../../../migrations/journal/', import.meta.url)));
 
 export function open(migrations = MIGRATIONS) {
   const db = new DatabaseSync(':memory:');
@@ -28,3 +29,13 @@ export const KEY = {
   account_id: 'acct-1', op_id: 'op-1', payload_hash: 'h', submission_id: 1, accepted_at: 1000,
   attributed_local_date: '2027-01-31', attributed_month: '2027-01', late_attribution: 0, expires_at: 2000,
 };
+
+export const CONFLICTS = ['', 'OR IGNORE', 'OR REPLACE', 'OR FAIL', 'OR ROLLBACK', 'OR ABORT'];
+export const TABLES = ['ledger', 'operation_keys', 'account_counters', 'global_counter', 'month_totals', 'ledger_high_water'];
+
+/** Every stored row, for before and after comparisons. Integers too large for a number come back as BigInt. */
+export const dump = (db) => Object.fromEntries(TABLES.map((t) => {
+  const all = db.prepare(`SELECT * FROM ${t}`);
+  all.setReadBigInts(true);
+  return [t, all.all().map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, Number.isSafeInteger(Number(v)) && typeof v === 'bigint' ? Number(v) : v])))];
+}));

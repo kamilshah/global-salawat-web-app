@@ -36,15 +36,19 @@ Everything about the application. In particular, known gaps reported in [issue 2
 
 ## Run it locally
 
-You need Node.js 22.16 or later (see `.nvmrc`). The scripts and tests need no packages.
+You need Node.js 22.16 or later (see `.nvmrc`). The screens need three packages (React and Vite), which `npm ci` installs. Some tests open pages in Chrome or Chromium: they use the one on your machine (or `CHROME_BIN`) and are skipped if there is none, except in CI.
 
 ```bash
 git clone https://github.com/kamilshah/global-salawat-web-app
 cd global-salawat-web-app
+npm ci --ignore-scripts
 npm run check
+npm start             # the app so far, at http://127.0.0.1:4173
 ```
 
-The application prototype is not on `main`. To look at it, check out the branch `claude/small-test` and read its setup guide, [TEST-SETUP.md at commit `d15fcbd`](https://github.com/kamilshah/global-salawat-web-app/blob/d15fcbd/docs/operations/TEST-SETUP.md). It needs your own Cloudflare account and Google sign-in credentials, and signing in stores a real name and email address, so use only your own account. **Use synthetic data only. Do not enter real recitation data.**
+`npm start` runs an early version with test values for every limit. **Sign in with Google** leads to a made-up Google on your own computer, where you choose one of two made-up people; nothing is sent to the real Google. Only your own computer can open it. Use Chrome, Edge or Firefox: Safari may not keep you signed in, because the address has no HTTPS. What you count is kept in the folder `.local/`; delete it to start again. **Use made-up data only.**
+
+An older test application is not on `main` and is no longer developed. To look at it, check out the branch `claude/small-test` and read its setup guide, [TEST-SETUP.md at commit `d15fcbd`](https://github.com/kamilshah/global-salawat-web-app/blob/d15fcbd/docs/operations/TEST-SETUP.md). It needs your own Cloudflare account and Google sign-in credentials, and signing in stores a real name and email address, so use only your own account. **Use synthetic data only. Do not enter real recitation data.**
 
 ## Run the tests
 
@@ -75,7 +79,7 @@ Two project rules apply to everyone:
 | Path | Purpose |
 |---|---|
 | `AGENTS.md`, `CLAUDE.md` | Instructions for AI agents |
-| `docs/engineering/` | Operating model, Builder and Checker contracts, open-source-first |
+| `docs/engineering/` | Operating model, Builder and Checker contracts, open-source-first, [previews of the prototype](docs/engineering/PREVIEWS.md) |
 | `docs/governance/DECISIONS.md` | Append-only decision log (see its status in the audit) |
 | `docs/adr/` | Architecture decision records |
 | `docs/audit/` | Open-source readiness audit |
@@ -83,6 +87,8 @@ Two project rules apply to everyone:
 | `.github/` | PR and issue templates, CI, Dependabot, branch ruleset file |
 | `scripts/` | Privacy scan, docs check, CI change detection, repository setup |
 | `src/db/` | Migration runner for a local SQLite database |
+| `src/submissions/` | Accepting submissions and corrections, and reading own totals and entries (in progress; nothing serves it yet) |
 | `migrations/` | Database tables and rules for counting (local SQLite only so far) |
+| `src/client/` | Keeping counts on the device until they are saved (in progress; no screens yet) |
 
 The privacy scan's postcode and address patterns are for the UK. Change `scripts/lib/privacy-patterns.mjs` if the project needs something else.

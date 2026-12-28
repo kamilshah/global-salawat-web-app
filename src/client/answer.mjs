@@ -1,0 +1,25 @@
+// What the server's answer to one attempt means (#101 scope 4). A status alone is never trusted: public Wi-Fi pages and
+// proxies answer too. So only a complete body counts as saved, and only the server's own code as refused.
+const REFUSED = { 400: 'VALIDATION_FAILED', 409: 'OP_CONFLICT', 422: 'OP_INVALID_TIME' };
+
+/** The server's own word that the account is being deleted or is gone. The device keeps everything: the app then asks how it is. */
+export const isEnding = (status, body) => (status === 409 && body?.code === 'ACCOUNT_DELETING') || (status === 410 && body?.code === 'ACCOUNT_DELETED');
+
+export const isSaved = (body) => typeof body?.submission_id === 'string' && !Number.isNaN(Date.parse(body.accepted_at))
+  && /^\d{4}-\d{2}-\d{2}$/.test(body.attributed_local_date) && typeof body.late_attribution === 'boolean';
+
+/**
+ * kind: 'saved' with the body; 'refused' with the code; 'tooOld'; 'skip' (keep it, go on with the next one); 'signIn' or
+ * 'later' (keep everything and stop), the last with after: the milliseconds the server asked to wait.
+ */
+export async function readAnswer(response) {
+  const body = await response.json().catch(() => null);
+  const { status } = response;
+  if ((status === 200 || status === 201) && isSaved(body)) return { kind: 'saved', body };
+  if (status === 401 || isEnding(status, body)) return { kind: 'signIn' };
+  if (status === 500 || body?.code === 'LIMIT_EXCEEDED') return { kind: 'skip' };
+  if (status === 422 && body?.code === 'OP_TOO_OLD') return { kind: 'tooOld', code: body.code };
+  if (body?.code && REFUSED[status] === body.code) return { kind: 'refused', code: body.code };
+  const seconds = response.headers.get('retry-after') ?? '';
+  return { kind: 'later', after: /^\d{1,6}$/.test(seconds) ? Number(seconds) * 1000 : 0 };
+}
