@@ -29,7 +29,7 @@ export function createCounter({ store, account, clock, dateOf, settings, send, o
   const config = loadSettings(settings);
   if (typeof account !== 'string' || !account) throw new Error('an account is needed');
 
-  const newItem = (state, source, units, now, opId = newId()) => ({ opId, units, source, claimedAt: now, localDate: dateOf(now), state, reason: null });
+  const newItem = (state, source, units, now) => ({ opId: newId(), units, source, claimedAt: now, localDate: dateOf(now), state, reason: null });
   const tooOld = (item, now) => now - item.claimedAt > config.MAX_OP_AGE;
 
   function describe(stored, now) {
@@ -134,18 +134,26 @@ export function createCounter({ store, account, clock, dateOf, settings, send, o
     submit: () => step((items) => {
       for (const item of items) if (item.state === 'open') item.state = 'waiting';
     }),
-    /** One form for one typed number. Sending the same form again never makes a second entry. */
+    /**
+     * One form for one typed number. Until something is stored, the number can be changed. After that the form is used up:
+     * the same number adds nothing, even if its entry has gone, and another number is an error.
+     */
     form() {
-      const opId = newId();
-      let first = null;
+      let stored = null;
+      let turn = Promise.resolve();
       return {
         async add(value) {
           const text = String(value).trim();
           const number = /^\d+$/.test(text) ? Number(text) : 0;
           if (number < 1 || number > config.MAX_UNITS_PER_OP) throw new RangeError(`a whole number from 1 to ${config.MAX_UNITS_PER_OP} is needed`);
-          first ??= newItem('waiting', 'MANUAL', number, clock(), opId);
-          const item = { ...first };
-          return step((items) => { if (!items.some((i) => i.opId === opId)) items.push(item); });
+          const added = turn.then(async () => {
+            if (stored !== null && stored !== number) throw new Error('this form was already sent with another number');
+            const view = await step((items, now) => { if (stored === null) items.push(newItem('waiting', 'MANUAL', number, now)); });
+            stored = number;
+            return view;
+          });
+          turn = added.catch(() => {});
+          return added;
         },
       };
     },
