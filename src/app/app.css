@@ -43,7 +43,10 @@ button[aria-disabled=true]{opacity:.55;cursor:not-allowed}
 .pair .card{margin:0;min-height:7rem} /* so that nothing below moves when the numbers arrive */
 .pair .big{font-size:1.8rem}
 label{display:block;font-weight:600;margin:.75rem 0 .25rem}
-input{font:inherit;width:100%;min-height:48px;padding:.6rem .75rem;border-radius:12px;border:1px solid var(--edge);background:var(--card);color:var(--ink)}
+input,select{font:inherit;width:100%;min-height:48px;padding:.6rem .75rem;border-radius:12px;border:1px solid var(--edge);background:var(--card);color:var(--ink)}
+label.check{display:flex;gap:.75rem;align-items:flex-start;font-weight:400;min-height:48px}
+label.check input{width:1.75rem;min-height:1.75rem;height:1.75rem;margin:0;flex:none;accent-color:var(--accent)}
+.placeholder{border:2px dashed var(--edge);border-radius:12px;padding:1rem;text-align:center;color:var(--muted);margin:.75rem 0}
 dialog{border:1px solid var(--edge);border-radius:16px;background:var(--card);color:var(--ink);width:min(30rem,94vw);max-height:88vh;padding:1.25rem}
 dialog::backdrop{background:rgba(0,0,0,.55)}
 @media (prefers-reduced-motion:reduce){.tap:active{transform:none}}

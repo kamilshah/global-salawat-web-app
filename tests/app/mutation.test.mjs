@@ -21,6 +21,7 @@ const TOLD = 'what is wrong and what was saved';
 const CHANGED = 'a number changed while';
 const FAILS = 'when the device fails while sending';
 const TRIED = 'it is tried again when';
+const NEW = 'a new person signs in';
 // test file, source file, then: what is protected, the text to replace (exactly one), the replacement, the test that must notice
 const GROUPS = [
   ['server', 'src/local/server.mjs', [
@@ -47,7 +48,7 @@ const GROUPS = [
     ['home', 'src/app/api.mjs', [
       ['the shape of the totals', 'if (!right) throw new Error(\'not totals\')', 'if (false) throw 0', 'totals with a wrong shape'],
       ['no endless wait', 'signal: AbortSignal.timeout(PATIENCE)', '', 'an answer that never comes'],
-      ['nobody signed in', "if (response.status === 401 || response.status === 404) return null;", '', 'the stand-in sign-in'],
+      ['nobody signed in', "if (response.status === 401 || response.status === 404) return null;", '', 'the made-up Google'],
     ]],
     ['home', 'src/app/Home.jsx', [['today is that of the server', 'd.date === today', 'd.date === new Date().toISOString().slice(0, 10)', 'a device clock that is']]],
     ['count', 'src/app/api.mjs', [['no endless wait to send', ', signal: AbortSignal.timeout(SENDING)', '', 'an answer that never comes']]],
@@ -142,15 +143,33 @@ const GROUPS = [
       ['a refusal is told everywhere', "corrections.answers.some((a) => a.outcome === 'refused')", 'false', 'a refusal is told'],
       ['a fresh screen for each day', '<Screen key={date}', '<Screen', 'an old answer of a day'],
     ]],
-    ['home', 'src/app/App.jsx', [['the stand-in stays out', "import mark from", "import { session as made } from '../local/stand-in.mjs'; globalThis.made = made;\nimport mark from", 'the stand-in sign-in']]],
+    ['home', 'src/app/App.jsx', [['the made-up Google stays out', "import mark from", "import { PEOPLE } from './people.mjs'; globalThis.made = PEOPLE;\nimport mark from", 'the made-up Google']], { 'src/app/people.mjs': "export const PEOPLE = ['Made-up person 1'];" }],
+    ['signin', 'src/app/SignedOut.jsx', [
+      ['the box must be ticked', "adult: !adult && 'Tick", "adult: false && 'Tick", NEW],
+      ['the box starts empty', 'useState(false)', 'useState(true)', NEW],
+      ['a zone must be chosen', "zone: !zone && 'Choose", "zone: false && 'Choose", 'if the device has no time zone'],
+      ['a lost yes is still a yes', ' && await onSignedIn()) return;', ' && answer === \'DONE\' && await onSignedIn()) return;', 'a lost answer to Continue'],
+      ['under 18 is told only once it is true', "await stopSignUp(name); return 'STOPPED';", "stopSignUp(name).catch(() => {}); return 'STOPPED';", 'someone under 18'],
+      ['pressing again works', 'busy.current = false;', '', 'Continue that reaches nothing'],
+      ['only words of the app', "Object.hasOwn(WHY, why ?? '')", 'why', 'each way that signing in'],
+    ]],
+    ['signin', 'src/app/App.jsx', [
+      ['a lost sign-out is still one', 'if (now === null) return', 'if (false) return', 'a lost answer to Sign out'],
+      ['still signed in is told', 'now !== undefined && now.account', 'now?.account', 'signing out while'],
+      ['somebody else is not signed out', 'if (now === null) return', 'if (now === null || now?.account !== session.person.account) return', 'if somebody else has signed in'],
+      ['the focus moves', 'pressed.current = true;\n    history', 'history', NEW],
+    ]],
+    ['signin', 'src/app/App.jsx', [['a fresh start for another person', 'key={session.person.account} ', '', 'if somebody else has signed in']]],
+    ['signin', 'src/app/api.mjs', [['sign out names the account', "'/v1/sign-out', {}, naming(account)", "'/v1/sign-out', {}", NEW]]],
   ] : []),
 ];
 
-function failingTests(t, file, target, edit, only = {}) {
+function failingTests(t, file, target, edit, only = {}, more = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'app-mutant-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   for (const path of COPIED) cpSync(join(ROOT, path), join(dir, path), { recursive: true });
   symlinkSync(join(ROOT, 'node_modules'), join(dir, 'node_modules'));
+  for (const [path, text] of Object.entries(more)) writeFileSync(join(dir, path), text);
   writeFileSync(join(dir, target), edit(readFileSync(join(dir, target), 'utf8')));
   const { NODE_TEST_CONTEXT, ...inherited } = process.env;
   const env = { ...inherited, ...only };
@@ -162,16 +181,16 @@ function failingTests(t, file, target, edit, only = {}) {
 }
 
 test('each protection of the app and the local server has a test that fails without it', { concurrency: 3 }, async (t) => {
-  await Promise.all(GROUPS.flatMap(([file, target, list]) => list.map(([name, text, replacement, expected]) => t.test(`${expected} | ${name}`, async (t) => {
+  await Promise.all(GROUPS.flatMap(([file, target, list, more = {}]) => list.map(([name, text, replacement, expected]) => t.test(`${expected} | ${name}`, async (t) => {
     const failed = await failingTests(t, file, target, (source) => {
       assert.equal(source.split(text).length, 2, `expected exactly one: ${text}`);
       return source.replace(text, () => replacement);
-    }, { APP_TEST_ONLY: expected, APP_TEST_PATIENCE: '4000' });
+    }, { APP_TEST_ONLY: expected, APP_TEST_PATIENCE: '4000' }, more);
     assert.ok(failed.some((title) => title.startsWith(expected)), `"${expected}" still passes; failed: ${failed.join('; ') || 'none'}`);
   }))));
 });
 
 test('the unchanged copy passes, so a failure above means the removal was noticed', async (t) => {
   assert.deepEqual(await failingTests(t, 'server', 'src/app/app.css', (source) => source), []);
-  if (findBrowser()) for (const file of ['home', 'count', 'history', 'access']) assert.deepEqual(await failingTests(t, file, 'src/app/app.css', (source) => source), []);
+  if (findBrowser()) for (const file of ['home', 'count', 'history', 'access', 'signin']) assert.deepEqual(await failingTests(t, file, 'src/app/app.css', (source) => source), []);
 });

@@ -5,7 +5,7 @@ import { createServer } from 'node:http';
 import { join } from 'node:path';
 import test from 'node:test';
 import { findBrowser } from '../client/lib/chromium.mjs';
-import { ACCOUNT, ZONE, session } from '../../src/local/stand-in.mjs';
+import { CLIENT, PEOPLE } from '../../src/local/made-up-google.mjs';
 import { NOW, buildApp, chrome, deviceClock, only, serve, until } from './lib/page.mjs';
 
 const MINUTE = 60_000;
@@ -17,7 +17,7 @@ const skip = binary ? false : 'no Chrome or Chromium on this machine (set CHROME
 
 /** Counts on the server as another device of the same person would. */
 async function count(s, units, age = 0) {
-  const response = await fetch(`${s.url}/v1/submissions`, { method: 'POST', headers: { 'x-account': session.account }, body: JSON.stringify({ op_id: crypto.randomUUID(), units, source: 'MANUAL', claimed_occurred_at: new Date(s.clock.now - age).toISOString(), sent_at: new Date(s.clock.now).toISOString() }) });
+  const response = await fetch(`${s.url}/v1/submissions`, { method: 'POST', headers: s.headers, body: JSON.stringify({ op_id: crypto.randomUUID(), units, source: 'MANUAL', claimed_occurred_at: new Date(s.clock.now - age).toISOString(), sent_at: new Date(s.clock.now).toISOString() }) });
   assert.equal(response.status, 201);
 }
 const today = (units, date) => new RegExp(`Today\\s+${units}\\s+Saved, ${date} `);
@@ -202,10 +202,10 @@ test('the frame and Home', { skip, concurrency: 4 }, async (t) => {
     }),
   ]);
 
-  await only(t, 'the stand-in sign-in is not part of the built app', async (t) => {
+  await only(t, 'the made-up Google is not part of the built app', async (t) => {
     const files = readdirSync(dist, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => join(f.parentPath, f.name));
     assert.ok(files.length >= 4);
-    for (const file of files) for (const word of [ACCOUNT, ZONE]) assert.ok(!readFileSync(file).includes(word), `${file} holds ${word}`);
+    for (const file of files) for (const word of [CLIENT.clientId, CLIENT.clientSecret, PEOPLE[0].name, PEOPLE[0].sub, 'Made-up Google']) assert.ok(!readFileSync(file).includes(word), `${file} holds ${word}`);
 
     const asked = [];
     const bare = createServer((request, response) => {
@@ -217,7 +217,7 @@ test('the frame and Home', { skip, concurrency: 4 }, async (t) => {
     await new Promise((resolve) => { bare.listen(0, '127.0.0.1', resolve); });
     t.after(() => { bare.closeAllConnections(); bare.close(); });
     const p = await browser.open(`http://127.0.0.1:${bare.address().port}`);
-    await p.shows('Nobody is signed in');
+    await p.find('link', 'Sign in to count');
     assert.doesNotMatch(await p.text(), /Today|lifetime/);
     assert.deepEqual(asked.filter((a) => a.includes('/v1/')), ['GET /v1/session']);
   });
