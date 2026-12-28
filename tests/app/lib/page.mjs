@@ -111,6 +111,7 @@ export async function chrome(binary) {
       if (method === 'Runtime.exceptionThrown') said.push(params.exceptionDetails.exception?.description ?? params.exceptionDetails.text);
     });
     for (const domain of ['Page', 'Runtime', 'Network', 'DOM', 'Accessibility', 'Log']) await send(`${domain}.enable`);
+    await send('Emulation.setFocusEmulationEnabled', { enabled: true }); // each page is as if in front, also with others open
     await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
     await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: dark ? 'dark' : 'light' }] });
     if (before) await send('Page.addScriptToEvaluateOnNewDocument', { source: before });
@@ -130,11 +131,21 @@ export async function chrome(binary) {
       shows: (words) => until(async () => (words instanceof RegExp ? words.test(await text()) : (await text()).includes(words)), `the words "${words}"`).catch(async (error) => { throw new Error(`${error.message}; the page says: ${await text()}`); }),
       /** A real click in the middle of a control, found by its role and name. second: as the second click of a double press. */
       async click(role, name, { times = 1, double = false, second = false } = {}) {
-        const { node } = await find(role, name);
-        await send('DOM.scrollIntoViewIfNeeded', { backendNodeId: node });
-        const where = async () => (await send('DOM.getBoxModel', { backendNodeId: node })).model.content;
-        let q = await where();
-        await until(async () => { const before = q; await sleep(40); /* not a frame of the page: a tab behind another one gets none */ q = await where(); return String(q) === String(before); }, `${name} to stand still`);
+        // Where it is once it stands still. If the screen draws it anew meanwhile, it is looked for again.
+        let q;
+        await until(async () => {
+          const { node } = await find(role, name);
+          const where = async () => (await send('DOM.getBoxModel', { backendNodeId: node })).model.content;
+          try {
+            await send('DOM.scrollIntoViewIfNeeded', { backendNodeId: node });
+            const before = await where();
+            await sleep(40); // not a frame of the page: a tab behind another one gets none
+            q = await where();
+            return String(q) === String(before);
+          } catch {
+            return false;
+          }
+        }, `${name} to stand still`);
         const at = { x: (q[0] + q[4]) / 2, y: (q[1] + q[5]) / 2, button: 'left' };
         // Sent without waiting in between, as fast as the browser takes them.
         const all = [];

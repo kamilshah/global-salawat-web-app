@@ -17,6 +17,7 @@ const STORE = 'when the device cannot store';
 const MAYBE = 'it may already be counted';
 const UNREAD = 'totals that can’t be read';
 const LOST = 'a lost answer locks the entry';
+const TOLD = 'what is wrong and what was saved';
 const TRIED = 'it is tried again when';
 // test file, source file, then: what is protected, the text to replace (exactly one), the replacement, the test that must notice
 const GROUPS = [
@@ -95,6 +96,26 @@ const GROUPS = [
     ]],
     ['history', 'src/app/api.mjs', [['the shape of the entries', 'if (!right) throw new Error(\'not entries\')', 'if (false) throw 0', 'entries that can’t be read']]],
     ['history', 'src/app/useScreen.mjs', [['only a real day', ' && isDate(date)', ' && date', 'a day that this month']]],
+    ['access', 'src/app/app.css', [
+      ['text can be read in light', '--muted:#6b5b54', '--muted:#8b7b74', 'every screen in light'],
+      ['text can be read in dark', '--muted:#c5b5a7', '--muted:#6b5b54', 'every screen in dark'],
+      ['an edge can be seen', '--edge:#8c7a67', '--edge:#c9b9a6', 'every screen in light'],
+      ['small links are big enough', '.note a{display:inline-flex;align-items:center;min-height:44px}', '', 'every screen in light'],
+      ['buttons go on the next line', '.row{display:flex;gap:.6rem;flex-wrap:wrap;', '.row{display:flex;gap:.6rem;', 'every screen at 200%'],
+      ['the end is not covered', 'padding:1rem 1rem 7rem', 'padding:1rem', 'every screen in light'],
+      ['the focus can be seen', ':focus-visible{outline:3px solid var(--accent);outline-offset:3px}', ':focus-visible{outline:none}', 'with the keyboard alone'],
+      ['the focus is not under the navigation', 'html{scroll-padding-bottom:6rem}', '', 'with the keyboard alone'],
+      ['less motion', '@media (prefers-reduced-motion:reduce){.tap:active{transform:none}}', '', 'a person who asks for less motion'],
+    ]],
+    ['access', 'src/app/Correct.jsx', [
+      ['an answer is told', '<div role="status">', '<div>', TOLD],
+      ['the field has the focus', ' field.current.focus();', '', 'with the keyboard alone'],
+    ]],
+    ['access', 'src/app/Count.jsx', [
+      ['a wrong number is told', '<p id="units-wrong" className="error" role="alert">', '<p id="units-wrong" className="error">', TOLD],
+      ['the field is marked', 'aria-invalid={wrong || undefined} ', '', TOLD],
+    ]],
+    ['access', 'src/app/Held.jsx', [['a save is told', '<p role="status">', '<p>', TOLD]]],
     ['home', 'src/app/App.jsx', [['the stand-in stays out', "import mark from", "import { session as made } from '../local/stand-in.mjs'; globalThis.made = made;\nimport mark from", 'the stand-in sign-in']]],
   ] : []),
 ];
@@ -126,5 +147,5 @@ test('each protection of the app and the local server has a test that fails with
 
 test('the unchanged copy passes, so a failure above means the removal was noticed', async (t) => {
   assert.deepEqual(await failingTests(t, 'server', 'src/app/app.css', (source) => source), []);
-  if (findBrowser()) for (const file of ['home', 'count', 'history']) assert.deepEqual(await failingTests(t, file, 'src/app/app.css', (source) => source), []);
+  if (findBrowser()) for (const file of ['home', 'count', 'history', 'access']) assert.deepEqual(await failingTests(t, file, 'src/app/app.css', (source) => source), []);
 });
