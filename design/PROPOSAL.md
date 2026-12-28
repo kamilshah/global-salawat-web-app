@@ -136,6 +136,11 @@ Every screen has a header with the name **Global Salawat** and a small mark crop
 
 ## Owner change request: Submit via WhatsApp (2026-12-28)
 
-Count has a second button, **Submit via WhatsApp**: it submits the tapped count and then offers a WhatsApp message with the number only. **Simulated: nothing is sent.** This is the Builder's reading of the request, to be confirmed.
+Only daily totals are shared, never a single batch. **Simulated: nothing is sent.**
+
+- Count, **Submit via WhatsApp**: submits any tapped count, then offers a message with the person's saved total for today.
+- Group page, **Share today's total on WhatsApp**: a message with the group's name and its total for today, all members together.
+
+Reading "the daily count for groups" as the group's combined total is the Builder's interpretation, to be confirmed. In a group of two, that total lets one member's count be worked out, and sharing takes it outside the group (G-053 boundaries to check).
 
 Before the product is built, sharing to WhatsApp needs a decision: it is an outside service, and it tells that service and the recipients about a person's recitation (AGENTS rule 8).

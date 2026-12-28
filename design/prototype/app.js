@@ -89,7 +89,7 @@
       '<div class="card draft"><p class="tally"><span class="muted">Not submitted</span> <span class="big">' + n(draftN) + '</span></p>' +
       '<label for="grp">Also count towards a group (optional)</label><select id="grp">' + options + '</select>' +
       '<button class="primary wide" data-act="submit"' + (draftN ? '>Submit ' + n(draftN) : ' disabled>Submit') + '</button>' +
-      '<button class="wide whatsapp" data-act="whatsapp"' + (draftN ? '' : ' disabled') + '>Submit via WhatsApp</button>' +
+      '<button class="wide whatsapp" data-act="whatsapp"' + (draftN || M.today(s) ? '' : ' disabled') + '>Submit via WhatsApp</button>' +
       '<p class="muted">Kept on this device until you submit it.</p><div class="row"><button data-act="untap"' + (open ? '' : ' disabled') + '>Remove one</button> ' + prop('D3') + ' ' + prop('D8') + '</div></div>' +
       '<div class="status"><div class="card"><p class="muted">Saved today</p><p class="big">' + n(M.today(s)) + '</p></div><div class="card"><p class="muted">Submitted, not saved</p><p class="big">' + n(p) + '</p><p class="muted">' + state + '</p></div></div>' +
       queueNotices() +
@@ -122,6 +122,7 @@
     return '<p><a href="#groups">‹ Groups</a></p><h1>' + esc(g.name) + '</h1>' + unread + '<section class="card"><h2>Group total</h2><p class="big">' + n(g.total) + '</p><p class="muted">Contributions to this group only. Your personal total is separate.</p></section>' +
       '<div class="note">Members see each other’s display names and contributions to this group (number and date). They don’t see lifetime totals or other groups. Nothing about one person is public. ' + draft + '</div>' +
       '<a class="btn primary wide" href="#count.' + id + '">Count for this group</a>' +
+      '<button class="wide" data-act="whatsappgroup" data-id="' + id + '">Share today’s total on WhatsApp</button>' +
       '<h2>This month’s contributions</h2><ul class="list">' + (rows.length ? rows.map((r) => '<li><span>' + esc(r.who) + '<br><span class="muted">' + day(r.day) + '</span></span><strong>' + n(r.units) + '</strong></li>').join('') : '<li>None yet this month.</li>') + '</ul>' +
       '<h2>Members</h2><ul class="list">' + g.members.map((m) => '<li>' + esc(label(g, m)) + '</li>').join('') + '</ul><p class="muted">Listed A to Z, newest contributions first ' + prop('D7') + '</p>' +
       '<div class="row">' + (g.canInvite ? '<a class="btn" href="#manage.' + id + '">' + (g.role === 'owner' ? 'Manage group' : 'Invite') + '</a>' : '') + '<a class="btn" href="#report.' + id + '">Report a concern</a><button class="danger" data-act="leave" data-id="' + id + '">Leave group</button></div>';
@@ -216,14 +217,21 @@
   const arrive = () => go(ui.invite ? 'join' : 'home');
   const notice = (id, then) => dialog('Before you count in this group', '<p>Members see your display name and your contributions to this group (number and date). ' + draft + '</p>', [{ label: 'Not now' }, { label: 'I understand', cls: 'primary', run: () => { M.groupById(s, id).noticeAcknowledged = true; if (then) then(); else render(); } }]);
 
+  const share = (message, extra) => info('Share on WhatsApp', 'Prototype only: nothing is sent to WhatsApp. The message would read:</p><p class="note">' + message + '</p>' + (extra ? '<p>' + extra + '</p>' : '') + '<p>You would choose who to send it to. ' + draft);
+
   const acts = {
     tap() { M.tap(s); render(); say(M.draftUnits(s) + ' not submitted'); },
     untap() { M.removeTap(s); render(); say(M.draftUnits(s) + ' not submitted'); },
-    // Simulated: no link is opened and nothing leaves the page. The message holds the number only.
+    // Simulated: no link is opened and nothing leaves the page. Only a total for today is shared.
     whatsapp() {
-      const u = M.draftUnits(s); if (!u) return;
-      acts.submit();
-      info('Share on WhatsApp', 'Prototype only: nothing is sent to WhatsApp. The message would read:</p><p class="note">I have recited ' + n(u) + ' Salawat.</p><p>You would choose who to send it to. ' + draft);
+      if (M.draftUnits(s)) { M.submit(s); M.sync(s); render(); scheduleSync(); }
+      const left = M.pendingUnits(s);
+      share('My Salawat today: ' + n(M.today(s)), left ? n(left) + ' not saved yet, so not included.' : '');
+    },
+    whatsappgroup(b) {
+      const g = M.groupById(s, b.dataset.id);
+      const total = g.others.concat(s.entries.filter((e) => e.groupId === g.id)).filter((x) => x.day === s.todayDay).reduce((sum, x) => sum + x.units, 0);
+      share(esc(g.name) + ', Salawat today: ' + n(total), '');
     },
     submit() { const u = M.submit(s); render(); say(u + ' submitted'); scheduleSync(); },
     retry() { ui.data = 'normal'; render(); },
