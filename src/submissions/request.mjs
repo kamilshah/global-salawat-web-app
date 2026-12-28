@@ -11,14 +11,18 @@ function need(ok) {
   if (!ok) throw new SubmissionError('VALIDATION_FAILED');
 }
 
-/** The body as text, stopping at the limit. Content-Length is not trusted. */
+/** The body as text, stopping at the limit. Content-Length is not trusted. A body that breaks off is not valid. */
 export async function readText(request, maxBytes) {
   const chunks = [];
   let size = 0;
-  for await (const chunk of request.body ?? []) {
-    size += chunk.byteLength;
-    need(size <= maxBytes);
-    chunks.push(chunk);
+  try {
+    for await (const chunk of request.body ?? []) {
+      size += chunk.byteLength;
+      need(size <= maxBytes);
+      chunks.push(chunk);
+    }
+  } catch {
+    throw new SubmissionError('VALIDATION_FAILED');
   }
   const bytes = new Uint8Array(size);
   let at = 0;

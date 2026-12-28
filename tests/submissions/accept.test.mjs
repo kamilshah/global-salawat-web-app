@@ -45,6 +45,14 @@ test('a replay is answered before any check: later sent_at, lower limit, changed
   }
 });
 
+test('an op id sent in capitals and then in small letters is one op', async () => {
+  const s = service();
+  const upper = op(1).replace('9000', 'ABCD');
+  const first = await s.send(1, { op_id: upper });
+  const again = await changesNothing(s, () => s.send(1, { op_id: upper.toLowerCase() }));
+  assert.deepEqual([first.status, again.status, again.text], [201, 200, first.text]);
+});
+
 test('the same op with different details is a conflict and changes nothing', async () => {
   const s = service();
   await s.send(1);
@@ -81,6 +89,13 @@ test('a zone change does not move an earlier submission, and later ones use the 
   assert.equal((await s.send(2)).body.attributed_local_date, '2027-02-01');
   assert.equal((await s.send(3, { age: MINUTE })).body.attributed_local_date, '2027-01-31');
   assert.deepEqual(dump(s.sqlite).ledger[0], before);
+});
+
+test('the day is worked out in the zone recorded with the account', async () => {
+  const s = service();
+  insert(s.sqlite, 'accounts', { id: 'acct-3', zone: 'Etc/GMT-14', created_at: 0 });
+  assert.equal((await s.send(1, { account: 'acct-3' })).body.attributed_local_date, '2027-02-01');
+  assert.equal((await s.send(1)).body.attributed_local_date, '2027-01-31');
 });
 
 test('invalid submissions and times are refused with a stable code and change nothing', async () => {

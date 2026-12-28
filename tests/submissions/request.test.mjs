@@ -69,6 +69,8 @@ test('the body is read up to the size limit, whatever length the client declares
   await assert.rejects(readText(request('é'.repeat(5)), 9), INVALID);
   await assert.rejects(readText(request(new Uint8Array([0xff])), 9), INVALID);
   assert.equal(await readText(new Request('https://example.com/', { method: 'POST' }), 9), '');
+  const dropped = new ReadableStream({ pull(c) { c.error(new Error('connection lost')); } });
+  await assert.rejects(readText(new Request('https://example.com/', { method: 'POST', body: dropped, duplex: 'half' }), 9), INVALID);
   let pulled = 0;
   const endless = new ReadableStream({ pull(c) { pulled += 1; c.enqueue(new Uint8Array(10)); } });
   await assert.rejects(readText(new Request('https://example.com/', { method: 'POST', body: endless, duplex: 'half' }), 25), INVALID);

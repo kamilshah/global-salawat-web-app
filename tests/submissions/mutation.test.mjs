@@ -52,6 +52,7 @@ const GROUPS = [
     ['no key after a race', "if (!answer) throw new SubmissionError('STORAGE_TRANSIENT');", '', BUSY],
     ['busy storage is retryable', "error instanceof StorageBusyError ? 'STORAGE_TRANSIENT' : 'INTERNAL'", "'INTERNAL'", BUSY],
     ['one clock reading', 'publicId, accountId, op.opId, units, source, now,', 'publicId, accountId, op.opId, units, source, clock(),', CLOCK],
+    ['zone of the account', 'creationZone: account.zone', "creationZone: 'UTC'", 'the day is worked out in the zone'],
     ['zone history', 'history, config, isOpen });', 'history: [], config, isOpen });', ZONE],
     ["only the account's own zone history", "FROM timezone_history WHERE account_id = ?', accountId", "FROM timezone_history', ...[]", ZONE],
     ['month rule', 'history, config, isOpen });', 'history, config });', STORED],
@@ -73,6 +74,9 @@ const GROUPS = [
   ['accept', 'migrations/0003_opaque_submission_id.sql', [
     ['stored key compares the op', 'operation_keys WHERE account_id = NEW.account_id AND op_id = NEW.op_id', 'operation_keys WHERE account_id = NEW.account_id', TWO_OPS],
     ['stored key compares the account', 'operation_keys WHERE account_id = NEW.account_id AND op_id = NEW.op_id', 'operation_keys WHERE op_id = NEW.op_id', TWO_OPS],
+  ]],
+  ['accept', 'src/submissions/request.mjs', [
+    ['one op in either letter case', 'return { opId: opId.toLowerCase(),', 'return { opId,', 'an op id sent in capitals'],
   ]],
   ['time', 'src/submissions/time.mjs', [
     ['MAX_OP_AGE', 'if (age > config.MAX_OP_AGE)', 'if (age > config.MAX_OP_AGE + 1)', E7],
