@@ -166,6 +166,18 @@ const GROUPS = [
       ['corrections of others too', ", indexedDbStore({ name: 'global-salawat-corrections' })]", ']', 'the next person can discard'],
       ['no silent failure', 'setThere(!done); setFailed(!done);', 'setThere(false);', 'if the device can’t discard'],
     ]],
+    ['everybody', 'src/app/SignedOut.jsx', [
+      ['the reason belongs to the field', ", 'aria-describedby': `${name}-wrong`", '', 'what is wrong is told'],
+      ['a wrong field is told', 'className="error" role="alert"', 'className="error"', 'what is wrong is told'],
+      ['a sign-out is told', '<p className="note" role="status">', '<p className="note">', 'what is wrong is told'],
+      ['the zone has a name', '<label htmlFor="zone">', '<label>', 'every screen in light'],
+    ]],
+    ['everybody', 'src/app/controls.jsx', [['a problem is told', '<p className="note warn" role="alert">', '<p className="note warn">', 'what is wrong is told']]],
+    ['everybody', 'src/app/app.css', [
+      ['the menu wraps', 'display:flex;flex-wrap:wrap;', 'display:flex;', 'every screen at 200%'],
+      ['the size of the tick-box line', 'font-weight:400;min-height:48px}', 'font-weight:400}', 'every screen on a wide'],
+    ]],
+    ['everybody', 'src/signin/handler.mjs', [['a count is only for the account it names', 'session && names(request, session) ?', 'session ?', 'two people in two tabs']]],
     ['signin', 'src/app/SignedOut.jsx', [
       ['the box must be ticked', "adult: !adult && 'Tick", "adult: false && 'Tick", NEW],
       ['the box starts empty', 'useState(false)', 'useState(true)', NEW],
@@ -214,5 +226,5 @@ test('each protection of the app and the local server has a test that fails with
 
 test('the unchanged copy passes, so a failure above means the removal was noticed', async (t) => {
   assert.deepEqual(await failingTests(t, 'server', 'src/app/app.css', (source) => source), []);
-  if (findBrowser()) for (const file of ['home', 'count', 'history', 'access', 'signin', 'leaving']) assert.deepEqual(await failingTests(t, file, 'src/app/app.css', (source) => source), []);
+  if (findBrowser()) for (const file of ['home', 'count', 'history', 'access', 'signin', 'leaving', 'everybody']) assert.deepEqual(await failingTests(t, file, 'src/app/app.css', (source) => source), []);
 });

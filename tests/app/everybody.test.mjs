@@ -135,7 +135,7 @@ test('Signing in, for everybody', { skip: binary ? false : 'no Chrome or Chromiu
       ['in light', {}],
       ['in dark', { dark: true }],
       ['320 pixels wide', { width: 320, height: 640 }],
-      ['at 200% text size', { before: 'addEventListener("DOMContentLoaded", () => { document.documentElement.style.fontSize = "200%"; });' }],
+      ['at 200% text size, with wide letters', { before: 'addEventListener("DOMContentLoaded", () => { document.documentElement.style.fontSize = "200%"; document.documentElement.style.letterSpacing = "0.05em"; });' }],
       ['on a wide screen', { width: 1200, height: 800 }],
     ].map(([name, options]) => page(`every screen ${name}: contrast, sizes, names, and nothing cut off`, async (p, s) => {
       const wrong = [];
