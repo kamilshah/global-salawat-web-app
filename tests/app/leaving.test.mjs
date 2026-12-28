@@ -195,6 +195,24 @@ test('Leaving', { skip: binary ? false : 'no Chrome or Chromium on this machine 
       assert.deepEqual(await p.held(), []);
     }),
 
+    page('what another account left does not move under a finger when the totals arrive', async (p) => {
+      await p.signOut();
+      await p.click('button', 'Keep for this account');
+      await p.shows(OUT);
+      await p.asAnother();
+      await p.shows('another account');
+      await p.send('Page.addScriptToEvaluateOnNewDocument', { source: "{ const real = fetch; globalThis.fetch = async (...a) => { if (String(a[0]).includes('totals')) await new Promise((go) => { globalThis.letGo = go; }); return real(...a); }; }" });
+      await p.reload();
+      await until(() => p.evaluate("typeof letGo === 'function'"), 'the totals to be held back');
+      await p.shows('Loading your totals');
+      await p.find('button', 'Discard them');
+      const where = () => p.evaluate("(async () => { await document.querySelector('.art').decode(); return [...document.querySelectorAll('button')].find((b) => b.textContent === 'Discard them').getBoundingClientRect().top; })()");
+      const before = await where();
+      await p.evaluate('letGo()');
+      await p.shows('You haven’t counted yet.');
+      assert.equal(await where(), before);
+    }),
+
     page('Submit now sends an unanswered correction again, and it is taken off once', async (p, s) => {
       await p.openCorrection('lose the answer');
       await p.signOut();
