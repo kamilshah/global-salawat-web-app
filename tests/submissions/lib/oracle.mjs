@@ -70,5 +70,12 @@ export function drift(sqlite, { now, retention, prev = null }) {
     const latest = ledger.filter((r) => r.account_id === a.account_id && r.kind === 'ADD').reduce((t, r) => Math.max(t ?? r.accepted_at, r.accepted_at), null);
     if (a.last_accepted_at !== latest) add('LAST', `account:${a.account_id}`, 'last accepted time disagrees with the rows');
   }
+
+  // I9: the numbers of people are at least the accounts that are still there and took part. More is right after a deletion.
+  const [{ period_id: period, n }] = sqlite.prepare('SELECT period_id, n FROM period_cohort').all();
+  const [{ n: ever }] = sqlite.prepare('SELECT n FROM total_cohort').all();
+  if (n < account_counters.filter((a) => a.last_period_id === period).length) add('I9', 'period', 'fewer people than accounts that took part');
+  if (ever < sum(account_counters, (a) => a.ever_contributed)) add('EVER', 'ever', 'fewer people than accounts that ever took part');
+  for (const a of account_counters) if (Boolean(a.ever_contributed) !== (a.last_accepted_at !== null) || Boolean(a.ever_contributed) !== (a.last_period_id !== null) || a.last_period_id > period) add('PART', `account:${a.account_id}`, 'what is noted of taking part disagrees');
   return found;
 }

@@ -51,6 +51,10 @@ test('the separate calculation notices each kind of wrong total', async () => {
     ['UPDATE account_counters SET folded_units = folded_units + 1', 'I1'],
     ['UPDATE month_totals SET pool_units = pool_units + 1', 'I6'],
     ['UPDATE account_counters SET last_accepted_at = last_accepted_at + 1', 'LAST'],
+    ['UPDATE period_cohort SET n = n - 1', 'I9'],
+    ['UPDATE total_cohort SET n = n - 1', 'EVER'],
+    ['UPDATE account_counters SET ever_contributed = 0', 'PART'],
+    ['UPDATE account_counters SET last_period_id = 2', 'PART'],
   ];
   for (const [sql, expected] of cases) {
     const found = await tampered(sql);
@@ -141,6 +145,8 @@ async function history(seed, steps) {
       oracle.perAccount[account] += change;
     }
     assert.deepEqual(drift(s.sqlite, { now, retention: RETENTION, prev }), [], where);
+    const took = Object.keys(oracle.perAccount).filter((a) => entries.some((e) => e.account === a)).length;
+    assert.deepEqual(s.sqlite.prepare('SELECT p.n AS period, t.n AS ever FROM period_cohort p, total_cohort t').all().map((r) => [r.period, r.ever]), [[took, took]], where);
     prev = snapshot(s.sqlite);
     assert.deepEqual(compareWithOracle(prev, oracle), [], where);
 
