@@ -13,8 +13,8 @@ export function Home({ person, totals, device: { view } }) {
       <a className="button primary under-art" href="#count">Count Salawat</a>
       {view?.notSubmitted > 0 && <p className="note"><strong>{number(view.notSubmitted)} not submitted.</strong> <a href="#count">Review and submit</a></p>}
       {unsaved > 0 && <p className="note"><strong>{number(unsaved)} submitted, not saved.</strong> <a href="#count">See why</a></p>}
-      <Totals zone={person.zone} {...totals} />
       <OtherAccounts account={person.account} />
+      <Totals zone={person.zone} {...totals} />
     </>
   );
 }

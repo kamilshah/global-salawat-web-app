@@ -78,6 +78,9 @@ export async function serve(dist, { signedIn = true, ...more } = {}) {
   return { ...server, sqlite, clock, headers, cookie, startSession };
 }
 
+// Whether a click there reaches this control, and not the menu that lies over it. If not, it is moved to the middle first.
+const HIT = "function (x, y) { const at = document.elementFromPoint(x, y); if (this.contains(at)) return true; this.scrollIntoView({ block: 'center' }); return false; }";
+
 /** One browser. Each open() is a new person's browser: nothing is shared with the others. */
 export async function chrome(binary, patience = 3 * PATIENCE) {
   let end = () => {};
@@ -178,7 +181,9 @@ async function start(binary, patience, onEnd) {
             const before = await where();
             await sleep(40); // not a frame of the page: a tab behind another one gets none
             q = await where();
-            return String(q) === String(before);
+            const { object } = await send('DOM.resolveNode', { backendNodeId: node });
+            const { result } = await send('Runtime.callFunctionOn', { objectId: object.objectId, functionDeclaration: HIT, arguments: [{ value: (q[0] + q[4]) / 2 }, { value: (q[1] + q[5]) / 2 }], returnByValue: true });
+            return String(q) === String(before) && result.value;
           } catch {
             return false;
           }

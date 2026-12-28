@@ -52,7 +52,7 @@ const GROUPS = [
     ]],
     ['home', 'src/app/Home.jsx', [['today is that of the server', 'd.date === today', 'd.date === new Date().toISOString().slice(0, 10)', 'a device clock that is']]],
     ['count', 'src/app/api.mjs', [['no endless wait to send', ', signal: AbortSignal.timeout(SENDING)', '', 'an answer that never comes']]],
-    ['count', 'src/app/controls.jsx', [['the focus after removing is not asked for', 'keepFocus(dialog.current); onNo();', 'onNo();', 'if the button of the question']]],
+    ['count', 'src/app/controls.jsx', [['the focus after removing is not asked for', 'keepFocus(dialog.current); return onNo();', 'return onNo();', 'if the button of the question']]],
     ['history', 'src/app/controls.jsx', [['a double press', '(once && event.detail > 1)', 'false', 'a double press or a held key makes one correction'],
       ['the focus after a question', ' || dialog.contains(at)', '', 'if the button of a question']]],
     ['home', 'src/app/useScreen.mjs', [['the focus moves', 'heading.current?.focus();', '', 'the screens change the title']]],
@@ -168,6 +168,7 @@ const GROUPS = [
       ['asked at once', 'if (asked) read();', '', 'signed out while sending'],
       ['a device that can’t discard is told', '(await discard()) ? ', '(await discard(), true) ? ', 'if the device can’t discard'],
     ]],
+    ['leaving', 'src/app/Home.jsx', [['it doesn’t move under a finger', '<OtherAccounts account={person.account} />\n      <Totals zone={person.zone} {...totals} />', '<Totals zone={person.zone} {...totals} />\n      <OtherAccounts account={person.account} />', 'what another account left']]],
     ['leaving', 'src/app/OtherAccounts.jsx', [
       ['corrections of others too', ", indexedDbStore({ name: 'global-salawat-corrections' })]", ']', 'the next person can discard'],
       ['no silent failure', 'setThere(!done); setFailed(!done);', 'setThere(false);', 'if the device can’t discard'],
@@ -217,6 +218,7 @@ function failingTests(t, file, target, edit, only = {}, more = {}) {
   const env = { ...inherited, ...only };
   return new Promise((resolve) => {
     execFile(process.execPath, ['--no-warnings', '--test', '--test-reporter=tap', `tests/app/${file}.test.mjs`], { cwd: dir, env, timeout: 90_000, maxBuffer: 1e8 }, (_error, stdout) => {
+      if (!only.APP_TEST_ONLY) for (const [, why] of stdout.matchAll(/^\s*error: \|-\n((?:.*\n){1,12})/gm)) t.diagnostic(why); // here nothing should fail, so say why
       resolve([...stdout.matchAll(/^\s*not ok \d+ - (.*)$/gm)].map((m) => m[1]));
     });
   });
