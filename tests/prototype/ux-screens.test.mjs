@@ -226,3 +226,16 @@ test('Home puts Count Salawat under the artwork, and Count puts the tap button a
   a.go('count');
   assert.ok(a.text().indexOf('id="tap"') < a.text().indexOf('src="salawat-text.jpg"'));
 });
+
+test('Submit via WhatsApp submits the count and previews the message without sending it', () => {
+  const a = boot(); a.go('count');
+  assert.match(a.text(), /data-act="whatsapp" disabled/);
+  a.act('tap'); a.act('tap'); a.act('whatsapp');
+  assert.equal(a.dlg.open, true);
+  assert.match(a.dlg.innerHTML, /I have recited 2 Salawat\./);
+  assert.match(a.dlg.innerHTML, /nothing is sent to WhatsApp/);
+  a.press('Close'); a.run();
+  assert.equal(waiting(a), '0');
+  a.go('history');
+  assert.match(a.text(), /Lifetime total: <strong>4,212</);
+});

@@ -133,3 +133,9 @@ The group page has **Count for this group**, which opens Count with that group s
 ## Owner change request: branding (2026-12-28)
 
 Every screen has a header with the name **Global Salawat** and a small mark cropped from the mosque in the Owner's artwork. No logo was supplied, so this mark and lettering are a proposal.
+
+## Owner change request: Submit via WhatsApp (2026-12-28)
+
+Count has a second button, **Submit via WhatsApp**: it submits the tapped count and then offers a WhatsApp message with the number only. **Simulated: nothing is sent.** This is the Builder's reading of the request, to be confirmed.
+
+Before the product is built, sharing to WhatsApp needs a decision: it is an outside service, and it tells that service and the recipients about a person's recitation (AGENTS rule 8).

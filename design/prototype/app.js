@@ -89,6 +89,7 @@
       '<div class="card draft"><p class="tally"><span class="muted">Not submitted</span> <span class="big">' + n(draftN) + '</span></p>' +
       '<label for="grp">Also count towards a group (optional)</label><select id="grp">' + options + '</select>' +
       '<button class="primary wide" data-act="submit"' + (draftN ? '>Submit ' + n(draftN) : ' disabled>Submit') + '</button>' +
+      '<button class="wide whatsapp" data-act="whatsapp"' + (draftN ? '' : ' disabled') + '>Submit via WhatsApp</button>' +
       '<p class="muted">Kept on this device until you submit it.</p><div class="row"><button data-act="untap"' + (open ? '' : ' disabled') + '>Remove one</button> ' + prop('D3') + ' ' + prop('D8') + '</div></div>' +
       '<div class="status"><div class="card"><p class="muted">Saved today</p><p class="big">' + n(M.today(s)) + '</p></div><div class="card"><p class="muted">Submitted, not saved</p><p class="big">' + n(p) + '</p><p class="muted">' + state + '</p></div></div>' +
       queueNotices() +
@@ -218,6 +219,12 @@
   const acts = {
     tap() { M.tap(s); render(); say(M.draftUnits(s) + ' not submitted'); },
     untap() { M.removeTap(s); render(); say(M.draftUnits(s) + ' not submitted'); },
+    // Simulated: no link is opened and nothing leaves the page. The message holds the number only.
+    whatsapp() {
+      const u = M.draftUnits(s); if (!u) return;
+      acts.submit();
+      info('Share on WhatsApp', 'Prototype only: nothing is sent to WhatsApp. The message would read:</p><p class="note">I have recited ' + n(u) + ' Salawat.</p><p>You would choose who to send it to. ' + draft);
+    },
     submit() { const u = M.submit(s); render(); say(u + ' submitted'); scheduleSync(); },
     retry() { ui.data = 'normal'; render(); },
     resubmit(b) { M.resubmitPersonal(s, b.dataset.id); render(); scheduleSync(); },
