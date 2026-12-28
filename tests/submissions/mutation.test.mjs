@@ -1,4 +1,4 @@
-// Removes one protection of the accept path at a time, in a throwaway copy of the code, and checks that the named test
+// Removes one protection of the submission and correction routes at a time, in a throwaway copy of the code, and checks that the named test
 // fails. The shipped code has no switches and is never changed. Local SQLite, not Cloudflare D1.
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
@@ -26,40 +26,74 @@ const CLOCK = 'the clock is read once';
 const OTHERS = 'nothing an account sees';
 const LOGS = 'logs hold only the outcome';
 const E7 = 'E7: both age limits';
+const LATE_REPEAT = 'a correction repeated after its key';
+const UNKNOWN = 'an unknown, foreign or correction id';
+const INVALID = 'invalid corrections are refused';
+const OTHER_USE = 'an op used for something else';
 const START = 'it refuses to start when keys';
 const FIELDS = 'fields are checked after the hash';
 const HASH = 'the hash covers every field';
 
 const LOOKUP = 'const known = replay(key, op.payloadHash, now);';
+const THEN_SOURCE = '\n  need(SOURCES';
 const NO_LIVE = '|| key.expires_at <= now';
 
-// [test file, code to change, [[protection, text, replacement, start of the test that must fail], ...]]
+// [test file, code to change, [[protection, text, replacement, start of the test that must fail, a second change if needed], ...]]
 const GROUPS = [
   ['accept', 'src/submissions/handler.mjs', [
     ['same-hash replay', 'if (known) return known;', '', REPLAY],
-    ['payload conflict', "if (key.payload_hash !== payloadHash) throw new SubmissionError('OP_CONFLICT');", '', CONFLICT],
     ['lookup before validation', LOOKUP, `validateSubmission(op, config);\n    ${LOOKUP}`, REPLAY],
-    ['expired key is not honoured', NO_LIVE, '', EXPIRY],
-    ['a key ends exactly at its expiry', NO_LIVE, '|| key.expires_at < now', EXPIRY],
-    ['expired key is deleted first', '        [DELETE_EXPIRED_KEY, accountId, op.opId, now],\n', '', EXPIRY],
-    ['key lives for KEY_RETENTION', 'now + config.KEY_RETENTION, publicId', 'now + config.KEY_RETENTION - 1, publicId', STORED],
-    ['key saved with the row', '        [INSERT_KEY, op.payloadHash, now + config.KEY_RETENTION, publicId],\n', '', 'the same op twice'],
-    ['key and row in one batch', '        [INSERT_KEY,', '      ]);\n      await db.batch([\n        [INSERT_KEY,', FAULT],
-    ['principal and account', "if (!account) throw new SubmissionError('UNAUTHENTICATED');", "if (!accountId) throw new SubmissionError('UNAUTHENTICATED');", NOBODY],
-    ['account checked before the body', 'const [account] =', 'await parseSubmission(await readText(request.clone(), config.MAX_BODY_BYTES));\n    const [account] =', NOBODY],
+    ['account checked before the body', 'const { id: accountId, zone } =', 'await parseSubmission(await readText(request.clone(), config.MAX_BODY_BYTES));\n    const { id: accountId, zone } =', NOBODY],
     ['loser of a race looks again', "if (!error.message.includes('LEDGER_LIVE_DUPLICATE')) throw error;", 'throw error;', RACE],
     ['only a live duplicate is a race', "if (!error.message.includes('LEDGER_LIVE_DUPLICATE')) throw error;", '', FAULT],
-    ['no key after a race', "if (!answer) throw new SubmissionError('STORAGE_TRANSIENT');", '', BUSY],
-    ['busy storage is retryable', "error instanceof StorageBusyError ? 'STORAGE_TRANSIENT' : 'INTERNAL'", "'INTERNAL'", BUSY],
+    ['no key after a race', "if (!winner) throw new SubmissionError('STORAGE_TRANSIENT');", '', BUSY],
     ['one clock reading', 'publicId, accountId, op.opId, units, source, now,', 'publicId, accountId, op.opId, units, source, clock(),', CLOCK],
-    ['zone of the account', 'creationZone: account.zone', "creationZone: 'UTC'", 'the day is worked out in the zone'],
+    ['zone of the account', 'creationZone: zone', "creationZone: 'UTC'", 'the day is worked out in the zone'],
     ['zone history', 'history, config, isOpen });', 'history: [], config, isOpen });', ZONE],
     ["only the account's own zone history", "FROM timezone_history WHERE account_id = ?', accountId", "FROM timezone_history', ...[]", ZONE],
     ['month rule', 'history, config, isOpen });', 'history, config });', STORED],
-    ['ledger.id stays on the server', "return { status: 201, outcome: 'ACCEPTED', body: describe(publicId,", "return { status: 201, outcome: 'ACCEPTED', body: describe((await db.all('SELECT max(id) AS id FROM ledger'))[0].id,", OTHERS],
-    ['response is not cached', ", 'cache-control': 'no-store'", '', OTHERS],
-    ['log text is fixed', "code === 'INTERNAL' && /^[A-Z_]+$/.test(error?.message)", "code === 'INTERNAL'", LOGS],
+    ['ledger.id stays on the server', 'answer(201, { public_id: publicId,', "answer(201, { public_id: (await db.all('SELECT max(id) AS id FROM ledger'))[0].id,", OTHERS],
     ['startup check', 'const config = loadConfig(settings);', 'const config = settings;', 'the handler does not start'],
+  ]],
+  ['accept', 'src/submissions/accept.mjs', [
+    ['payload conflict', "if (key.payload_hash !== payloadHash) throw new SubmissionError('OP_CONFLICT');", '', CONFLICT],
+    ['expired key is not honoured', NO_LIVE, '', EXPIRY],
+    ['a key ends exactly at its expiry', NO_LIVE, '|| key.expires_at < now', EXPIRY],
+    ['expired key is deleted first', '  [DELETE_EXPIRED_KEY, accountId, op.opId, now],\n', '', EXPIRY],
+    ['key lives for KEY_RETENTION', 'now + config.KEY_RETENTION, publicId', 'now + config.KEY_RETENTION - 1, publicId', STORED],
+    ['key saved with the row', '  [INSERT_KEY, op.payloadHash, now + config.KEY_RETENTION, publicId],\n', '', 'the same op twice'],
+    ['key and row in one batch', '  insert,\n', '  insert,\n]).then(() => db.batch([\n', FAULT, ['publicId],\n]);', 'publicId],\n]));']],
+    ['principal and account', "if (!account) throw new SubmissionError('UNAUTHENTICATED');\n  return account;", "if (!accountId) throw new SubmissionError('UNAUTHENTICATED');\n  return account ?? { id: accountId, zone: 'UTC' };", NOBODY],
+    ['busy storage is retryable', "error instanceof StorageBusyError ? 'STORAGE_TRANSIENT' : 'INTERNAL'", "'INTERNAL'", BUSY],
+    ['response is not cached', ", 'cache-control': 'private, no-store'", '', OTHERS],
+    ['log text is fixed', "code === 'INTERNAL' && /^[A-Z_]+$/.test(error?.message)", "code === 'INTERNAL'", LOGS],
+  ]],
+  ['correct', 'src/submissions/correct.mjs', [
+    ['retry is answered before the checks', 'if (known) return known;', '', 'a retry is answered before any check'],
+    ['late retry is answered from the row', 'if (repeated) return repeated;', '', LATE_REPEAT],
+    ['late retry with another original', 'earlier.original_public_id !== op.originalId || ', '', LATE_REPEAT],
+    ['late retry with other units', ' || earlier.units !== -op.body.units', '', LATE_REPEAT],
+    ["earlier correction of the same account", 'WHERE c.account_id = ? AND c.op_id = ?', 'WHERE c.account_id IS NOT ? AND c.op_id = ?', LATE_REPEAT],
+    ['only the own original', 'WHERE public_id = ? AND account_id = ?', "WHERE public_id = ? AND ? <> ''", UNKNOWN],
+    ['a correction is not an original', "AND kind = 'ADD'", '', UNKNOWN],
+    ['no original', "if (!original) throw new SubmissionError('NOT_FOUND');", '', UNKNOWN],
+    ['month rule', "if (!isOpen(original.attributed_month)) throw new SubmissionError('MONTH_CLOSED');", '', 'a submission in a month that is not open'],
+    ['earlier corrections count', '(SELECT coalesce(sum(units), 0) FROM ledger WHERE corrected_submission_id = original.id)', '0', 'two connections interleaved', ["refused === 'CORRECTION_TOO_LARGE' ? 'LIMIT_EXCEEDED' : ", '']],
+    ['loser of a race looks again', 'if (!refused) throw error;', 'throw error;', RACE],
+    ['too much in a race', "refused === 'CORRECTION_TOO_LARGE' ? 'LIMIT_EXCEEDED' : ", '', RACE],
+    ['late winner in a race', ' ?? repeat(await findEarlier(accountId, op), op)', '', RACE],
+    ['one clock reading', 'original.group_id, now,', 'original.group_id, clock(),', 'the clock is read once'],
+    ['ledger.id stays on the server', 'public_id: publicId, accepted_at: now }', 'public_id: original.id, accepted_at: now }', 'a correction takes its units off once'],
+    ['startup check', 'const config = loadConfig(settings);', 'const config = settings;', 'the correction handler does not start'],
+    ['units are taken off', 'op.opId, -units,', 'op.opId, -1,', 'a correction takes its units off once'],
+  ]],
+  ['correct', 'src/submissions/request.mjs', [
+    ['whole units in range', 'Number.isInteger(body.units) && body.units >= 1 && body.units <= config.MAX_UNITS_PER_OP);\n  need(UUID', 'true);\n  need(UUID', INVALID],
+    ['a real id', 'need(UUID.test(originalId));', '', INVALID],
+    ['no unknown fields', 'need(Object.keys(body).every((name) => CORRECTION_FIELDS.includes(name)));', '', INVALID],
+    ['hash covers the original', 'null, originalId, null]', 'null, null, null]', OTHER_USE],
+    ['hash covers the units', "'CORRECTION', body.units,", "'CORRECTION',", OTHER_USE],
+    ['id in either letter case', 'body.submission_id.toLowerCase()', 'body.submission_id', 'a correction takes its units off once'],
   ]],
   ['accept', 'src/db/local.mjs', [
     ['batch atomicity', "      sqlite.exec('BEGIN IMMEDIATE');\n", '', FAULT],
@@ -76,7 +110,7 @@ const GROUPS = [
     ['stored key compares the account', 'operation_keys WHERE account_id = NEW.account_id AND op_id = NEW.op_id', 'operation_keys WHERE op_id = NEW.op_id', TWO_OPS],
   ]],
   ['accept', 'src/submissions/request.mjs', [
-    ['one op in either letter case', 'return { opId: opId.toLowerCase(),', 'return { opId,', 'an op id sent in capitals'],
+    ['one op in either letter case', 'opId: body.op_id.toLowerCase() }', 'opId: body.op_id }', 'an op id sent in capitals'],
   ]],
   ['time', 'src/submissions/time.mjs', [
     ['MAX_OP_AGE', 'if (age > config.MAX_OP_AGE)', 'if (age > config.MAX_OP_AGE + 1)', E7],
@@ -93,9 +127,9 @@ const GROUPS = [
     ['no [TBD] value', 'if (value === TBD) throw', 'if (false) throw', 'it refuses to start while any value'],
   ]],
   ['request', 'src/submissions/request.mjs', [
-    ['units above the maximum', ' && body.units <= config.MAX_UNITS_PER_OP', '', FIELDS],
-    ['units below one', ' && body.units >= 1', '', FIELDS],
-    ['whole units', 'Number.isInteger(body.units)', 'true', FIELDS],
+    ['units above the maximum', ` && body.units <= config.MAX_UNITS_PER_OP);${THEN_SOURCE}`, `);${THEN_SOURCE}`, FIELDS],
+    ['units below one', ` && body.units >= 1 && body.units <= config.MAX_UNITS_PER_OP);${THEN_SOURCE}`, ` && body.units <= config.MAX_UNITS_PER_OP);${THEN_SOURCE}`, FIELDS],
+    ['whole units', `Number.isInteger(body.units) && body.units >= 1 && body.units <= config.MAX_UNITS_PER_OP);${THEN_SOURCE}`, `body.units >= 1 && body.units <= config.MAX_UNITS_PER_OP);${THEN_SOURCE}`, FIELDS],
     ['tapped or typed only', 'need(SOURCES.includes(body.source));', '', FIELDS],
     ['no group yet', 'need((body.group_id ?? null) === null);', '', FIELDS],
     ['no unknown fields', 'need(Object.keys(body).every((name) => FIELDS.includes(name)));', '', FIELDS],
@@ -120,16 +154,19 @@ function failingTests(t, file, target, edit) {
   });
 }
 
-test('each protection of the accept path has a test that fails without it', { concurrency: 4 }, async (t) => {
-  await Promise.all(GROUPS.flatMap(([file, target, list]) => list.map(([name, text, replacement, expected]) => t.test(`${expected} | ${name}`, async (t) => {
+test('each protection of both routes has a test that fails without it', { concurrency: 4 }, async (t) => {
+  await Promise.all(GROUPS.flatMap(([file, target, list]) => list.map(([name, text, replacement, expected, second]) => t.test(`${expected} | ${name}`, async (t) => {
     const failed = await failingTests(t, file, target, (source) => {
-      assert.equal(source.split(text).length, 2, `expected exactly one: ${text}`);
-      return source.replace(text, () => replacement);
+      for (const [from, to] of [[text, replacement], ...(second ? [second] : [])]) {
+        assert.equal(source.split(from).length, 2, `expected exactly one: ${from}`);
+        source = source.replace(from, () => to);
+      }
+      return source;
     });
     assert.ok(failed.some((title) => title.startsWith(expected)), `"${expected}" still passes; failed: ${failed.join('; ') || 'none'}`);
   }))));
 });
 
 test('the unchanged copy passes, so a failure above means the removal was noticed', async (t) => {
-  for (const file of ['accept', 'time', 'config', 'request']) assert.deepEqual(await failingTests(t, file), []);
+  for (const file of ['accept', 'correct', 'time', 'config', 'request']) assert.deepEqual(await failingTests(t, file), []);
 });

@@ -1,7 +1,8 @@
-// Runs the submission handler on a local SQLite database, not Cloudflare D1. Synthetic data only.
+// Runs the submission and correction handlers on a local SQLite database, not Cloudflare D1. Synthetic data only.
 import { DatabaseSync } from 'node:sqlite';
 import { localDatabase } from '../../../src/db/local.mjs';
 import { migrate } from '../../../src/db/migrate.mjs';
+import { createCorrectionHandler } from '../../../src/submissions/correct.mjs';
 import { createSubmissionHandler } from '../../../src/submissions/handler.mjs';
 import { MIGRATIONS, insert } from '../../db/lib/database.mjs';
 import { TEST_VALUES } from './config.mjs';
@@ -26,11 +27,12 @@ export function openDatabase(path = ':memory:') {
 export function service({ sqlite = openDatabase(), wrap = (db) => db, settings = {}, ...deps } = {}) {
   const clock = { now: NOW };
   const logs = [];
-  const handle = createSubmissionHandler({
+  const shared = {
     db: wrap(localDatabase(sqlite)), clock: () => clock.now, principal: stubPrincipal, settings: { ...TEST_VALUES, ...settings }, log: (entry) => logs.push(entry), ...deps,
-  });
-  async function post(body, { account = 'acct-1' } = {}) {
-    const response = await handle(new Request('https://example.com/v1/submissions', {
+  };
+  const routes = { submissions: createSubmissionHandler(shared), corrections: createCorrectionHandler(shared) };
+  async function post(body, { account = 'acct-1', to = 'submissions' } = {}) {
+    const response = await routes[to](new Request(`https://example.com/v1/${to}`, {
       method: 'POST', headers: account ? { 'x-test-account': account } : {}, body: typeof body === 'string' ? body : JSON.stringify(body),
     }));
     const text = await response.text();
@@ -40,5 +42,7 @@ export function service({ sqlite = openDatabase(), wrap = (db) => db, settings =
   const send = (n, { age = 0, account, ...change } = {}) => post({
     op_id: op(n), units: 3, source: 'TAP', claimed_occurred_at: new Date(clock.now - age).toISOString(), sent_at: new Date(clock.now).toISOString(), ...change,
   }, { account });
-  return { sqlite, clock, logs, post, send };
+  /** Takes units off a submission, as op number n. */
+  const correct = (n, submissionId, units, { account, ...change } = {}) => post({ op_id: op(n), submission_id: submissionId, units, ...change }, { account, to: 'corrections' });
+  return { sqlite, clock, logs, post, send, correct };
 }
