@@ -1,6 +1,6 @@
 # Owner review pack: first-release UX prototype
 
-Design only. Application implementation has not been authorised or started. The Owner accepted the prototype as the design baseline (decision log G-076 to G-079, effective on merge); the walkthrough and decisions below were written before the Owner's changes, which are listed at the end of [PROPOSAL.md](PROPOSAL.md).
+Design only. Application implementation has not been authorised or started. The Owner accepted the prototype as the design baseline (decision log G-076 to G-079, amended by G-080); the walkthrough and decisions below were written before the Owner's changes, which are listed at the end of [PROPOSAL.md](PROPOSAL.md).
 
 ## Where it is
 
@@ -48,7 +48,7 @@ Also open: nobody owns the correction screen (#31), and there is no defined sign
 
 ## Checks
 
-- `npm run check`: 174 tests pass; docs check and privacy scan pass.
+- `npm run check`: 213 tests pass; docs check and privacy scan pass.
 - Headless Chromium at 320, 360 and 1280 px: no accessibility violations reported by axe.
 - Pre-check: two rounds, both FAIL. See [CHECKER-REPORT.md](CHECKER-REPORT.md). **The round 2 fixes and the submit-by-hand and theme changes have not been independently checked.**
 - The Owner-named Checker has not run. Task for it: [CHECKER-HANDOVER.md](CHECKER-HANDOVER.md).

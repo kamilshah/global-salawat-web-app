@@ -134,14 +134,14 @@ The group page has **Count for this group**, which opens Count with that group s
 
 Every screen has a header with the name **Global Salawat** and a small mark cropped from the mosque in the Owner's artwork. No logo was supplied, so this mark and lettering are a proposal.
 
-## Owner change request: Submit via WhatsApp (2026-12-28)
+## Owner change request: WhatsApp sharing (2026-12-28)
 
 Only daily totals are shared, never a single batch. **Simulated: nothing is sent.**
 
 - Count, **Share my count by WhatsApp**: a message with the person's saved total for today. It submits nothing; a tapped count not yet submitted is left out, and the person is told.
 - Group page, **Share today's total on WhatsApp**: a message with the group's name and its total for today, all members together.
 
-Reading "the daily count for groups" as the group's combined total is the Builder's interpretation, to be confirmed. In a group of two, that total lets one member's count be worked out, and sharing takes it outside the group (G-053 boundaries to check).
+Reading "the daily count for groups" as the group's combined total is the Builder's interpretation, to be confirmed. When only one person has counted that day, in a group of any size, the total is that person's count, and two shares can be compared. Sharing takes it outside the group (G-053 boundaries to check). The screens now say so.
 
 Before the product is built, sharing to WhatsApp needs a decision: it is an outside service, and it tells that service and the recipients about a person's recitation (AGENTS rule 8).
 
@@ -152,3 +152,9 @@ The invitation card has **Invite by WhatsApp**, offered to those who may invite.
 ## Decision log
 
 The Owner accepted the prototype as the design baseline on 2026-12-28: G-076 to G-079. Text above that calls items proposals still applies to anything those rows leave open.
+
+## Update after the independent check (2026-12-28)
+
+- **Groups:** the Owner moved private groups to the release after the first ([tracker #3](https://github.com/kamilshah/global-salawat-web-app/issues/3#issuecomment-8133703900)). The group screens here, including group sharing and invitations, are design for that following release.
+- **Accepted defaults:** the same tracker records the Owner accepting D1, D2, D3, D4, D14, D15, D16 and D17. D15 (age of an unsubmitted count, with a reminder) and D16 (warning that clearing browser data loses it) are now shown. D17 allowed one mixed entry; the later change submits a typed number on its own.
+- Journey 2 now reads: tap, Submit, waiting, saved. The Count screen also has WhatsApp sharing.

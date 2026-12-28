@@ -78,6 +78,13 @@
     return '<h1>Home</h1>' + travel + fullArt() + '<a class="btn primary wide art-btn" href="#count">Count Salawat</a>' + (M.draftUnits(s) ? '<div class="note"><strong>' + n(M.draftUnits(s)) + ' not submitted.</strong> <a href="#count">Review and submit</a></div>' : '') + (p > M.draftUnits(s) ? '<div class="note"><strong>' + n(p - M.draftUnits(s)) + ' submitted, not saved yet.</strong> <a href="#count">See status</a></div>' : '') + queueNotices() + mine + publicCard();
   };
 
+  const ageNote = () => {
+    const days = s.queue.filter((o) => o.open).map((o) => o.day);
+    if (!days.length) return '';
+    const oldest = Math.min(...days);
+    return oldest === s.todayDay ? '<p class="muted">Counted today.</p>' : '<div class="note warn">Waiting since ' + oldest + ' February 2027. Submit it soon: a count held too long can’t be accepted. <span class="tag">time limit [TBD]</span></div>';
+  };
+
   views.count = () => {
     const draftN = M.draftUnits(s), p = M.pendingUnits(s) - draftN, open = M.openBatch(s);
     const options = '<option value="">Personal only</option>' + s.groups.filter((g) => g.member).map((g) => '<option value="' + g.id + '"' + (s.selectedGroup === g.id ? ' selected' : '') + '>' + esc(g.name) + '</option>').join('');
@@ -90,7 +97,7 @@
       '<label for="grp">Also count towards a group (optional)</label><select id="grp">' + options + '</select>' +
       '<button class="primary wide" data-act="submit"' + (draftN ? '>Submit ' + n(draftN) : ' disabled>Submit') + '</button>' +
       '<button class="wide whatsapp" data-act="whatsapp"' + (M.today(s) ? '' : ' disabled') + '>Share my count by WhatsApp</button>' +
-      '<p class="muted">Kept on this device until you submit it.</p><div class="row"><button data-act="untap"' + (open ? '' : ' disabled') + '>Remove one</button> ' + prop('D3') + ' ' + prop('D8') + '</div></div>' +
+      ageNote() + '<p class="muted">Kept on this device until you submit it. Clearing this browser’s data loses it.</p><div class="row"><button data-act="untap"' + (open ? '' : ' disabled') + '>Remove one</button> ' + prop('D3') + ' ' + prop('D8') + '</div></div>' +
       '<div class="status"><div class="card"><p class="muted">Saved today</p><p class="big">' + n(M.today(s)) + '</p></div><div class="card"><p class="muted">Submitted, not saved</p><p class="big">' + n(p) + '</p><p class="muted">' + state + '</p></div></div>' +
       queueNotices() +
       '<section class="card"><h2 id="mh">Submit a number</h2><p class="muted">For Salawat you recited away from the app.</p><form id="manual" novalidate><label for="units">How many?</label><input type="text" inputmode="numeric" id="units" autocomplete="off"' + (ui.error ? ' aria-invalid="true" aria-describedby="uerr"' : '') + '>' + (ui.error ? '<p id="uerr" class="error" role="alert">' + ui.error + '</p>' : '') + '<p class="muted">Goes to: ' + esc(groupName(s.selectedGroup)) + '</p><div class="row"><button class="primary">Submit this number</button></div></form></section>' +
@@ -120,7 +127,7 @@
     const unread = g.noticeAcknowledged ? '' : '<div class="note warn">Read what members can see before you count here.<div class="row"><button data-act="readnotice" data-id="' + id + '">Read and accept</button></div></div>';
     const rows = g.others.concat(s.entries.filter((e) => e.groupId === id && e.units).map((e) => ({ who: 'You', day: e.day, units: e.units }))).sort((a, b) => b.day - a.day);
     return '<p><a href="#groups">‹ Groups</a></p><h1>' + esc(g.name) + '</h1>' + unread + '<section class="card"><h2>Group total</h2><p class="big">' + n(g.total) + '</p><p class="muted">Contributions to this group only. Your personal total is separate.</p></section>' +
-      '<div class="note">Members see each other’s display names and contributions to this group (number and date). They don’t see lifetime totals or other groups. Nothing about one person is public. ' + draft + '</div>' +
+      '<div class="note">Members see each other’s display names and contributions to this group (number and date). They don’t see lifetime totals or other groups. The app publishes nothing about one person. Members can share the group’s total for the day outside the group, and it can show one person’s count. ' + draft + '</div>' +
       '<a class="btn primary wide" href="#count.' + id + '">Count for this group</a>' +
       '<button class="wide" data-act="whatsappgroup" data-id="' + id + '">Share today’s total on WhatsApp</button>' +
       '<h2>This month’s contributions</h2><ul class="list">' + (rows.length ? rows.map((r) => '<li><span>' + esc(r.who) + '<br><span class="muted">' + day(r.day) + '</span></span><strong>' + n(r.units) + '</strong></li>').join('') : '<li>None yet this month.</li>') + '</ul>' +
@@ -139,7 +146,7 @@
   };
   views.report = (id) => '<p><a href="#group.' + id + '">‹ Group</a></p><h1>Report a concern</h1><p>Reports go to the platform safety contact.</p><label for="what">What is it about?</label><select id="what"><option>A member</option><option>Group content, such as its name</option><option>A safety concern</option></select><label for="more">Details</label><textarea id="more" rows="4"></textarea><div class="row"><button class="primary" data-act="report">Send report</button></div>';
   views.create = () => '<p><a href="#groups">‹ Groups</a></p><h1>Create a group</h1><label for="gn">Group name</label><input type="text" id="gn"><p class="muted">Private. There is no directory, description or profile. You become its owner.</p>' + (ui.error ? '<p class="error" role="alert">' + ui.error + '</p>' : '') + '<button class="primary wide" data-act="create">Create group</button>';
-  views.join = () => '<h1>Join a group</h1><p>You’ve been invited to <strong>Demo Neighbours</strong>. ' + prop('D6') + '</p><div class="note"><strong>What members see</strong><br>Your display name and what you contribute to this group (number and date). Not your lifetime total or other groups. Nothing about you is public. ' + draft + '</div><label class="check"><input type="checkbox" id="ack"><span>I understand what members will see.</span></label>' + (ui.error ? '<p class="error" role="alert">' + ui.error + '</p>' : '') + (ui.signedIn ? '<button class="primary wide" data-act="join">Join group</button>' : '<button class="primary wide" data-act="signintojoin">Sign in to join</button>') + '<p><a href="#invalid">Try an expired link</a></p>';
+  views.join = () => '<h1>Join a group</h1><p>You’ve been invited to <strong>Demo Neighbours</strong>. ' + prop('D6') + '</p><div class="note"><strong>What members see</strong><br>Your display name and what you contribute to this group (number and date). Not your lifetime total or other groups. The app publishes nothing about you. Members can share the group’s total for the day outside the group, and it can show one person’s count. ' + draft + '</div><label class="check"><input type="checkbox" id="ack"><span>I understand what members will see.</span></label>' + (ui.error ? '<p class="error" role="alert">' + ui.error + '</p>' : '') + (ui.signedIn ? '<button class="primary wide" data-act="join">Join group</button>' : '<button class="primary wide" data-act="signintojoin">Sign in to join</button>') + '<p><a href="#invalid">Try an expired link</a></p>';
   views.invalid = () => '<h1>This invitation doesn’t work</h1><p>Ask the person who sent it for a new one.</p><a class="btn" href="#home">Go home</a>';
 
   views.account = () => '<h1>Account</h1><section class="card"><h2>Profile</h2><ul class="list"><li><span>Display name<br><span class="muted">' + esc(ui.name) + '</span></span><button data-act="rename">Change</button></li><li><span>Sign-in<br><span class="muted">Method not yet decided</span></span></li><li><span>18+ confirmation<br><span class="muted">Given on 2 February 2027 (made up)</span></span></li></ul></section>' +
@@ -147,7 +154,7 @@
     '<section class="card"><ul class="list"><li><a class="item" href="#timezone"><span>Time zone</span><span>' + ui.tz + '</span></a></li><li><a class="item" href="#privacy"><span>Privacy and your data</span><span>›</span></a></li><li><a class="item" href="#inactivity"><span>Inactive accounts</span><span>›</span></a></li><li><a class="item" href="#groups"><span>Groups and leaving them</span><span>›</span></a></li></ul></section>' +
     '<div class="row"><button data-act="signout">Sign out</button><a class="btn danger" href="#delete">Delete account</a></div>';
   views.timezone = () => '<p><a href="#account">‹ Account</a></p><h1>Time zone</h1>' + zoneSelect() + '<p>A change applies from now on. Days already recorded stay as they are. It can’t be changed too often <span class="tag">limit [TBD]</span>.</p><button class="primary" data-act="zone">Save time zone</button>';
-  views.privacy = () => '<p><a href="#account">‹ Account</a></p><h1>Privacy and your data</h1><h2>Who sees what</h2><ul><li>Your totals and history: you.</li><li>Group contributions: that group’s members.</li><li>The public: one rounded total, never anything about one person.</li></ul><h2>What is kept</h2><ul><li>Daily detail: the current month.</li><li>Lifetime total: while your account exists.</li><li>A short record used to stop a late retry counting twice, until it expires.</li><li>Your sign-in details, which may include an email address.</li><li>Backups may hold deleted data until they expire.</li></ul><div class="placeholder">Privacy notice: not yet written. A privacy assessment has not been done.</div>';
+  views.privacy = () => '<p><a href="#account">‹ Account</a></p><h1>Privacy and your data</h1><h2>Who sees what</h2><ul><li>Your totals and history: you.</li><li>Group contributions: that group’s members.</li><li>The public: one rounded total, never anything about one person.</li><li>Members can share the group’s total for the day outside the group, and it can show one person’s count.</li></ul><h2>What is kept</h2><ul><li>Daily detail: the current month.</li><li>Lifetime total: while your account exists.</li><li>A short record used to stop a late retry counting twice, until it expires.</li><li>Your sign-in details, which may include an email address.</li><li>Backups may hold deleted data until they expire.</li></ul><div class="placeholder">Privacy notice: not yet written. A privacy assessment has not been done.</div>';
   views.inactivity = () => '<p><a href="#account">‹ Account</a></p><h1>Inactive accounts</h1><p>Only a saved Salawat count keeps an account active. Signing in or looking around does not.</p><ul><li>After five months without one, we send one final warning by email.</li><li>After at least six months, the account is permanently deleted. It can’t be restored.</li><li>A count saved before deletion cancels it and starts the clock again.</li></ul><p>Groups follow the same rule, and their owners get the warning.</p><p>Deletion never lowers the shared total.</p><p><a href="#email">Preview the warning email</a></p>';
   views.email = () => '<p><a href="#inactivity">‹ Inactive accounts</a></p><h1>Warning email preview</h1><p>' + draft + ' No email is sent, and no email service has been approved.</p><section class="card"><p><strong>Subject:</strong> Your Global Salawat account will be deleted</p><p>No Salawat has been saved on your account for five months.</p><p>To keep it, save a count before [deletion date]. Signing in alone is not enough.</p><p>If you do nothing, the account is permanently deleted and can’t be restored.</p></section><h2>Group owners</h2><section class="card"><p><strong>Subject:</strong> Your Global Salawat group will be deleted</p><p>No Salawat has been saved to [group name] for five months. A saved count in the group before [deletion date] keeps it.</p></section>';
   views.delete = () => {
@@ -188,6 +195,7 @@
   function render(focus) {
     let [r, arg] = route();
     if (!views[r]) r = 'home';
+    if (r === 'day' && !/^\d+$/.test(arg || '')) r = 'history';
     if (r === 'welcome') ui.invite = false;
     if (!ui.signedIn && !PUBLIC_ROUTES.includes(r) && !(r === 'delete' && ui.deletion)) r = 'welcome';
     const active = main.contains(document.activeElement) ? keyOf(document.activeElement) : null;
@@ -234,7 +242,7 @@
     whatsappgroup(b) {
       const g = M.groupById(s, b.dataset.id);
       const total = g.others.concat(s.entries.filter((e) => e.groupId === g.id)).filter((x) => x.day === s.todayDay).reduce((sum, x) => sum + x.units, 0);
-      share(esc(g.name) + ', Salawat today: ' + n(total), '');
+      share(esc(g.name) + ', Salawat today: ' + n(total), 'If few people counted today, this can be one person’s count. Share it only with people who may see it.');
     },
     submit() { const u = M.submit(s); render(); say(u + ' submitted'); scheduleSync(); },
     retry() { ui.data = 'normal'; render(); },
@@ -254,13 +262,13 @@
       const v = $('#dn').value.trim(); if (!v) { ui.error = 'Enter a display name.'; render(); return; }
       const tz = $('#tz').value;
       keep(); ui.accounts.push({ s: M.emptyState(), name: v, tz, deletion: null }); use(ui.accounts.length - 1);
-      ui.signedIn = true; ui.data = 'normal'; arrive();
+      ui.consent = false; ui.signedIn = true; ui.data = 'normal'; arrive();
     },
     signintojoin() { ui.invite = true; go('signin'); },
-    dropother() { others().forEach((a) => { a.s.queue = []; }); render(); },
+    dropother() { dialog('Discard the other account’s counts?', '<p>They will not be counted.</p>', [{ label: 'Keep' }, { label: 'Discard', cls: 'danger', run: () => { others().forEach((a) => { a.s.queue = []; }); render(); } }]); },
     keepzone() { ui.travel = false; render(); },
-    zone() { ui.tz = $('#tz').value; ui.travel = false; go('account'); say('Time zone saved in this demo.'); },
-    rename() { dialog('Change display name', '<label for="nn">Display name</label><input type="text" id="nn" maxlength="40">', [{ label: 'Cancel' }, { label: 'Save', cls: 'primary', run: () => { const v = $('#nn').value.trim(); if (!v) return false; ui.name = v; render(); } }]); },
+    zone() { if (!online()) return; ui.tz = $('#tz').value; ui.travel = false; go('account'); say('Time zone saved in this demo.'); },
+    rename() { if (!online()) return; dialog('Change display name', '<label for="nn">Display name</label><input type="text" id="nn" maxlength="40">', [{ label: 'Cancel' }, { label: 'Save', cls: 'primary', run: () => { const v = $('#nn').value.trim(); if (!v) return false; ui.name = v; render(); } }]); },
     correct(b) {
       const e = s.entries.find((x) => x.id === b.dataset.id);
       if (!s.online) return info('Offline', 'You need to be online to correct an entry. ' + prop('D4'));
@@ -292,7 +300,7 @@
     readnotice(b) { notice(b.dataset.id, () => render()); },
     join() { if (!online()) return; if (!$('#ack').checked) { ui.error = 'Tick the box to join.'; render(); return; } let g = M.groupById(s, 'gj'); if (!g || g.deleted) { s.groups = s.groups.filter((x) => x.id !== 'gj'); g = { id: 'gj', name: 'Demo Neighbours', role: 'member', canInvite: false, owners: 1, total: 900, members: ['Demo Member E (owner)', 'You'], others: [] }; s.groups.push(g); } g.member = true; g.noticeAcknowledged = true; ui.invite = false; go('group.gj'); },
     signout() {
-      const out = () => { clearTimeout(timer); ui.sending = false; ui.signedIn = false; ui.notice = ''; go('welcome'); };
+      const out = () => { clearTimeout(timer); ui.sending = false; ui.signedIn = false; ui.notice = ''; M.selectGroup(s, null); go('welcome'); };
       const p = M.pendingUnits(s), rej = M.rejectedUnits(s);
       if (!p && !rej) return out();
       const d = M.draftUnits(s);
@@ -304,7 +312,7 @@
         } },
         { label: 'Keep for this account', run: out }, { label: 'Discard', cls: 'danger', run: () => { s.queue = []; out(); } }]);
     },
-    delete() { if (!online()) return; if (!$('#sure').checked) { ui.error = 'Tick the box to continue.'; render(); return; } clearTimeout(timer); ui.sending = false; s.queue = []; ui.deletion = 'pending'; ui.signedIn = false; render(true); },
+    delete() { if (!online()) return; if (!$('#sure').checked) { ui.error = 'Tick the box to continue.'; render(); return; } clearTimeout(timer); ui.sending = false; ui.deletion = 'pending'; ui.signedIn = false; render(true); },
     finishdelete() { ui.deletion = 'done'; s.queue = []; render(true); },
     reset() { location.hash = 'welcome'; location.reload(); }
   };
@@ -316,10 +324,12 @@
       radio('Pretend server', 'd-srv', [['accept', 'Accepts counts'], ['limit', 'Limit reached']], s.serverMode) +
       radio('Screen data', 'd-data', [['normal', 'Normal'], ['loading', 'Loading'], ['empty', 'Empty (new person)'], ['error', 'Load error']], ui.data) +
       radio('Device time zone', 'd-tz', [['same', 'Same as account'], ['away', 'Different (travelling)']], ui.travel ? 'away' : 'same') +
+      radio('Day', 'd-day', [['same', 'Today'], ['next', 'Move to the next day']], 'same') +
       radio('Membership of Demo Family Circle', 'd-mem', [['in', 'Member'], ['out', 'Removed by the owner']], s.groups[0] && !s.groups[0].member ? 'out' : 'in') +
       '<p><a href="#welcome" data-jump="out">Signed-out view</a> · <a href="#states" data-jump>Other messages</a> · <a href="#email" data-jump>Warning email</a></p>',
       [{ label: 'Restart demo', run: () => { location.hash = 'home'; location.reload(); } }, { label: 'Apply', cls: 'primary', run: () => {
         const was = s.online;
+        if ($('#d-day').value === 'next') s.todayDay += 1;
         s.online = $('#d-net').value === 'on'; s.serverMode = $('#d-srv').value; ui.data = $('#d-data').value; ui.travel = $('#d-tz').value === 'away'; const g = s.groups.find((x) => x.id === 'g1');
         if (g && !g.deleted) {
           if ($('#d-mem').value === 'out' && g.member) { M.loseMembership(s, 'g1'); ui.notice = 'You are no longer in ' + g.name + '. New counts are personal only.'; }
