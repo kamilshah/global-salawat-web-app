@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import mark from '../../design/prototype/salawat-mark.jpg';
 import { Account } from './Account.jsx';
-import { readSession } from './api.mjs';
+import { EndedError, deleteAccount, readSession } from './api.mjs';
 import { Count } from './Count.jsx';
 import { Button, Problem, focusHeading } from './controls.jsx';
+import { DeleteAccount, Ended } from './Delete.jsx';
 import { Day, History } from './History.jsx';
 import { Home } from './Home.jsx';
 import { SignedOut } from './SignedOut.jsx';
 import { dayName } from './days.mjs';
+import { clearDevice, keepLast, lastAccount } from './device.mjs';
 import { useCorrections } from './useCorrections.mjs';
 import { useCounter } from './useCounter.mjs';
 import { useScreen } from './useScreen.mjs';
@@ -18,23 +20,36 @@ const SCREENS = {
   count: { title: 'Count', Screen: Count },
   history: { title: 'History', Screen: History },
   account: { title: 'Account', Screen: Account },
+  delete: { title: 'Delete account', Screen: DeleteAccount, under: 'account' }, // no place of its own in the navigation
 };
 /** The days are under History: they have a date in their address and no place of their own in the navigation. */
 const titleOf = ({ name, date }) => (date ? dayName(date) : SCREENS[name].title);
 
 export function App() {
-  /** state: 'loading', 'failed', 'nobody' or 'ready' with the person. note: what just happened. */
+  /** state: 'loading', 'failed', 'nobody', 'ended', or 'ready' with the person. note: what just happened. */
   const [session, setSession] = useState({ state: 'loading' });
+  /** The account is being deleted, or gone. Only then does the device lose what it has of it. */
+  const end = useCallback(async (account, deleted) => {
+    setSession({ state: 'loading' }); // so that nothing is counted for it any more
+    const cleared = deleted && await clearDevice(account);
+    if (cleared) keepLast(null);
+    setSession({ state: 'ended', deleted, cleared });
+  }, []);
   const start = useCallback(() => {
     setSession({ state: 'loading' });
-    readSession().then((person) => setSession({ state: person ? 'ready' : 'nobody', person }), () => setSession({ state: 'failed' }));
-  }, []);
+    const last = lastAccount();
+    readSession(last).then((person) => {
+      if (person) keepLast(person.account);
+      setSession({ state: person ? 'ready' : 'nobody', person });
+    }, (error) => (error instanceof EndedError ? end(last, error.deleted) : setSession({ state: 'failed' })));
+  }, [end]);
   useEffect(start, [start]);
   const pressed = useRef(false);
   useEffect(() => { if (pressed.current) focusHeading(); }, [session.state, session.person?.account]);
   /** Shows the first screen of whoever is signed in now, or of nobody. */
   const enter = (person, note) => {
     pressed.current = true;
+    keepLast(person?.account);
     history.replaceState(null, '', person ? '#home' : '#welcome');
     setSession({ state: person ? 'ready' : 'nobody', person, note });
     return true;
@@ -58,11 +73,28 @@ export function App() {
     return enter(now, `${now ? 'Somebody else has signed in on this browser since. They are still signed in.' : 'You are signed out.'}${!now && everywhere && !done ? ' Your other devices may still be signed in. To be sure, sign in and choose this again.' : ''}${kept}`);
   };
 
+  /** Gives why the account is still there, or nothing once another screen is shown. */
+  const onDelete = async () => {
+    const { account } = session.person;
+    await deleteAccount(account).catch(() => {});
+    try {
+      const now = await readSession(account);
+      if (now?.account === account) return 'Your account has not been deleted. Please try again.';
+      enter(now, now ? 'Somebody else has signed in on this browser since. Your account was not deleted.' : 'You were signed out before, so your account was not deleted. Sign in again to delete it.');
+    } catch (error) {
+      if (!(error instanceof EndedError)) return 'The app can’t be reached, so it can’t say whether your account is deleted. What is on this device is still there. Please try again.';
+      end(account, error.deleted);
+    }
+    return '';
+  };
+
   return (
     <>
       {session.person?.test && <p className="test"><strong>Test version</strong> · made-up data · all limits are test values</p>}
       <header className="brand"><img src={mark} alt="" width="26" height="34" /><span>Global Salawat</span></header>
-      {session.state === 'ready' ? <SignedIn key={session.person.account} person={session.person} note={session.note} onSignOut={onSignOut} /> : session.state === 'nobody' ? <SignedOut note={session.note} onSignedIn={onSignedIn} /> : (
+      {session.state === 'ready' ? <SignedIn key={session.person.account} person={session.person} note={session.note} onSignOut={onSignOut} onDelete={onDelete} onEnded={end} />
+        : session.state === 'nobody' ? <SignedOut note={session.note} onSignedIn={onSignedIn} />
+        : session.state === 'ended' ? <Ended deleted={session.deleted} cleared={session.cleared} onCheck={start} onLeave={() => { pressed.current = true; setSession({ state: 'nobody' }); }} /> : (
         <main>
           <h1 tabIndex={-1}>Global Salawat</h1>
           {session.state === 'loading' && <p>Loading…</p>}
@@ -73,18 +105,19 @@ export function App() {
   );
 }
 
-function SignedIn({ person, note, onSignOut }) {
+function SignedIn({ person, note, onSignOut, onDelete, onEnded }) {
   const { screen, heading } = useScreen(SCREENS, titleOf);
   const { name, date } = screen;
   const totals = useTotals(person);
   const device = useCounter(person, totals.read);
   const corrections = useCorrections(person.account, totals.read);
   // The totals tell whether this person is still signed in. If something else says not, they are asked at once.
-  const { signedOut, read } = totals;
+  const { signedOut, ended, read } = totals;
   const { sync } = device;
   const { retry } = corrections;
   const asked = device.stopped === 'signIn' || corrections.signIn;
   useEffect(() => { if (asked) read(); }, [asked, read]);
+  useEffect(() => { if (ended) onEnded(person.account, ended === 'deleted'); }, [ended, onEnded, person.account]);
   const was = useRef(false);
   useEffect(() => {
     if (was.current && !signedOut) { sync(); retry(); } // signed in again, such as in another tab
@@ -94,14 +127,14 @@ function SignedIn({ person, note, onSignOut }) {
   return (
     <div className="shell">
       <nav aria-label="Main">
-        {Object.entries(SCREENS).map(([key, { title }]) => <a key={key} href={`#${key}`} aria-current={key === name ? 'page' : undefined}>{title}</a>)}
+        {Object.entries(SCREENS).map(([key, { title, under }]) => !under && <a key={key} href={`#${key}`} aria-current={key === (SCREENS[name].under ?? name) ? 'page' : undefined}>{title}</a>)}
       </nav>
       <main>
         <h1 ref={heading} tabIndex={-1}>{titleOf(screen)}</h1>
         {signedOut && <Problem><strong>You are signed out here.</strong> What you count is kept on this device until you sign in again. <a href="/v1/sign-in">Sign in again</a></Problem>}
         {note && name === 'home' && <p className="note warn" role="status">{note}</p>}
         {name !== 'history' && corrections.answers.some((a) => a.outcome === 'refused') && <p className="note bad" role="alert"><strong>A correction was not saved.</strong> <a href="#history">See why</a></p>}
-        <Screen key={date} date={date} person={person} totals={totals} device={device} corrections={corrections} onSignOut={onSignOut} />
+        <Screen key={date} date={date} person={person} totals={totals} device={device} corrections={corrections} onSignOut={onSignOut} onDelete={onDelete} />
       </main>
     </div>
   );

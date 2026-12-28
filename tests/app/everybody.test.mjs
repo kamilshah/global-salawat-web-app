@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { findBrowser } from '../client/lib/chromium.mjs';
 import { PEOPLE } from '../../src/local/made-up-google.mjs';
+import { DatabaseSync } from 'node:sqlite';
 import { audit, focus } from './lib/audit.mjs';
 import { buildApp, chrome, only, serve, until } from './lib/page.mjs';
 
@@ -57,7 +58,10 @@ test('Signing in, for everybody', { skip: binary ? false : 'no Chrome or Chromiu
     },
   });
   const page = (name, run, options = {}) => only(t, name, async (t) => {
-    const s = await serve(dist, { signedIn: false });
+    const journal = new DatabaseSync(':memory:');
+    const s = await serve(dist, { signedIn: false, journal });
+    s.stopJournal = () => journal.exec('ALTER TABLE deletion_entries RENAME TO away'); // a deletion then starts, and can't be finished
+    s.mendJournal = () => journal.exec('ALTER TABLE away RENAME TO deletion_entries');
     t.after(s.close);
     s.all = (sql) => s.sqlite.prepare(sql).all().map((r) => Object.values(r));
     /** [sub of the person, units] of everything saved, in order. */
@@ -75,7 +79,7 @@ test('Signing in, for everybody', { skip: binary ? false : 'no Chrome or Chromiu
     await p.click('link', 'Sign in to count');
     await p.find('heading', 'Sign in');
     await look('Sign in');
-    for (const why of ['cancelled', 'late', 'unreachable', 'failed', 'other', 'unavailable']) {
+    for (const why of ['cancelled', 'late', 'unreachable', 'failed', 'other', 'unavailable', 'deleting']) {
       await p.evaluate(`document.querySelector('[role=alert]')?.setAttribute('data-old', ''); location.hash = 'signin.${why}'`);
       await until(() => p.evaluate("Boolean(document.querySelector('[role=alert]:not([data-old])'))"), why);
       await look(`Sign in, ${why}`);
@@ -128,6 +132,27 @@ test('Signing in, for everybody', { skip: binary ? false : 'no Chrome or Chromiu
     await p.back();
     await p.shows('You are signed out here.');
     await look('Home, signed out in the middle');
+    await p.click('link', 'Sign in again');
+    await p.click('link', TWO.name);
+    await p.tap(2);
+    await p.go('Account');
+    await p.go('Delete account');
+    await p.click('button', 'Delete my account');
+    await p.shows('Tick the box');
+    await look('Delete account, without the tick');
+    await p.offline(true);
+    await p.shows('You need to be online');
+    await look('Delete account, offline');
+    await p.offline(false);
+    await p.click('checkbox', /can’t be undone/);
+    s.stopJournal();
+    await p.click('button', 'Delete my account');
+    await p.find('heading', 'Deletion in progress');
+    await look('Deletion in progress');
+    s.mendJournal();
+    await p.click('button', 'Check again');
+    await p.find('heading', 'Account deleted');
+    await look('Account deleted');
   }
 
   await Promise.all([
@@ -148,7 +173,7 @@ test('Signing in, for everybody', { skip: binary ? false : 'no Chrome or Chromiu
         if (tree.filter((n) => n.role === 'heading' && n.level === 1).length !== (tree.some((n) => n.role === 'dialog') ? 0 : 1)) wrong.push(`${where}: not one main heading`);
         if (await p.evaluate("document.title === 'Global Salawat'")) wrong.push(`${where}: a title without the name of the screen`);
       });
-      assert.deepEqual([wrong, looked], [[], 20]);
+      assert.deepEqual([wrong, looked], [[], 25]);
     }, options)),
 
     page('with the keyboard alone: sign in, say 18 or over, choose a zone, count, sign out with a question, and sign in again', async (p, s) => {
@@ -195,6 +220,39 @@ test('Signing in, for everybody', { skip: binary ? false : 'no Chrome or Chromiu
       await p.key('Enter');
       await p.shows(/Your lifetime total\s+1\s/);
     }, { height: 600 }),
+
+    page('with the keyboard alone, a person counts, deletes the account, and signs in again as a new person at 0; the total of everybody stays', async (p, s) => {
+      await p.signIn(ONE);
+      await p.tap(4);
+      await p.click('button', 'Submit 4');
+      await p.shows(/Saved today\s+4\s/);
+      const totals = () => s.all('SELECT gross_added_units, corrected_units FROM global_counter').concat(s.all('SELECT attributed_month, accepted_units, accepted_rows FROM month_totals'));
+      const before = totals();
+      await p.press('Account');
+      await p.arrived('Account');
+      await p.press('Delete account');
+      await p.arrived('Delete account');
+      await p.press(/can’t be undone/, ' ');
+      await p.press('Delete my account');
+      await p.arrived('Account deleted');
+      assert.deepEqual([s.all('SELECT * FROM accounts'), s.all('SELECT * FROM ledger'), totals()], [[], [], before]);
+      await p.press('Back to the start');
+      await p.arrived('Welcome to Global Salawat');
+      await p.press('Sign in to count');
+      await p.arrived('Sign in');
+      await p.press('Sign in with Google');
+      await p.find('link', ONE.name);
+      await p.key('Tab');
+      await p.key('Enter');
+      await p.find('heading', 'Before you start');
+      await p.click('checkbox', /18 or over/);
+      await p.click('button', 'Continue');
+      await p.shows('You haven’t counted yet');
+      await p.tap(1);
+      await p.click('button', 'Submit 1');
+      await p.shows(/Saved today\s+1\s/);
+      assert.equal(s.all('SELECT gross_added_units FROM global_counter')[0][0], 5);
+    }),
 
     page('what is wrong is told to assistive technology, and belongs to its field', async (p) => {
       const told = (role, words) => until(() => p.evaluate(`[...document.querySelectorAll('[role=${role}]')].some((e) => e.textContent.includes(${JSON.stringify(words)}))`), `${role}: ${words}`);

@@ -1,5 +1,7 @@
 // What the app asks its own server. An answer is used only if it has the right shape: a page of a public Wi-Fi or a proxy can
 // answer too.
+import { isEnding } from '../client/answer.mjs';
+
 const PATIENCE = 10_000;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const SENDING = 15_000;
@@ -15,11 +17,21 @@ const post = (path, body, headers = {}) => fetch(path, { method: 'POST', body: J
 /** For the counter and the corrections: one attempt to send a body of an account to a path. */
 export const sendTo = (path, account) => (body) => post(path, body, naming(account));
 
-/** Who is signed in: { account, zone, settings, test }, or null for nobody. Throws if it can't be known. */
-export async function readSession() {
-  const response = await get('/v1/session');
+/** The account is being deleted, or deleted: it is gone and can't come back. */
+export class EndedError extends Error {
+  constructor(deleted) { super('the account has ended'); this.deleted = deleted; }
+}
+const checkEnded = ({ status }, body) => { if (isEnding(status, body)) throw new EndedError(status === 410); };
+
+/**
+ * Who is signed in: { account, zone, settings, test }, or null for nobody. Throws if it can't be known. named: an account that the
+ * device knows. If nobody is signed in, and that one is being deleted or is gone, it throws an EndedError.
+ */
+export async function readSession(named) {
+  const response = await get('/v1/session', named ? naming(named) : {});
   if (response.status === 401 || response.status === 404) return null;
   const session = await response.json();
+  checkEnded(response, session);
   if (!response.ok || typeof session.account !== 'string' || typeof session.zone !== 'string') throw new Error('not a session');
   return session;
 }
@@ -36,13 +48,18 @@ export const stopSignUp = (name) => post('/v1/sign-up/under-18', { for: name }).
 /** 'DONE', or 'UNAUTHENTICATED' if this account is not signed in here any more. */
 export const signOut = (account, everywhere) => post(everywhere ? '/v1/sign-out/everywhere' : '/v1/sign-out', {}, naming(account)).then(sent);
 
+/** Its answer is not used: what the server says of the account afterwards is. */
+export const deleteAccount = (account) => post('/v1/me/delete', {}, naming(account));
+
 /** This account is not signed in here any more. */
 export class SignedOutError extends Error {}
 
 /** { today, now, lifetime, days: [{ date, units }] }. Which day is today comes from the server, never from the device. */
 export async function readTotals(account) {
   const response = await get('/v1/me/totals', naming(account));
-  const { code, today, now, lifetime_units: lifetime, days } = await response.json();
+  const body = await response.json();
+  checkEnded(response, body);
+  const { code, today, now, lifetime_units: lifetime, days } = body;
   if (response.status === 401 && code === 'UNAUTHENTICATED') throw new SignedOutError();
   const right = response.ok && DATE.test(today) && !Number.isNaN(Date.parse(now)) && isCount(lifetime) && days.every((d) => DATE.test(d.local_date) && isCount(d.units));
   if (!right) throw new Error('not totals');

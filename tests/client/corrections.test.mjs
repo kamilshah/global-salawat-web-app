@@ -100,8 +100,10 @@ test('only the server’s own refusal ends it; everything else keeps it', async 
     const result = await d.open(reply(status, body)).start(d.entry, 3);
     assert.deepEqual([result.outcome, d.held().length], ['unknown', 1], `${status} ${JSON.stringify(body)}`);
   }
-  const d = await setUp();
-  assert.deepEqual([(await d.open(reply(401, { code: 'UNAUTHENTICATED' })).start(d.entry, 3)).outcome, d.held().length], ['signIn', 1]);
+  for (const [status, code] of [[401, 'UNAUTHENTICATED'], [409, 'ACCOUNT_DELETING'], [410, 'ACCOUNT_DELETED']]) {
+    const d = await setUp();
+    assert.deepEqual([(await d.open(reply(status, { code })).start(d.entry, 3)).outcome, d.held().length], ['signIn', 1], code);
+  }
 });
 
 test('more than is left is refused by the server and takes nothing off', async () => {
