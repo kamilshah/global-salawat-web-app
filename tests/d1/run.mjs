@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const FILES = [
-  'd1/only-d1.mjs', 'submissions/accept.test.mjs', 'submissions/correct.test.mjs', 'submissions/read.test.mjs', 'submissions/oracle.test.mjs',
+  'd1/only-d1.mjs', 'd1/worker.mjs', 'submissions/accept.test.mjs', 'submissions/correct.test.mjs', 'submissions/read.test.mjs', 'submissions/oracle.test.mjs',
   'signin/signin.test.mjs', 'signin/account.test.mjs', 'deletion/steps.test.mjs', 'deletion/server.test.mjs',
   'total/batch.test.mjs', 'total/read.test.mjs', 'total/people.test.mjs',
 ].map((file) => fileURLToPath(new URL(`../${file}`, import.meta.url)));

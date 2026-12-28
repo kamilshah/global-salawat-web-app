@@ -31,8 +31,8 @@ const GROUPS = [
     ['a batch that can’t run', ".catch(() => { log({ event: 'public-total', outcome: 'STOPPED' }); return 'STOPPED'; })", '', 'a batch of the public total'],
     ['the Host header', 'asked !== own || ', '', OTHERS],
     ['the Origin header', ' || (origin !== undefined && origin !== `http://${own}`)', '', OTHERS],
-    ['the page policy', "connect-src 'self'", 'connect-src *', 'every answer carries the page policy'],
   ]],
+  ['server', 'src/page-policy.mjs', [['the page policy', "connect-src 'self'", 'connect-src *', 'every answer carries the page policy']]],
   ...(findBrowser() ? [
     ['home', 'src/app/useTotals.mjs', [
       ['a failed read leaves no number', "(error) => ({ state: 'failed', ", "(error) => ({ ...shown, ", UNREAD],

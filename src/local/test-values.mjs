@@ -1,4 +1,4 @@
-// Test values only, for the app on one computer. No value is approved: each one is [TBD] in the specification.
+// Test values only, for the app on one computer and for the private test site. No value is approved: each one is [TBD] in the specification.
 // The app must never import this file.
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
