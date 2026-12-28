@@ -9,7 +9,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
-const COPIED = ['package.json', 'src', 'tests/client'];
+const COPIED = ['package.json', 'src', 'migrations', 'tests/client', 'tests/submissions/lib', 'tests/db/lib', 'tests/synthetic/lib'];
 
 const EXPIRES = 'a count or a waiting entry that is too old';
 const AGAIN = 'adding an expired count again';
@@ -17,6 +17,13 @@ const ATTENTION = 'only an entry that needs attention';
 const OTHER_COUNT = 'a tap on another date';
 const FORM = 'the same form sent twice';
 const NUMBER = 'a number that is not whole';
+const ANSWERS = 'each answer leads to its own state';
+const UNKNOWN = 'sent before and answered as too old';
+const TRAVELLING = 'an attempt still travelling';
+const TOO_OLD = 'too old: never sent is expired';
+const WAITS = 'waits grow up to a limit';
+const HOLDS = 'one entry that always meets';
+const ADDED = 'an entry added while sending';
 const START = 'it does not start without';
 
 // [test file, code to change, [[protection, text, replacement, start of the test that must fail], ...]]
@@ -37,10 +44,41 @@ const GROUPS = [
     ['1 or more', 'number < 1 || ', '', NUMBER],
     ['a typed number has a maximum', ' || number > config.MAX_UNITS_PER_OP', '', NUMBER],
     ['the old entry is replaced', 'items[at] = newItem(', "items[items.length] = newItem(", AGAIN],
-    ['only what is allowed is added again', "'canAddAgain')", "'opId')", ATTENTION],
-    ['only what is allowed is removed', "'canRemove')", "'opId')", ATTENTION],
+    ['only what is allowed is added again', 'i.opId === opId && canAddAgain(i)', 'i.opId === opId', ATTENTION],
+    ['only what is allowed is removed', 'i.opId === opId && canRemove(i)', 'i.opId === opId', ATTENTION],
     ['the reminder', 'oldest >= config.REMIND_AFTER', 'false', 'the age of the oldest'],
     ['an account is needed', "if (typeof account !== 'string' || !account) throw new Error('an account is needed');", '', START],
+  ]],
+  ['send', 'src/client/counter.mjs', [
+    ['an attempted entry never expires by age', "['open', 'waiting'].includes(item.state) && tooOld", "['open', 'waiting', 'sent'].includes(item.state) && tooOld", TOO_OLD],
+    ['an attempted entry is checking', "(tooOld(i, now) ? 'checking' : 'waiting')", "'waiting'", TOO_OLD],
+    ['the attempt is stored first', "item.state = item.state === 'waiting' ? 'sent' : 'resent';", '', ANSWERS],
+    ['a second attempt is known', "item.state === 'waiting' ? 'sent' : 'resent'", "'sent'", UNKNOWN],
+    ['final states are not sent', "const TO_SEND = ['waiting', 'sent', 'resent'];", "const TO_SEND = ['waiting', 'sent', 'resent', 'unknown', 'refused', 'expired'];", ANSWERS],
+    ['a count not submitted is not sent', "const TO_SEND = ['waiting',", "const TO_SEND = ['open', 'waiting',", 'a count that is not submitted'],
+    ['unknown is not offered again', "item.state === 'expired' || (", "item.state === 'expired' || item.state === 'unknown' || (", UNKNOWN],
+    ['a refusal is not offered again', " && item.reason === 'OP_INVALID_TIME'", '', ANSWERS],
+    ['maybe counted after a wrong time', "['OP_TOO_OLD', 'OP_INVALID_TIME'].includes(code)", "code === 'OP_TOO_OLD'", UNKNOWN],
+    ['a late save settles any state', "if (kind === 'saved') items.splice(at, 1);", "if (kind === 'saved' && item.state !== 'unknown') items.splice(at, 1);", TRAVELLING],
+    ['a fault holds back only its own entry', "if (answer.kind !== 'skip') await", "if (answer.kind === 'skip') return { stopped: 'later', after: 0 };\n      await", HOLDS],
+    ['a stop holds all', "if (answer.kind === 'later' || answer.kind === 'signIn') return { stopped: answer.kind, after: answer.after };", "if (answer.kind === 'signIn') return { stopped: answer.kind }; if (answer.kind === 'later') continue;", HOLDS],
+    ['no attempt while offline', 'while (online())', 'while (true)', 'what was counted offline'],
+    ['waits grow', ' * 2 ** failures', '', WAITS],
+    ['waits have a limit', 'Math.min(config.FIRST_WAIT * 2 ** failures, config.LONGEST_WAIT)', 'config.FIRST_WAIT * 2 ** failures', WAITS],
+    ['Retry-After is followed', 'Math.max(after, ', 'Math.max(0, ', WAITS],
+    ['waits start over', 'failures = 0; }', '}', WAITS],
+    ['one run at a time', 'running ??= run();', 'running = run();', ADDED],
+    ['a new entry is not left behind', 'if (askedAgain && !stopped) continue;', '', 'an entry added at the last moment'],
+    ['one attempt for each entry in a run', '      tried.add(item.opId);\n', '      if (tried.size > 50) return {};\n      tried.add(tried.size);\n', HOLDS],
+    ['the age is by the clock of this attempt', 'sent_at: new Date(clock())', 'sent_at: new Date(item.claimedAt)', 'what was counted offline'],
+  ]],
+  ['send', 'src/client/answer.mjs', [
+    ['saved needs the whole body', '(status === 200 || status === 201) && isSaved(body)', 'status === 200 || status === 201', ANSWERS],
+    ['saved needs 200 or 201', '(status === 200 || status === 201) && isSaved(body)', 'isSaved(body)', ANSWERS],
+    ['refused needs the server code', 'body?.code && REFUSED[status] === body.code', 'REFUSED[status]', ANSWERS],
+    ['too old needs the server code', "status === 422 && body?.code === 'OP_TOO_OLD'", 'status === 422', ANSWERS],
+    ['signed out', "if (status === 401) return { kind: 'signIn' };", '', ANSWERS],
+    ['an unreadable answer', '.catch(() => null)', '', WAITS],
   ]],
   ['counter', 'src/client/settings.mjs', [
     ['no [TBD] value', 'if (value === TBD) throw', 'if (false) throw', START],
