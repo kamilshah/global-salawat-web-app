@@ -75,7 +75,7 @@ test('Signing in, for everybody', { skip: binary ? false : 'no Chrome or Chromiu
     await p.click('link', 'Sign in to count');
     await p.find('heading', 'Sign in');
     await look('Sign in');
-    for (const why of ['cancelled', 'late', 'unreachable', 'failed', 'unavailable']) {
+    for (const why of ['cancelled', 'late', 'unreachable', 'failed', 'other', 'unavailable']) {
       await p.evaluate(`document.querySelector('[role=alert]')?.setAttribute('data-old', ''); location.hash = 'signin.${why}'`);
       await until(() => p.evaluate("Boolean(document.querySelector('[role=alert]:not([data-old])'))"), why);
       await look(`Sign in, ${why}`);
@@ -148,7 +148,7 @@ test('Signing in, for everybody', { skip: binary ? false : 'no Chrome or Chromiu
         if (tree.filter((n) => n.role === 'heading' && n.level === 1).length !== (tree.some((n) => n.role === 'dialog') ? 0 : 1)) wrong.push(`${where}: not one main heading`);
         if (await p.evaluate("document.title === 'Global Salawat'")) wrong.push(`${where}: a title without the name of the screen`);
       });
-      assert.deepEqual([wrong, looked], [[], 19]);
+      assert.deepEqual([wrong, looked], [[], 20]);
     }, options)),
 
     page('with the keyboard alone: sign in, say 18 or over, choose a zone, count, sign out with a question, and sign in again', async (p, s) => {
