@@ -83,7 +83,7 @@ Two project rules apply to everyone:
 | `.github/` | PR and issue templates, CI, Dependabot, branch ruleset file |
 | `scripts/` | Privacy scan, docs check, CI change detection, repository setup |
 | `src/db/` | Migration runner for a local SQLite database |
-| `src/submissions/` | Accepting one submission or correction (in progress; nothing serves it yet) |
+| `src/submissions/` | Accepting submissions and corrections, and reading own totals and entries (in progress; nothing serves it yet) |
 | `migrations/` | Database tables and rules for counting (local SQLite only so far) |
 
 The privacy scan's postcode and address patterns are for the UK. Change `scripts/lib/privacy-patterns.mjs` if the project needs something else.

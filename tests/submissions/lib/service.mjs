@@ -1,9 +1,10 @@
-// Runs the submission and correction handlers on a local SQLite database, not Cloudflare D1. Synthetic data only.
+// Runs the route handlers on a local SQLite database, not Cloudflare D1. Synthetic data only.
 import { DatabaseSync } from 'node:sqlite';
 import { localDatabase } from '../../../src/db/local.mjs';
 import { migrate } from '../../../src/db/migrate.mjs';
 import { createCorrectionHandler } from '../../../src/submissions/correct.mjs';
 import { createSubmissionHandler } from '../../../src/submissions/handler.mjs';
+import { createEntriesHandler, createTotalsHandler } from '../../../src/submissions/read.mjs';
 import { MIGRATIONS, insert } from '../../db/lib/database.mjs';
 import { TEST_VALUES } from './config.mjs';
 
@@ -30,19 +31,20 @@ export function service({ sqlite = openDatabase(), wrap = (db) => db, settings =
   const shared = {
     db: wrap(localDatabase(sqlite)), clock: () => clock.now, principal: stubPrincipal, settings: { ...TEST_VALUES, ...settings }, log: (entry) => logs.push(entry), ...deps,
   };
-  const routes = { submissions: createSubmissionHandler(shared), corrections: createCorrectionHandler(shared) };
-  async function post(body, { account = 'acct-1', to = 'submissions' } = {}) {
-    const response = await routes[to](new Request(`https://example.com/v1/${to}`, {
-      method: 'POST', headers: account ? { 'x-test-account': account } : {}, body: typeof body === 'string' ? body : JSON.stringify(body),
-    }));
+  const routes = { submissions: createSubmissionHandler(shared), corrections: createCorrectionHandler(shared), 'me/totals': createTotalsHandler(shared), 'me/entries': createEntriesHandler(shared) };
+  async function call(route, { account = 'acct-1', query = '', ...init } = {}) {
+    const response = await routes[route](new Request(`https://example.com/v1/${route}${query}`, { headers: account ? { 'x-test-account': account } : {}, ...init }));
     const text = await response.text();
     return { status: response.status, text, body: JSON.parse(text), headers: Object.fromEntries(response.headers) };
   }
+  const post = (body, { account, to = 'submissions' } = {}) => call(to, { account, method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body) });
+  const totals = (query, account) => call('me/totals', { query, account });
+  const entries = (date, account) => call('me/entries', { query: `?date=${date}`, account });
   /** Sends op number n, made `age` ms before it is sent. */
   const send = (n, { age = 0, account, ...change } = {}) => post({
     op_id: op(n), units: 3, source: 'TAP', claimed_occurred_at: new Date(clock.now - age).toISOString(), sent_at: new Date(clock.now).toISOString(), ...change,
   }, { account });
   /** Takes units off a submission, as op number n. */
   const correct = (n, submissionId, units, { account, ...change } = {}) => post({ op_id: op(n), submission_id: submissionId, units, ...change }, { account, to: 'corrections' });
-  return { sqlite, clock, logs, post, send, correct };
+  return { sqlite, clock, logs, call, post, send, correct, totals, entries };
 }

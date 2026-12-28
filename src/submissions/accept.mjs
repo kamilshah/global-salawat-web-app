@@ -1,4 +1,4 @@
-// What submissions and corrections share: sign-in, the answer to a retry, the save, and refusals (ADR-002 TD-03).
+// What the routes share: sign-in, zones, the answer to a retry, the save, and refusals (ADR-002 TD-03).
 // There are no rate limits, cookies or real sign-in here, so no route may be exposed to a network.
 import { StorageBusyError } from '../db/local.mjs';
 import { ERRORS, SubmissionError } from './errors.mjs';
@@ -18,6 +18,9 @@ export async function signedIn(db, principal, request) {
   if (!account) throw new SubmissionError('UNAUTHENTICATED');
   return account;
 }
+
+/** The zone changes of an account, for zoneIn in time.mjs. */
+export const zoneHistory = (db, accountId) => db.all('SELECT zone, effective_from AS effectiveFrom FROM timezone_history WHERE account_id = ?', accountId);
 
 export const findKey = async (db, accountId, opId) => (await db.all(FIND_KEY, accountId, opId))[0];
 
