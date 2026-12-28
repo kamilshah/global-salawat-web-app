@@ -8,7 +8,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
-const COPIED = ['package.json', 'src', 'migrations', 'tests/db/lib', 'tests/signin'];
+const COPIED = ['package.json', 'src', 'migrations', 'tests/db/lib', 'tests/submissions/lib/config.mjs', 'tests/signin'];
 
 // Start of the test that must fail.
 const KEPT = 'only what the plan names is kept';
@@ -52,15 +52,25 @@ const GROUPS = [
     ['renewed at all', 'const renew = session.renewed_day < today;', 'const renew = false;', RENEWED],
     ['only the hash is kept', "'INSERT INTO started_sign_ups (token_hash, sub, ends_at) VALUES (?, ?, ?)', hash", "'INSERT INTO started_sign_ups (token_hash, sub, ends_at) VALUES (?, ?, ?)', token.padEnd(64)", KEPT],
     ['the id stays on the server', 'account: session.ref', 'account: session.id', NEW],
-    ['signing out names the account', "need(session === null || request.headers.get('x-account') === session.ref, 'UNAUTHENTICATED');", '', OLD_TAB],
+    ['signing out names the account', "need(session === null || names(request, session), 'UNAUTHENTICATED');", '', OLD_TAB],
     ['the server ends it', "if (session) await db.batch([['DELETE FROM sessions WHERE token_hash = ?', session.hash]]);", '', OUT],
     ['on every device', "'DELETE FROM sessions WHERE account_id = ?', session.id", "'DELETE FROM sessions WHERE token_hash = ?', session.hash", EVERYWHERE],
     ['not said to be done', "need(session, 'UNAUTHENTICATED');\n    await db.batch([['DELETE FROM sessions WHERE account", "if (session) await db.batch([['DELETE FROM sessions WHERE account", EVERYWHERE],
-    ['the Origin header', "request.headers.get('origin') === origin && ", '', OTHERS],
-    ['JSON only', " && /^application\\/json *(;|$)/i.test(request.headers.get('content-type') ?? '')", '', OTHERS],
     ['no private detail in the log', "'INTERNAL';\n      return [", 'error.message;\n      return [', 'a fault of the database'],
     ['a sign-in that is not set up', "const comeBack = visit('sign-in-return', async (request) => {\n    if (!google) throw new NotSignedIn('unavailable');", "const comeBack = visit('sign-in-return', async (request) => {", 'without a Google'],
     ['every setting', "if (!right) throw new Error(`${name} is [TBD]`);", '', 'it does not start until'],
+  ]],
+  ['signin', 'src/signin/from-the-app.mjs', [
+    ['the Origin header', "request.headers.get('origin') === origin && ", '', OTHERS],
+    ['JSON only', " && /^application\\/json *(;|$)/i.test(request.headers.get('content-type') ?? '')", '', OTHERS],
+  ]],
+  ['account', 'src/signin/handler.mjs', [
+    ['counting names the account', 'session && names(request, session) ?', 'session ?', 'a request that names another account'],
+    ['not in the address', "request.headers.get('x-account') === session.ref", "[request.headers.get('x-account'), new URL(request.url).searchParams.get('account')].includes(session.ref)", 'there are these eleven routes'],
+  ]],
+  ['account', 'src/routes.mjs', [
+    ['counts only from the app', "change('submission', createSubmissionHandler(services))", 'createSubmissionHandler(services)', 'counts and corrections too'],
+    ['corrections only from the app', "change('correction', createCorrectionHandler(services))", 'createCorrectionHandler(services)', 'counts and corrections too'],
   ]],
   ['signin', 'src/signin/cookies.mjs', [
     ['no script can read it', ' HttpOnly;', '', RENEWED],
@@ -113,5 +123,5 @@ test('each protection of sign-in has a test that fails without it', { concurrenc
 });
 
 test('the unchanged copy passes, so a failure above means the removal was noticed', async (t) => {
-  for (const file of ['signin', 'google', 'schema']) assert.deepEqual(await failingTests(t, file), []);
+  for (const file of ['signin', 'account', 'google', 'schema']) assert.deepEqual(await failingTests(t, file), []);
 });

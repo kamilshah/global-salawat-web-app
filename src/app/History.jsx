@@ -46,9 +46,9 @@ export function Day({ date, person, totals: { state, totals, readAfresh }, corre
   useEffect(() => {
     if (!held) { setRead({ state: 'loading' }); return undefined; }
     let wanted = true;
-    readEntries(date).then((entries) => ({ state: 'ready', entries }), () => ({ state: 'failed' })).then((next) => { if (wanted) setRead(next); });
+    readEntries(person.account, date).then((entries) => ({ state: 'ready', entries }), () => ({ state: 'failed' })).then((next) => { if (wanted) setRead(next); });
     return () => { wanted = false; };
-  }, [date, held, totals]);
+  }, [person.account, date, held, totals]);
   const time = timeIn(person.zone);
   const saved = ({ acceptedAt }) => { const day = dateIn(person.zone)(acceptedAt); return `saved at ${time(acceptedAt)}${day === date ? '' : ` on ${dayName(day)}`}`; };
   const now = state !== 'ready' ? state : held ? read.state : 'elsewhere';

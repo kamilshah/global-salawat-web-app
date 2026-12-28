@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import test, { after } from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
 import { startLocal } from '../../src/local/server.mjs';
+import { session } from '../../src/local/stand-in.mjs';
 
 const dist = mkdtempSync(join(tmpdir(), 'app-server-'));
 writeFileSync(join(dist, 'index.html'), '<!doctype html><title>x</title>');
@@ -18,10 +19,10 @@ async function start(t, more = {}) {
   return server;
 }
 
-/** A plain request, with any Host header. fetch() does not allow that. */
+/** A plain request that names the account, with any Host header. fetch() does not allow that. */
 const ask = (url, { path = '/v1/me/totals', method = 'GET', headers = {}, body } = {}) => new Promise((resolve, reject) => {
   const { hostname, port } = new URL(url);
-  const sent = request({ hostname, port, path, method, headers, agent: false }, async (response) => {
+  const sent = request({ hostname, port, path, method, headers: { 'x-account': session.account, ...headers }, agent: false }, async (response) => {
     let text = '';
     for await (const chunk of response) text += chunk;
     resolve({ status: response.statusCode, headers: response.headers, text });
@@ -49,6 +50,7 @@ test('it serves the app, the four routes and nothing else', async (t) => {
   assert.equal((await ask(server.url, { path: '/v1/corrections', method: 'POST', body: JSON.stringify({ op_id: crypto.randomUUID(), submission_id: id, units: 2 }) })).status, 201);
   assert.equal(JSON.parse((await ask(server.url)).text).lifetime_units, 3);
   assert.match((await ask(server.url, { path: '/' })).text, /<title>/);
+  for (const path of ['/v1/me/totals', `/v1/me/entries?date=${date}`]) assert.equal((await ask(server.url, { path, headers: { 'x-account': 'another' } })).status, 401, path);
   for (const [path, method] of [['/package.json', 'GET'], ['/../package.json', 'GET'], ['/%2e%2e/package.json', 'GET'], ['/v1/submissions', 'GET'], ['/v1/me/totals', 'POST'], ['/', 'POST']]) assert.equal((await ask(server.url, { path, method })).status, 404, `${method} ${path}`);
 });
 

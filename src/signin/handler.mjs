@@ -4,6 +4,7 @@ import { respond } from '../submissions/accept.mjs';
 import { SubmissionError } from '../submissions/errors.mjs';
 import { readText } from '../submissions/request.mjs';
 import { dropCookie, hashToken, newToken, readCookie, setCookie } from './cookies.mjs';
+import { isFromTheApp } from './from-the-app.mjs';
 import { NotSignedIn } from './google.mjs';
 
 const DAY = 86_400_000;
@@ -37,7 +38,7 @@ function knownZone(zone) {
 /**
  * db, clock, log: as for createSubmissionHandler. google: from createGoogle, or null. origin: the app's own address, such as
  * https://example.com. about: what the app is told next to the account and its zone.
- * Gives { routes, principal }. principal(request): { accountId } or null, for the other routes.
+ * Gives { routes, principal }. principal(request): { accountId }, or null if nobody is signed in or the app names another account.
  */
 export function createSignIn({ db, clock, google, origin, settings, log, about = {}, newId = () => crypto.randomUUID() }) {
   const { SIGN_IN_LASTS, SIGN_UP_LASTS, TERMS_VERSION, MAX_BODY_BYTES } = check(settings);
@@ -57,10 +58,12 @@ export function createSignIn({ db, clock, google, origin, settings, log, about =
     return found ? { ...found, token, hash } : null;
   }
 
-  /** The session of the account that the app names. An old tab of one person must not act for another who has signed in since. */
+  // The app names the account that it shows, in a header, as addresses end up in logs. An old tab of one person must not act
+  // for another who has signed in since.
+  const names = (request, session) => request.headers.get('x-account') === session.ref;
   async function namedSession(request) {
     const session = await findSession(request, clock());
-    need(session === null || request.headers.get('x-account') === session.ref, 'UNAUTHENTICATED');
+    need(session === null || names(request, session), 'UNAUTHENTICATED');
     return session;
   }
 
@@ -78,9 +81,8 @@ export function createSignIn({ db, clock, google, origin, settings, log, about =
     return response;
   };
 
-  /** A route that changes something. Another website can't send our Origin, nor JSON without asking first. */
   const change = (event, work) => respond(event, log, async (request) => {
-    need(request.headers.get('origin') === origin && /^application\/json *(;|$)/i.test(request.headers.get('content-type') ?? ''), 'NOT_FROM_THE_APP');
+    need(isFromTheApp(request, origin), 'NOT_FROM_THE_APP');
     return work(request);
   });
 
@@ -199,7 +201,7 @@ export function createSignIn({ db, clock, google, origin, settings, log, about =
     },
     async principal(request) {
       const session = await findSession(request, clock());
-      return session && { accountId: session.id };
+      return session && names(request, session) ? { accountId: session.id } : null;
     },
   };
 }

@@ -89,7 +89,7 @@ const GROUPS = [
     ]],
     ['history', 'src/app/History.jsx', [
       ['the month is that of the server', 'month(date) === month(totals.today)', 'true', 'a day that this month'],
-      ['read again with the totals', '[date, held, totals]', '[date, held]', 'a correction is asked twice'],
+      ['read again with the totals', '[person.account, date, held, totals]', '[person.account, date, held]', 'a correction is asked twice'],
       ['an entry that is being corrected', 'corrections.items?.find((i) => i.submissionId === entry.id)', 'null', LOST],
       ['an old answer is not used', 'if (wanted) setRead(next);', 'setRead(next);', 'an old answer of a day'],
       ['the words for a late one', "entry.late && ", "false && ", 'an entry counted in this month'],

@@ -5,10 +5,13 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const SENDING = 15_000;
 const isCount = (n) => Number.isSafeInteger(n) && n >= 0;
 
-const get = (path) => fetch(path, { cache: 'no-store', signal: AbortSignal.timeout(PATIENCE) });
+// Each request about a person names the account that the app shows. If somebody else has signed in since, in another tab, the
+// server refuses it as signed out. In a header, never in the address, as addresses end up in logs.
+const naming = (account) => ({ 'x-account': account });
+const get = (path, headers = {}) => fetch(path, { cache: 'no-store', headers, signal: AbortSignal.timeout(PATIENCE) });
 
-/** For the counter and the corrections: one attempt to send a body to a path. */
-export const sendTo = (path) => (body) => fetch(path, { method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(SENDING) });
+/** For the counter and the corrections: one attempt to send a body of an account to a path. */
+export const sendTo = (path, account) => (body) => fetch(path, { method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json', ...naming(account) }, signal: AbortSignal.timeout(SENDING) });
 
 /** Who is signed in: { account, zone, settings, test }, or null for nobody. Throws if it can't be known. */
 export async function readSession() {
@@ -20,8 +23,8 @@ export async function readSession() {
 }
 
 /** { today, now, lifetime, days: [{ date, units }] }. Which day is today comes from the server, never from the device. */
-export async function readTotals() {
-  const response = await get('/v1/me/totals');
+export async function readTotals(account) {
+  const response = await get('/v1/me/totals', naming(account));
   const { today, now, lifetime_units: lifetime, days } = await response.json();
   const right = response.ok && DATE.test(today) && !Number.isNaN(Date.parse(now)) && isCount(lifetime) && days.every((d) => DATE.test(d.local_date) && isCount(d.units));
   if (!right) throw new Error('not totals');
@@ -29,8 +32,8 @@ export async function readTotals() {
 }
 
 /** The entries of one day of this month, newest first: [{ id, units, acceptedAt, late }]. units: what is left of it. */
-export async function readEntries(date) {
-  const response = await get(`/v1/me/entries?date=${date}`);
+export async function readEntries(account, date) {
+  const response = await get(`/v1/me/entries?date=${date}`, naming(account));
   const { entries } = await response.json();
   const right = response.ok && entries.every((e) => typeof e.submission_id === 'string' && isCount(e.units) && !Number.isNaN(Date.parse(e.accepted_at)));
   if (!right) throw new Error('not entries');

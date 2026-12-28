@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { dump } from '../db/lib/database.mjs';
 import { findBrowser } from '../client/lib/chromium.mjs';
+import { session } from '../../src/local/stand-in.mjs';
 import { NOW, buildApp, chrome, deviceClock, only, serve, until } from './lib/page.mjs';
 
 const DAY = 86_400_000;
@@ -20,7 +21,7 @@ test('History', { skip: binary ? false : 'no Chrome or Chromium on this machine 
     const s = await serve(dist);
     t.after(s.close);
     s.ledger = () => dump(s.sqlite).ledger.map((r) => r.units);
-    const post = async (path, body) => (await fetch(s.url + path, { method: 'POST', body: JSON.stringify({ op_id: crypto.randomUUID(), ...body }) })).json();
+    const post = async (path, body) => (await fetch(s.url + path, { method: 'POST', headers: { 'x-account': session.account }, body: JSON.stringify({ op_id: crypto.randomUUID(), ...body }) })).json();
     /** What another device of the same person does. */
     s.add = (units, before = 0) => {
       const [now, time] = [s.clock.now, new Date(s.clock.now - before).toISOString()];
