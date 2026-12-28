@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { createCorrectionHandler } from '../../src/submissions/correct.mjs';
-import { dump } from '../db/lib/database.mjs';
+import { dump, insert } from '../db/lib/database.mjs';
 import { TEST_VALUES } from './lib/config.mjs';
 import { MINUTE, NOW, op, openDatabase, service } from './lib/service.mjs';
 
@@ -133,6 +133,24 @@ test('a submission in a month that is not open cannot be corrected, but a retry 
   assert.equal((await changesNothing(s, () => s.correct(2, s.original, 1))).text, first.text);
 });
 
+test("the month that must be open is the original's, not today's", async () => {
+  const closed = new Set();
+  const s = await withFive({ isOpen: (month) => !closed.has(month) });
+  closed.add('2027-01');
+  s.clock.now = NOW + 24 * 60 * MINUTE;
+  assert.deepEqual(refusal(await changesNothing(s, () => s.correct(2, s.original, 1))), [409, 'MONTH_CLOSED', false]);
+  const { body } = await s.send(3);
+  assert.deepEqual([body.attributed_local_date, (await s.correct(4, body.submission_id, 1)).status], ['2027-02-01', 201]);
+});
+
+test('the correction carries the group of its original, although no route sets one yet (#42)', async () => {
+  const s = await withFive();
+  const { id, ...row } = dump(s.sqlite).ledger[0];
+  insert(s.sqlite, 'ledger', { ...row, op_id: op(8), public_id: op(8), group_id: 'g-1' });
+  assert.equal((await s.correct(2, op(8), 1)).status, 201);
+  assert.equal(dump(s.sqlite).ledger.at(-1).group_id, 'g-1');
+});
+
 test('no principal or an unknown account is refused the same way, before the body is read', async () => {
   const s = await withFive();
   const none = await changesNothing(s, () => s.post('{', { account: null, to: 'corrections' }));
@@ -174,6 +192,20 @@ test('two connections interleaved: another correction is saved between the looku
     assert.deepEqual(lifetimes(s), [left, 0], name);
     s.sqlite.close();
     other.sqlite.close();
+  }
+});
+
+test('either refusal by the database is answered as a retry, whichever rule speaks first', async () => {
+  for (const missing of ['ledger_correction', 'ledger_no_live_duplicate']) {
+    let race = false;
+    let winner;
+    const other = service();
+    const s = await withFive({ sqlite: other.sqlite, wrap: (db) => ({ ...db, batch: async (statements) => { if (race) winner ??= await other.correct(2, s.original, 2); return db.batch(statements); } }) });
+    s.sqlite.exec(`DROP TRIGGER ${missing}`);
+    race = true;
+    const loser = await s.correct(2, s.original, 2); // enough is left for a second one
+    assert.deepEqual([winner.status, loser.status, loser.text], [201, 200, winner.text], missing);
+    assert.deepEqual(lifetimes(s), [3, 0], missing);
   }
 });
 
