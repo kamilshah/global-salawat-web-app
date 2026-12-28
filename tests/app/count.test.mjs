@@ -14,11 +14,11 @@ test('Count', { skip: binary ? false : 'no Chrome or Chromium on this machine (s
   const [{ dist, remove }, browser] = await Promise.all([buildApp(), chrome(binary)]);
   t.after(async () => { await browser.close(); remove(); });
   /** Opens Count with a device clock that agrees with the server. */
-  const page = (name, run) => only(t, name, async (t) => {
+  const page = (name, run, before = '') => only(t, name, async (t) => {
     const s = await serve(dist);
     t.after(s.close);
     s.ledger = () => dump(s.sqlite).ledger.map((r) => [r.units, r.source]);
-    const p = await browser.open(`${s.url}/#count`, { before: deviceClock(NOW) });
+    const p = await browser.open(`${s.url}/#count`, { before: deviceClock(NOW) + before });
     await p.find('button', TAP);
     await p.shows('Not submitted');
     p.quiet = () => until(async () => !(await p.text()).includes('Sending…'), 'sending to end');
@@ -87,6 +87,8 @@ test('Count', { skip: binary ? false : 'no Chrome or Chromium on this machine (s
       await p.key('Enter', { autoRepeat: false });
       for (let i = 0; i < 5; i += 1) await p.key('Enter', { autoRepeat: true });
       await p.shows(savedToday(11));
+      for (let i = 0; i < 5; i += 1) await p.key('Enter', { autoRepeat: true }); // still held when the field is empty again
+      assert.doesNotMatch(await p.text(), /whole number/);
       await p.evaluate(`[...document.querySelectorAll('button')].find((b) => b.textContent === '${TAP}').focus()`);
       await p.key('Enter');
       for (let i = 0; i < 5; i += 1) await p.key('Enter', { autoRepeat: true });
@@ -102,6 +104,61 @@ test('Count', { skip: binary ? false : 'no Chrome or Chromium on this machine (s
       await p.shows(savedToday(5));
       await p.shows('Everything submitted is saved.');
       assert.deepEqual(s.ledger(), [[5, 'MANUAL']]);
+    }),
+
+    page('a number pressed again just after it is stored, before the field is drawn empty, is one entry', async (p, s) => {
+      await p.shows('Everything submitted is saved.');
+      await p.quiet();
+      // Presses again in each of the 30 steps after the app is told that it is stored. The page is drawn only after them.
+      await p.evaluate(`{ globalThis.pressed = []; let armed = true; const { set } = Object.getOwnPropertyDescriptor(IDBTransaction.prototype, 'oncomplete');
+        Object.defineProperty(IDBTransaction.prototype, 'oncomplete', { set(done) { set.call(this, async (event) => {
+          done(event);
+          if (!armed) return;
+          armed = false;
+          for (let i = 0; i < 30; i += 1) { await null; pressed.push(document.querySelector('input').value); document.querySelector('form').requestSubmit(); }
+        }); } }); } true`);
+      await p.enter(5);
+      await p.shows('Everything submitted is saved.');
+      await p.shows(savedToday(5));
+      await p.quiet();
+      assert.deepEqual(await p.evaluate('pressed'), Array(30).fill('5'));
+      assert.deepEqual(s.ledger(), [[5, 'MANUAL']]);
+      await p.enter(5);
+      await p.shows(savedToday(10)); // the same number typed anew is a new entry
+      assert.deepEqual(s.ledger(), [[5, 'MANUAL'], [5, 'MANUAL']]);
+    }),
+
+    page('a number changed while the one before is being stored is kept, and each is submitted once', async (p, s) => {
+      await p.shows('Everything submitted is saved.');
+      await p.quiet();
+      // What is stored from hold() on is told to the app only after its release().
+      await p.evaluate("{ globalThis.gate = Promise.resolve(); globalThis.hold = () => { let open; gate = new Promise((go) => { open = go; }); return open; }; Object.defineProperty(IDBTransaction.prototype, 'oncomplete', { set(done) { const mine = gate; this.addEventListener('complete', () => mine.then(done)); } }); } true");
+      const value = () => p.evaluate('document.querySelector("input").value');
+      await p.evaluate('globalThis.first = hold(); 0');
+      await p.enter(3);
+      await p.click('textbox', 'How many?');
+      await p.type('5');
+      assert.equal(await value(), '35');
+      await p.evaluate('globalThis.second = hold(); 0');
+      await p.click('button', 'Submit this number');
+      await p.evaluate('first()');
+      await p.shows('3 waiting to be saved');
+      assert.equal(await value(), '35');
+      await p.click('button', 'Submit this number');
+      await p.evaluate('second()');
+      await p.shows(savedToday(38));
+      await until(async () => (await value()) === '', 'the field to be empty');
+      await p.shows('Everything submitted is saved.');
+      await p.quiet();
+      await p.evaluate('globalThis.first = hold(); 0');
+      await p.enter(4);
+      await p.click('textbox', 'How many?');
+      await p.type('7');
+      await p.evaluate('first()');
+      await p.shows(savedToday(42));
+      assert.equal(await value(), '47'); // not submitted yet, so not taken away
+      assert.deepEqual(s.ledger(), [[3, 'MANUAL'], [35, 'MANUAL'], [4, 'MANUAL']]);
+      assert.deepEqual(p.said, []);
     }),
 
     page('Submit and Remove one do nothing when there is nothing, and keep the focus', async (p, s) => {
@@ -191,6 +248,38 @@ test('Count', { skip: binary ? false : 'no Chrome or Chromium on this machine (s
       assert.doesNotMatch(await p.text(), /Not saved\./);
     }),
 
+    page('when the device fails while sending, no number is shown; once it can store again, what waits is sent', async (p, s) => {
+      await p.meet(SUBMISSIONS, 'lose the answer');
+      await p.enter(8);
+      await p.shows('the app keeps trying');
+      await p.evaluate('{ const p = IDBDatabase.prototype; globalThis.real = p.transaction; p.transaction = () => { throw new DOMException("full", "QuotaExceededError"); }; }');
+      await p.shows('Not saved. This device couldn’t keep your count.'); // the next attempt, after the wait
+      assert.doesNotMatch(await p.text(), notSubmitted('\\d+'));
+      await p.meet(SUBMISSIONS, null);
+      await p.evaluate('IDBDatabase.prototype.transaction = real');
+      await p.click('button', TAP);
+      await p.shows('Everything submitted is saved.');
+      await p.shows(notSubmitted(1));
+      assert.deepEqual(s.ledger(), [[8, 'MANUAL']]);
+    }),
+
+    page('an answer that never comes counts as failed after a while, and the count is sent again', async (p, s) => {
+      await p.evaluate(`{ const [real, wait] = [fetch, AbortSignal.timeout.bind(AbortSignal)]; let first = true; AbortSignal.timeout = (ms) => wait(ms / 20);
+        globalThis.fetch = (url, more) => { if (!first || !String(url).includes('submissions')) return real(url, more); first = false; return new Promise((_, no) => { more.signal?.addEventListener('abort', () => no(more.signal.reason)); }); }; }`);
+      await p.enter(6);
+      await p.shows('the app keeps trying');
+      await p.shows(savedToday(6));
+      assert.deepEqual(s.ledger(), [[6, 'MANUAL']]);
+    }),
+
+    page('the reminder comes by itself while the app stays open', async (p) => {
+      await p.shows('Everything submitted is saved.');
+      await p.click('button', TAP);
+      await p.shows('Counted less than an hour ago.');
+      await p.moveClock(12 * HOUR);
+      await p.shows('Submit it soon');
+    }, "{ const real = setInterval; globalThis.setInterval = (work, ms) => real(work, ms === 60_000 ? 300 : ms); }"),
+
     page('the age of a count not submitted is shown, with a reminder, and that clearing the browser loses it', async (p) => {
       await p.shows('Clearing this browser’s data loses it.');
       await p.click('button', TAP);
@@ -244,12 +333,26 @@ test('Count', { skip: binary ? false : 'no Chrome or Chromium on this machine (s
       await p.find('button', 'Remove 6');
     }),
 
+    page('if the button of the question has gone meanwhile, the focus goes to the heading', async (p) => {
+      await p.meet(SUBMISSIONS, { status: 409, body: { code: 'OP_CONFLICT', retryable: false, message: 'x' } });
+      await p.enter(6);
+      await p.click('button', 'Remove 6');
+      await p.find('button', 'Keep it');
+      await p.evaluate("IDBDatabase.prototype.transaction = () => { throw new DOMException('broken', 'UnknownError'); }; 0");
+      await p.lookAway();
+      await p.lookBack();
+      await p.evaluate("new Promise((go) => { const look = () => (document.querySelector('main .list li') ? setTimeout(look, 20) : go()); look(); })");
+      await p.click('button', 'Keep it');
+      await until(() => p.evaluate("document.activeElement === document.querySelector('h1')"), 'the focus to go to the heading');
+    }),
+
     page('it may already be counted: checking, then unknown, never offered again', async (p, s) => {
       await p.meet(SUBMISSIONS, 'lose the answer');
       await p.enter(9);
       await until(() => s.ledger().length === 1, 'the server to have it');
       await p.pass(25 * HOUR);
       await p.shows('9 being checked. It may already be counted, so please don’t enter it again.');
+      await p.shows(/Submitted, not saved\s+9\s/);
       // Nothing may get through before the time has passed: no retry, and no answer that is still on its way.
       await p.offline(true);
       await p.quiet();
@@ -260,6 +363,10 @@ test('Count', { skip: binary ? false : 'no Chrome or Chromium on this machine (s
       await p.shows('9 from 31 January 2027 may already be counted. This month’s list can’t show it. Please don’t enter it again unless you are sure it is missing.');
       assert.ok(!(await p.tree()).some((n) => n.role === 'button' && n.name.startsWith('Add')));
       assert.equal(s.ledger().length, 1);
+      await p.click('button', 'Remove 9');
+      await p.shows('If it was counted, it stays in your totals. If it wasn’t, it’s gone.');
+      await p.click('button', 'Keep it');
+      await until(() => p.evaluate("document.activeElement.textContent === 'Remove 9'"), 'the focus to go back');
 
       await p.meet(SUBMISSIONS, 'lose the answer');
       await p.enter(4);

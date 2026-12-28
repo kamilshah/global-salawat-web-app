@@ -5,6 +5,12 @@ export const number = (n) => n.toLocaleString('en-GB');
 /** For an action whose own button goes away: the focus goes to the top of the screen, not to nowhere. */
 export const focusHeading = () => document.querySelector('main h1')?.focus();
 
+/** When a question closes, the browser gives the focus back to the button that opened it. If that has gone meanwhile, the focus is nowhere. */
+export function keepFocus(dialog) {
+  const at = document.activeElement;
+  if (!at || at === document.body || dialog.contains(at)) focusHeading();
+}
+
 /**
  * A button. off: it does nothing now, but keeps the focus, so that a person using the keyboard is not thrown out of place.
  * once: the second click of a double press does nothing. A held key never presses again.
@@ -24,7 +30,7 @@ export function Ask({ title, children, yes, no, onYes, onNo }) {
   const dialog = useRef(null);
   useEffect(() => { dialog.current.showModal(); }, []);
   return (
-    <dialog ref={dialog} aria-labelledby="ask" onClose={onNo}>
+    <dialog ref={dialog} aria-labelledby="ask" onClose={() => { keepFocus(dialog.current); onNo(); }}>
       <h2 id="ask">{title}</h2>
       {children}
       <div className="row"><Button className="primary" once onClick={onYes}>{yes}</Button><Button onClick={() => dialog.current.close()}>{no}</Button></div>

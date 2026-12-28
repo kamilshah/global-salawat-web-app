@@ -2,6 +2,7 @@
 :root{--bg:#f3eae1;--card:#fcf8f3;--ink:#3f322e;--muted:#6b5b54;--line:#e3d3bf;--edge:#8c7a67;--accent:#0f5621;--accent-ink:#fff;--soft:#e3edda;--gold:#b8934a;--warn-bg:#f8e8c4;--warn:#664700;--bad:#94291b;--bad-bg:#f8e0da;color-scheme:light}
 @media (prefers-color-scheme:dark){:root{--bg:#171210;--card:#231c18;--ink:#f3e9de;--muted:#c5b5a7;--line:#41352c;--edge:#948374;--accent:#6fcb78;--accent-ink:#04210b;--soft:#22331f;--gold:#e0bf7e;--warn-bg:#3a2e12;--warn:#f1d693;--bad:#ffb4a6;--bad-bg:#40201a;color-scheme:dark}}
 *{box-sizing:border-box}
+html{scroll-padding-bottom:6rem} /* a control that gets the focus is not left under the navigation */
 body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 h1{font-size:1.5rem;line-height:1.25;margin:0 0 1rem}
 h2{font-size:1.1rem;margin:0 0 .5rem}
@@ -23,6 +24,7 @@ button[aria-disabled=true]{opacity:.55;cursor:not-allowed}
 .wide{width:100%}
 .row{display:flex;gap:.6rem;flex-wrap:wrap;margin:.75rem 0 0}
 .note{background:var(--soft);border-radius:12px;padding:.75rem 1rem;margin:.75rem 0}
+.note a{color:inherit;display:inline-flex;align-items:center;min-height:44px}
 .warn{background:var(--warn-bg);color:var(--warn)}
 .bad{background:var(--bad-bg);color:var(--bad)}
 .error{color:var(--bad);font-weight:600}
@@ -54,6 +56,7 @@ nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);b
 nav a{flex:1;min-height:56px;display:flex;align-items:center;justify-content:center;text-decoration:none;color:var(--muted);font-size:.85rem;border-top:3px solid transparent}
 nav a[aria-current=page]{color:var(--ink);font-weight:700;border-top-color:var(--accent);background:var(--soft)}
 @media (min-width:52rem){
+  html{scroll-padding-bottom:0}
   .shell{display:flex;align-items:flex-start}
   nav{position:sticky;top:0;flex-direction:column;width:12rem;min-height:100vh;border-top:0;border-right:1px solid var(--line);padding-top:1rem}
   nav a{flex:none;justify-content:flex-start;padding-left:1.25rem;font-size:1rem;border-top:0;border-left:3px solid transparent}

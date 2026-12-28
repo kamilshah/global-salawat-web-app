@@ -8,13 +8,15 @@ import { NOW, buildApp, chrome, deviceClock, only, serve, until } from './lib/pa
 const DAY = 86_400_000;
 const CORRECTIONS = '/v1/corrections';
 const FIELD = 'How many to take off?';
+/** For options.before: an answer to a path that has a number in late[path] is given that many milliseconds later. */
+const LATE = `{ const real = fetch; globalThis.late = {}; globalThis.fetch = async (url, more) => { const answer = await real(url, more); const name = Object.keys(late).find((n) => String(url).includes(n) && late[n].length); if (name) await new Promise((go) => setTimeout(go, late[name].shift())); return answer; }; }`;
 const binary = findBrowser();
 
 test('History', { skip: binary ? false : 'no Chrome or Chromium on this machine (set CHROME_BIN)', concurrency: 4 }, async (t) => {
   const [{ dist, remove }, browser] = await Promise.all([buildApp(), chrome(binary)]);
   t.after(async () => { await browser.close(); remove(); });
   /** Opens the app on the day of an entry of 10, saved at 10:00 on 31 January, or on another screen. */
-  const page = (name, run, { at = '#day/2027-01-31', first = 10, clock = NOW } = {}) => only(t, name, async (t) => {
+  const page = (name, run, { at = '#day/2027-01-31', first = 10, clock = NOW, before = '' } = {}) => only(t, name, async (t) => {
     const s = await serve(dist);
     t.after(s.close);
     s.ledger = () => dump(s.sqlite).ledger.map((r) => r.units);
@@ -28,7 +30,7 @@ test('History', { skip: binary ? false : 'no Chrome or Chromium on this machine 
     s.claim = (units, time) => post('/v1/submissions', { units, source: 'MANUAL', claimed_occurred_at: new Date(time).toISOString(), sent_at: new Date(s.clock.now).toISOString() });
     s.correct = (id, units) => post(CORRECTIONS, { submission_id: id, units });
     if (first) s.first = (await s.add(first)).submission_id;
-    const p = await browser.open(`${s.url}/${at}`, { before: deviceClock(clock) });
+    const p = await browser.open(`${s.url}/${at}`, { before: deviceClock(clock) + before });
     await p.shows('Test version'); // before that the page is not there yet, and what is set for it would be lost
     /** Opens Correct, enters a number and says yes. */
     p.fill = async (number, entry = /^Correct the entry of/) => {
@@ -290,6 +292,101 @@ test('History', { skip: binary ? false : 'no Chrome or Chromium on this machine 
       assert.deepEqual([p.sent(), s.ledger()], [0, [10]]);
       await p.click('button', 'Take 3 off');
       await p.shows(/7\s+saved at 10:00/);
+    }),
+
+    page('a refusal is told on Home and Count too, until it has been read in History', async (p) => {
+      await p.meet(CORRECTIONS, 'lose the answer');
+      await p.correct(3);
+      await p.locked(3);
+      await p.click('link', 'Home');
+      await p.shows('Your lifetime total');
+      await p.meet(CORRECTIONS, { status: 409, body: { code: 'MONTH_CLOSED' } });
+      await p.lookAway();
+      await p.lookBack();
+      await p.shows('A correction was not saved.');
+      await p.click('link', 'Count');
+      await p.find('heading', 'Count');
+      await p.shows('A correction was not saved.');
+      await p.click('link', 'See why');
+      await p.shows('3 not taken off an entry of 31 January 2027. That month can no longer be changed.');
+      assert.doesNotMatch(await p.text(), /A correction was not saved/);
+      await p.click('link', 'Home');
+      await p.shows('Your lifetime total');
+      assert.doesNotMatch(await p.text(), /A correction was not saved/);
+    }),
+
+    page('one correction takes off no more than the limit for one', async (p) => {
+      const session = await p.evaluate("fetch('/v1/session').then((r) => r.json())");
+      await p.meet('/v1/session', { status: 200, body: { ...session, settings: { ...session.settings, MAX_UNITS_PER_OP: 4 } } });
+      await p.reload();
+      await p.click('button', /^Correct the entry of/);
+      await p.type('5');
+      await p.click('button', 'Continue');
+      await p.shows('Enter a whole number from 1 to 4.');
+    }),
+
+    page('if the device can’t be read, it says so and shows nothing old', async (p) => {
+      await p.meet(CORRECTIONS, 'lose the answer');
+      await p.correct(3);
+      await p.locked(3);
+      await p.evaluate("{ const p = IDBDatabase.prototype; globalThis.real = p.transaction; p.transaction = () => { throw new DOMException('broken', 'UnknownError'); }; }");
+      await p.lookAway();
+      await p.lookBack();
+      await p.shows('This device can’t show whether a correction is still being checked.');
+      await p.shows('saved at 10:00');
+      assert.doesNotMatch(await p.text(), /being taken off/);
+      await p.evaluate('IDBDatabase.prototype.transaction = real');
+      await p.click('button', 'Try again');
+      await p.locked(3);
+    }),
+
+    page('an answer that comes twice is shown once', async (p, s) => {
+      await p.evaluate("late['/v1/corrections'] = [500, 900]; 0");
+      await p.correct(3);
+      await p.shows('3 being taken off.');
+      await p.lookAway();
+      await p.lookBack();
+      await until(() => p.evaluate("late['/v1/corrections'].length === 0"), 'both to be answered');
+      await new Promise((go) => { setTimeout(go, 1000); });
+      assert.equal((await p.text()).split('3 taken off an entry').length, 2);
+      assert.deepEqual([p.sent(), s.ledger(), p.said], [2, [10, -3], []]);
+    }, { before: LATE }),
+
+    page('an old answer of a day never replaces a newer one, and no day shows the entries of another', async (p, s) => {
+      await p.shows('saved at 10:00');
+      await p.evaluate("late['/entries'] = [700]; 0");
+      await p.lookAway();
+      await p.lookBack();
+      await until(() => p.evaluate("late['/entries'].length === 0"), 'the slow one to be asked');
+      await s.add(25);
+      await p.lookAway();
+      await p.lookBack();
+      await p.shows(/25\s+saved at/);
+      await new Promise((go) => { setTimeout(go, 800); });
+      assert.match(await p.text(), /25\s+saved at/);
+      await p.evaluate("late['/entries'] = [700]; location.hash = 'day/2027-01-30'");
+      await p.find('heading', '30 January 2027');
+      assert.doesNotMatch(await p.text(), /saved at/);
+      await p.shows('No saved counts on this day.');
+    }, { before: LATE }),
+
+    page('an entry counted in this month because its own had closed says so', async (p) => {
+      await p.shows('saved at 10:00');
+      await p.meet('/entries?*', { status: 200, body: { entries: [{ submission_id: 'x', units: 10, accepted_at: '2027-01-31T10:00:00.000Z', late_attribution: true }] } });
+      await p.lookAway();
+      await p.lookBack();
+      await p.shows('saved at 10:00, counted on this day because its own month had closed');
+    }),
+
+    page('if the button of a question has gone meanwhile, the focus goes to the heading', async (p) => {
+      await p.click('button', /^Correct the entry of/);
+      await p.find('textbox', FIELD);
+      await p.evaluate("document.querySelector('main .list').dataset.old = 1");
+      await p.lookAway();
+      await p.lookBack();
+      await until(() => p.evaluate("document.querySelector('main .list') && !document.querySelector('main .list').dataset.old"), 'the list to be drawn again');
+      await p.click('button', 'Cancel');
+      await until(async () => (await p.focused()) === '31 January 2027', 'the focus to go to the heading');
     }),
 
     page('an unanswered correction of last month’s entry has its own words in History, and ends there', async (p, s) => {
