@@ -3,9 +3,14 @@
   'use strict';
   const M = window.Model;
   let s = M.createState();
-  const ui = { data: 'normal', signedIn: true, tz: 'Europe/London', travel: false, name: 'You', formKey: 1, error: '', sending: false, deletion: null, consent: false, account: 'demo', stored: null, invite: false, notice: '' };
+  const ui = { data: 'normal', signedIn: true, tz: 'Europe/London', travel: false, name: 'You', formKey: 1, error: '', sending: false, deletion: null, consent: false, accounts: [], current: 0, invite: false, notice: '' };
   const $ = (q) => document.querySelector(q);
   const main = $('#main'), dlg = $('#dlg');
+  // One entry per account used in this demo, so that switching never loses another account's counts.
+  ui.accounts.push({ s, name: ui.name, tz: ui.tz, deletion: null });
+  const keep = () => { ui.accounts[ui.current] = { s, name: ui.name, tz: ui.tz, deletion: ui.deletion }; };
+  const use = (i) => { ui.current = i; ({ s, name: ui.name, tz: ui.tz, deletion: ui.deletion } = ui.accounts[i]); };
+  const others = () => ui.accounts.filter((a, i) => i !== ui.current && a.s.queue.length);
   const n = (x) => x.toLocaleString('en-GB');
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const say = (t) => { $('#live').textContent = ''; setTimeout(() => { $('#live').textContent = t; }, 30); };
@@ -40,7 +45,7 @@
 
   function queueNotices() {
     let h = ui.notice ? '<div class="note warn">' + esc(ui.notice) + '</div>' : '';
-    if (ui.account === 'new' && ui.stored && ui.stored.queue.length) h += '<div class="note warn">Counts waiting for another account are kept on this device. They won’t be sent from this one. ' + draft + '<div class="row"><button data-act="dropother">Discard them</button></div></div>';
+    if (others().length) h += '<div class="note warn">Counts waiting for another account are kept on this device. They won’t be sent from this one. ' + draft + '<div class="row"><button data-act="dropother">Discard them</button></div></div>';
     if (!s.online) h += '<div class="note warn"><strong>Offline.</strong> Your count is kept on this device and sent when you reconnect. It is not in your totals yet.</div>';
     for (const o of s.queue) {
       if (o.status === 'waiting') h += '<div class="note warn"><strong>' + n(o.units) + ' waiting.</strong> A limit was reached. We will keep trying; it is not counted yet. <span class="tag">limit value [TBD]</span></div>';
@@ -52,7 +57,7 @@
   const views = {};
   const blank = () => !s.entries.length && !s.lifetime;
   views.welcome = () => '<h1>Global Salawat</h1><p>Record your Salawat and see your own total and the shared total.</p><div class="placeholder">Salawat text: awaiting Owner-approved content</div>' + publicCard() + '<div class="row"><a class="btn primary wide" href="#signin">Sign in to count</a></div><p><a href="#join">I have a group invitation</a></p>';
-  views.signin = () => '<h1>Sign in</h1><div class="placeholder">The sign-in method has not been decided ' + prop('D5') + '</div><p>Signing in gives you access to your account. It does not check who you are.</p><a class="btn primary wide" href="#confirm">Simulate signing in (new person)</a><div class="row"><button class="wide" data-act="signin">Simulate signing in (returning)</button></div><p class="muted">You stay signed in until you sign out, or until this browser drops the sign-in after 400 days without opening the app. On a shared device, sign out when you finish.</p>';
+  views.signin = () => '<h1>Sign in</h1><div class="placeholder">The sign-in method has not been decided ' + prop('D5') + '</div><p>Signing in gives you access to your account. It does not check who you are.</p><a class="btn primary wide" href="#confirm">Simulate signing in (new person)</a><div class="row"><button class="wide" data-act="signin" data-id="0">Simulate signing in (returning)</button></div>' + ui.accounts.slice(1).map((a, i) => '<div class="row"><button class="wide" data-act="signin" data-id="' + (i + 1) + '">Simulate signing in (made in this demo: ' + esc(i + 1 === ui.current ? ui.name : a.name) + ')</button></div>').join('') + '<p class="muted">You stay signed in until you sign out, or until this browser drops the sign-in after 400 days without opening the app. On a shared device, sign out when you finish.</p>';
   views.confirm = () => '<h1>Before you start</h1><p>This service is for people aged 18 or over.</p><label class="check"><input type="checkbox" id="adult"' + (ui.consent ? ' checked' : '') + '><span>I confirm I am 18 or over and accept the terms. ' + draft + '</span></label><p class="muted">We record only that you confirmed, and when. This is your own declaration, not an age check.</p><div class="placeholder">Terms and privacy notice: not yet written</div>' + (ui.error ? '<p class="error" role="alert">' + ui.error + '</p>' : '') + '<button class="primary wide" data-act="confirm">Continue</button><div class="row"><button class="wide" data-act="under18">I am under 18</button></div>';
   views.under18 = () => '<h1>You can’t sign up</h1><p>This service is for people aged 18 or over. No account has been made.</p><a class="btn" href="#welcome">Back to the start</a>';
   views.profile = () => '<h1>Set up your account</h1><label for="dn">Display name</label><input type="text" id="dn" maxlength="40" value="Demo Person" aria-describedby="dnh"><p id="dnh" class="muted">1 to 40 characters. It doesn’t need to be your real name. Members of your groups see it.</p>' + zoneSelect() + '<p class="muted">Your days start and end in this time zone.</p>' + (ui.error ? '<p class="error" role="alert">' + ui.error + '</p>' : '') + '<button class="primary wide" data-act="profile">Finish</button>';
@@ -161,16 +166,18 @@
   const SECTION = { day: 'history', group: 'groups', manage: 'groups', report: 'groups', create: 'groups', join: 'groups', timezone: 'account', privacy: 'account', inactivity: 'account', email: 'account', delete: 'account' };
   const PUBLIC_ROUTES = ['welcome', 'signin', 'confirm', 'under18', 'profile', 'join', 'invalid', 'states'];
 
-  const keyOf = (e) => !e || e === document.body ? null : e.id ? '#' + e.id : e.dataset && e.dataset.act ? '[data-act="' + e.dataset.act + '"]' + (e.dataset.id ? '[data-id="' + e.dataset.id + '"]' : '') + (e.dataset.m ? '[data-m="' + e.dataset.m + '"]' : '') : null;
+  const keyOf = (e) => !e || e === document.body ? null : e.id ? '#' + e.id : e.tagName === 'H1' ? 'h1' : e.tagName === 'A' ? 'a[href="' + e.getAttribute('href') + '"]' : e.dataset && e.dataset.act ? '[data-act="' + e.dataset.act + '"]' + (e.dataset.id ? '[data-id="' + e.dataset.id + '"]' : '') + (e.dataset.m ? '[data-m="' + e.dataset.m + '"]' : '') : null;
   function refocus(key) {
     let e = key && main.querySelector(key);
     if (!e || e.disabled) { e = main.querySelector('h1'); if (e) e.tabIndex = -1; }
-    if (e) e.focus({ preventScroll: true });
+    if (e) { if (e.tagName === 'H1' || key === 'h1') e.tabIndex = -1; e.focus({ preventScroll: true }); }
   }
 
+  let navShown = '';
   function render(focus) {
     let [r, arg] = route();
     if (!views[r]) r = 'home';
+    if (r === 'welcome') ui.invite = false;
     if (!ui.signedIn && !PUBLIC_ROUTES.includes(r) && !(r === 'delete' && ui.deletion)) r = 'welcome';
     const active = main.contains(document.activeElement) ? keyOf(document.activeElement) : null;
     const typed = {}; main.querySelectorAll('input,textarea,select:not(#grp):not(#tz)').forEach((e) => { if (e.id) typed[e.id] = e.type === 'checkbox' ? e.checked : e.value; });
@@ -178,7 +185,9 @@
     if (ui.deletion && !['delete', 'welcome', 'signin', 'states'].includes(r)) r = 'delete';
     main.innerHTML = views[r](arg);
     if (!focus) for (const id in typed) { const e = main.querySelector('#' + id); if (e) { if (e.type === 'checkbox') e.checked = typed[id]; else e.value = typed[id]; } }
-    $('#nav').innerHTML = ui.signedIn ? TABS.map(([k, label]) => '<a href="#' + k + '"' + ((SECTION[r] || r) === k ? ' aria-current="page"' : '') + '>' + label + '</a>').join('') : '';
+    // Rebuild the navigation only when it changes, so that a background redraw keeps focus there.
+    const nav = ui.signedIn ? TABS.map(([k, label]) => '<a href="#' + k + '"' + ((SECTION[r] || r) === k ? ' aria-current="page"' : '') + '>' + label + '</a>').join('') : '';
+    if (nav !== navShown) { $('#nav').innerHTML = nav; navShown = nav; }
     const h = main.querySelector('h1');
     if (focus) { if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); window.scrollTo(0, 0); } }
     else if (active) refocus(active);
@@ -203,22 +212,24 @@
     retry() { ui.data = 'normal'; render(); },
     resubmit(b) { M.resubmitPersonal(s, b.dataset.id); render(); scheduleSync(); },
     discard(b) { dialog('Discard this count?', '<p>It will not be counted.</p>', [{ label: 'Keep' }, { label: 'Discard', cls: 'danger', run: () => { M.discard(s, b.dataset.id); render(); } }]); },
-    signin() {
-      if (ui.deletion === 'pending') return go('delete');
-      if (ui.deletion === 'done') return info('No account', 'That account has been deleted.');
-      if (ui.account === 'new' && ui.stored) { s = ui.stored; ui.stored = null; ui.account = 'demo'; }
+    signin(b) {
+      keep();
+      const i = Number(b.dataset.id || 0), { deletion } = ui.accounts[i];
+      if (deletion === 'done') return info('No account', 'That account has been deleted.');
+      use(i);
+      if (deletion === 'pending') return go('delete');
       ui.signedIn = true; ui.data = 'normal'; arrive(); scheduleSync();
     },
     confirm() { if (!$('#adult').checked) { ui.error = 'Tick the box to continue.'; render(); return; } ui.error = ''; go('profile'); },
     under18() { ui.signedIn = false; go('under18'); },
     profile() {
       const v = $('#dn').value.trim(); if (!v) { ui.error = 'Enter a display name.'; render(); return; }
-      ui.name = v; ui.tz = $('#tz').value;
-      if (ui.account === 'demo') ui.stored = s;
-      s = M.emptyState(); ui.account = 'new'; ui.deletion = null; ui.signedIn = true; ui.data = 'normal'; arrive();
+      const tz = $('#tz').value;
+      keep(); ui.accounts.push({ s: M.emptyState(), name: v, tz, deletion: null }); use(ui.accounts.length - 1);
+      ui.signedIn = true; ui.data = 'normal'; arrive();
     },
     signintojoin() { ui.invite = true; go('signin'); },
-    dropother() { ui.stored.queue = []; render(); },
+    dropother() { others().forEach((a) => { a.s.queue = []; }); render(); },
     keepzone() { ui.travel = false; render(); },
     zone() { ui.tz = $('#tz').value; ui.travel = false; go('account'); say('Time zone saved in this demo.'); },
     rename() { dialog('Change display name', '<label for="nn">Display name</label><input type="text" id="nn" maxlength="40">', [{ label: 'Cancel' }, { label: 'Save', cls: 'primary', run: () => { const v = $('#nn').value.trim(); if (!v) return false; ui.name = v; render(); } }]); },
@@ -248,7 +259,7 @@
     revoke() { if (online()) info('Links revoked', 'Earlier invitation links no longer work. People already in the group stay.'); },
     delgroup(b) { if (!online()) return; const g = M.groupById(s, b.dataset.id); dialog('Delete ' + esc(g.name) + '?', '<p>This can’t be undone.</p><label class="check"><input type="checkbox" id="gsure"><span>Yes, permanently delete this group.</span></label>', [{ label: 'Cancel' }, { label: 'Delete group', cls: 'danger', run: () => { if (!online()) return false; if (!$('#gsure').checked) return false; M.deleteGroup(s, g.id); go('groups'); } }]); },
     report() { if (online()) info('Report noted', 'In this prototype nothing is sent.'); },
-    create() { if (!online()) return; const v = $('#gn').value.trim(); if (!v) { ui.error = 'Enter a group name.'; render(); return; } const id = 'g' + (s.groups.length + 1); s.groups.push({ id, name: v, role: 'owner', member: true, canInvite: true, owners: 1, total: 0, noticeAcknowledged: false, members: ['You (owner)'], others: [] });
+    create() { if (!online()) return; const v = $('#gn').value.trim(); if (!v) { ui.error = 'Enter a group name.'; render(); return; } const id = 'c' + (s.groups.length + 1); s.groups.push({ id, name: v, role: 'owner', member: true, canInvite: true, owners: 1, total: 0, noticeAcknowledged: false, members: ['You (owner)'], others: [] });
       go('group.' + id); setTimeout(() => notice(id)); },
     readnotice(b) { notice(b.dataset.id, () => render()); },
     join() { if (!online()) return; if (!$('#ack').checked) { ui.error = 'Tick the box to join.'; render(); return; } let g = M.groupById(s, 'gj'); if (!g || g.deleted) { s.groups = s.groups.filter((x) => x.id !== 'gj'); g = { id: 'gj', name: 'Demo Neighbours', role: 'member', canInvite: false, owners: 1, total: 900, members: ['Demo Member E (owner)', 'You'], others: [] }; s.groups.push(g); } g.member = true; g.noticeAcknowledged = true; ui.invite = false; go('group.gj'); },

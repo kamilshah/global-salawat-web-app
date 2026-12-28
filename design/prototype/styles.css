@@ -59,3 +59,4 @@ input[type=text],select,textarea{width:100%;min-height:48px;padding:.6rem .75rem
 dialog{border:1px solid var(--edge);border-radius:16px;background:var(--card);color:var(--ink);width:min(30rem,94vw);max-height:88vh;padding:1.25rem}
 dialog::backdrop{background:rgba(0,0,0,.55)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}#tap:active{transform:none}}
+h1, .item span, .list li span { overflow-wrap: anywhere; }

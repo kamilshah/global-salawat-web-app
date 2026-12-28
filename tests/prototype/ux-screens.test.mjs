@@ -1,0 +1,138 @@
+// Screen-level tests for the UX prototype: app.js runs against a small stand-in for the DOM.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+
+const read = (f) => readFileSync(new URL('../../design/prototype/' + f, import.meta.url), 'utf8');
+
+function boot() {
+  const timers = []; const els = new Map(); const on = {}; let buttons = [];
+  const el = (name) => {
+    let html = '';
+    const e = {
+      name, writes: 0, value: '', checked: false, textContent: '', dataset: {}, listeners: {}, focused: 0, open: false,
+      get innerHTML() { return html; }, set innerHTML(v) { html = v; e.writes += 1; },
+      addEventListener(t, f) { e.listeners[t] = f; }, focus() { e.focused += 1; doc.activeElement = e; },
+      contains: (x) => !!x && x.inMain === true,
+      querySelector: (q) => $(q), querySelectorAll: () => [],
+    };
+    return e;
+  };
+  const $ = (q) => { if (!els.has(q)) els.set(q, el(q)); return els.get(q); };
+  const dlg = $('#dlg');
+  dlg.querySelectorAll = (q) => {
+    if (q !== '[data-i]') return [];
+    buttons = [...dlg.innerHTML.matchAll(/data-i="(\d+)">([^<]*)</g)].map(([, i, label]) => ({ label, dataset: { i }, addEventListener(t, f) { this.click = f; } }));
+    return buttons;
+  };
+  dlg.showModal = () => { dlg.open = true; };
+  dlg.close = () => { dlg.open = false; if (dlg.onclose) dlg.onclose(); };
+  const doc = { body: {}, activeElement: null, querySelector: $, addEventListener: (t, f) => { on[t] = f; } };
+  let hash = ''; const win = { addEventListener: (t, f) => { on[t] = f; }, scrollTo() {} };
+  const location = { get hash() { return hash; }, set hash(v) { hash = '#' + String(v).replace(/^#/, ''); on.hashchange(); }, reload() {} };
+  const ctx = vm.createContext({ window: win, document: doc, location, setTimeout: (f) => timers.push(f), clearTimeout: (id) => { if (id) timers[id - 1] = null; } });
+  vm.runInContext(read('model.js'), ctx);
+  ctx.window.Model = ctx.window.Model || vm.runInContext('Model', ctx);
+  vm.runInContext(read('app.js'), ctx);
+  const app = {
+    $, doc, main: $('#main'), nav: $('#nav'), dlg,
+    text: () => $('#main').innerHTML,
+    go: (r) => { location.hash = r; },
+    act: (act, data = {}) => on.click({ target: { closest: () => ({ dataset: { act, ...data } }) } }),
+    press: (label) => { const b = buttons.find((x) => x.label === label); assert.ok(b, 'no dialog button ' + label); b.click(); },
+    set: (q, v) => { if (typeof v === 'boolean') $(q).checked = v; else $(q).value = v; },
+    run: () => { for (let i = 0; i < timers.length; i++) { const f = timers[i]; timers[i] = null; if (f) f(); } },
+    net: (state) => { $('#demo-open').listeners.click(); demo(state); },
+    change: (id, value) => $('#main').listeners.change({ target: { id, value } }),
+  };
+  function demo({ online = true, member = true }) {
+    app.set('#d-net', online ? 'on' : 'off'); app.set('#d-srv', 'accept'); app.set('#d-data', 'normal'); app.set('#d-tz', 'same'); app.set('#d-mem', member ? 'in' : 'out');
+    app.press('Apply');
+  }
+  return app;
+}
+
+function newPerson(a, name = 'Demo Person') {
+  a.go('confirm'); a.set('#adult', true); a.act('confirm');
+  a.set('#dn', name); a.set('#tz', 'Europe/London'); a.act('profile');
+}
+const signOut = (a, choice) => { a.act('signout'); if (choice) a.press(choice); };
+const waiting = (a) => { a.go('count'); return a.text().match(/Not saved yet<\/p><p class="big">([\d,]+)/)[1]; };
+
+test('counts kept at sign-out on a new account survive, whoever signs in next', () => {
+  const a = boot(); signOut(a); newPerson(a, 'Demo First'); a.net({ online: false });
+  a.go('count'); a.act('tap'); a.act('tap'); a.act('tap'); signOut(a, 'Keep for this account');
+  a.act('signin', { id: '0' }); signOut(a); newPerson(a, 'Demo Second');
+  assert.equal(waiting(a), '0');
+  signOut(a); a.go('signin');
+  assert.match(a.text(), /data-id="1">[^<]*Demo First/);
+  a.act('signin', { id: '1' });
+  assert.equal(waiting(a), '3');
+});
+
+test('a name set by a new account does not carry over to the demo account', () => {
+  const a = boot(); signOut(a); newPerson(a, 'Demo First'); signOut(a); a.act('signin', { id: '0' });
+  a.go('account');
+  assert.doesNotMatch(a.text(), /Demo First/);
+});
+
+test('a new person sees their own saved counts', () => {
+  const a = boot(); signOut(a); newPerson(a); a.go('count'); a.act('tap'); a.run();
+  a.go('history');
+  assert.match(a.text(), /Lifetime total: <strong>1</);
+});
+
+test('rejected counts are never shown as saved, and sign-out warns about them', () => {
+  const a = boot(); a.go('count'); a.change('grp', 'g1'); a.net({ online: false }); a.act('tap'); a.net({ member: false }); a.net({ member: false, online: true }); a.run();
+  a.go('count');
+  assert.match(a.text(), /Not counted: see below/);
+  a.act('signout');
+  assert.equal(a.dlg.open, true);
+});
+
+test('a deleted group can no longer be managed', () => {
+  const a = boot(); a.go('manage.g2'); a.act('delgroup', { id: 'g2' }); a.set('#gsure', true); a.press('Delete group'); a.go('manage.g2');
+  assert.doesNotMatch(a.text(), /Invitation link/);
+});
+
+test('after a deletion request the account cannot be used or signed back into', () => {
+  const a = boot(); a.go('manage.g2'); a.act('delgroup', { id: 'g2' }); a.set('#gsure', true); a.press('Delete group');
+  a.go('delete'); a.set('#sure', true); a.act('delete');
+  a.act('signin', { id: '0' }); a.go('history');
+  assert.doesNotMatch(a.text(), /Lifetime total/);
+});
+
+test('an invitation survives signing in, and is forgotten if abandoned', () => {
+  const a = boot(); signOut(a); a.go('join'); a.act('signintojoin'); a.act('signin', { id: '0' });
+  assert.match(a.text(), /Join a group/);
+  const b = boot(); signOut(b); b.go('join'); b.act('signintojoin'); b.go('welcome'); b.act('signin', { id: '0' });
+  assert.doesNotMatch(b.text(), /Join a group/);
+});
+
+test('a group whose notice was dismissed can be accepted later', () => {
+  const a = boot(); a.go('create'); a.set('#gn', 'Demo New'); a.act('create'); a.run(); a.dlg.close(); a.go(a.text().match(/#group\.\w+|/)[0] || 'groups');
+  a.go('groups');
+  const id = a.text().match(/#group\.(\w+)"><span>Demo New/)[1];
+  assert.ok(!['g1', 'g2'].includes(id));
+  a.go('group.' + id);
+  assert.match(a.text(), /Read and accept/);
+});
+
+test('a background redraw keeps focus on a heading or a link, and leaves the navigation alone', () => {
+  for (const focused of [{ tagName: 'H1', sel: 'h1' }, { tagName: 'A', sel: 'a[href="#count"]', href: '#count' }]) {
+    const a = boot(); a.go('count'); a.act('tap'); a.go('home');
+    a.doc.activeElement = { inMain: true, dataset: {}, tagName: focused.tagName, getAttribute: () => focused.href || null };
+    const nav = a.nav.writes; const before = a.$(focused.sel).focused;
+    a.run();
+    assert.equal(a.$(focused.sel).focused, before + 1, focused.sel);
+    assert.equal(a.nav.writes, nav);
+  }
+});
+
+test('actions that need a connection are refused offline', () => {
+  const a = boot(); a.net({ online: false }); a.go('create'); a.set('#gn', 'Demo New'); a.act('create');
+  assert.equal(a.dlg.open, true);
+  a.press('Close'); a.go('groups');
+  assert.doesNotMatch(a.text(), /Demo New/);
+});
