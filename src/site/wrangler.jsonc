@@ -1,7 +1,7 @@
 // The private test site on Cloudflare (#129). It is put online only by the workflow that the Owner starts by hand, which fills in the ids
 // of the two databases. The code, SITE_CODE, is a secret of the Worker and is in no file.
 {
-  "name": "global-salawat-test",
+  "name": "salawat-private-test",
   "main": "./worker.mjs",
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
@@ -9,8 +9,8 @@
   // Every request runs the Worker first, or the screens would be open to everybody.
   "assets": { "directory": "../../dist", "binding": "ASSETS", "run_worker_first": true },
   "d1_databases": [
-    { "binding": "DB", "database_name": "global-salawat-test-main", "database_id": "MAIN_ID", "migrations_dir": "../../migrations" },
-    { "binding": "JOURNAL", "database_name": "global-salawat-test-journal", "database_id": "JOURNAL_ID", "migrations_dir": "../../migrations/journal" }
+    { "binding": "DB", "database_name": "salawat-private-test-main", "database_id": "MAIN_ID", "migrations_dir": "../../migrations" },
+    { "binding": "JOURNAL", "database_name": "salawat-private-test-journal", "database_id": "JOURNAL_ID", "migrations_dir": "../../migrations/journal" }
   ],
   // Test values. For each account and for each network address, in 60 seconds, in each place of Cloudflare.
   "ratelimits": [

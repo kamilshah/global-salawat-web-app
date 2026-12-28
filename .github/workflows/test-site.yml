@@ -1,0 +1,51 @@
+# Puts the private test site online, closes or opens it, or puts its main database back to an earlier time (#129, T-1 on tracker #3).
+# Only the Owner starts it, by hand. What to do before and after: docs/engineering/TEST-SITE.md. Made-up data only.
+# The key is in the environment "test-site", which only main may use.
+name: Test site
+
+on:
+  workflow_dispatch:
+    inputs:
+      what:
+        description: What to do
+        type: choice
+        options: [open, closed, restore]
+        default: open
+      time:
+        description: 'Only for restore: the time to go back to, such as 2027-01-31T10:00:00Z'
+        type: string
+        default: ''
+
+permissions: {}
+
+# One at a time, and one that has started always ends.
+concurrency:
+  group: test-site
+  cancel-in-progress: false
+
+jobs:
+  site:
+    name: test site
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: test-site
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm ci --prefix tools/deploy --ignore-scripts --no-audit --no-fund
+      - run: npm run build
+      - env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_TEST_SITE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SITE_CODE: ${{ secrets.SITE_CODE }}
+          WHAT: ${{ inputs.what }}
+          TIME: ${{ inputs.time }}
+        run: node scripts/test-site.mjs
