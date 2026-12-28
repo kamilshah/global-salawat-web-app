@@ -1,4 +1,4 @@
-// Removes one protection of the submission and correction routes at a time, in a throwaway copy of the code, and checks that the named test
+// Removes one protection of the route at a time, in a throwaway copy of the code, and checks that the named test
 // fails. The shipped code has no switches and is never changed. Local SQLite, not Cloudflare D1.
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
@@ -26,6 +26,9 @@ const CLOCK = 'the clock is read once';
 const OTHERS = 'nothing an account sees';
 const LOGS = 'logs hold only the outcome';
 const E7 = 'E7: both age limits';
+const TOTALS = 'totals give the lifetime';
+const ENTRIES = 'entries are the own submissions';
+const BAD_DATES = 'dates outside this month';
 const LATE_REPEAT = 'a correction repeated after its key';
 const UNKNOWN = 'an unknown, foreign or correction id';
 const INVALID = 'invalid corrections are refused';
@@ -50,7 +53,6 @@ const GROUPS = [
     ['one clock reading', 'publicId, accountId, op.opId, units, source, now,', 'publicId, accountId, op.opId, units, source, clock(),', CLOCK],
     ['zone of the account', 'creationZone: zone', "creationZone: 'UTC'", 'the day is worked out in the zone'],
     ['zone history', 'history, config, isOpen });', 'history: [], config, isOpen });', ZONE],
-    ["only the account's own zone history", "FROM timezone_history WHERE account_id = ?', accountId", "FROM timezone_history', ...[]", ZONE],
     ['month rule', 'history, config, isOpen });', 'history, config });', STORED],
     ['ledger.id stays on the server', 'answer(201, { public_id: publicId,', "answer(201, { public_id: (await db.all('SELECT max(id) AS id FROM ledger'))[0].id,", OTHERS],
     ['startup check', 'const config = loadConfig(settings);', 'const config = settings;', 'the handler does not start'],
@@ -61,6 +63,7 @@ const GROUPS = [
     ['a key ends exactly at its expiry', NO_LIVE, '|| key.expires_at < now', EXPIRY],
     ['expired key is deleted first', '  [DELETE_EXPIRED_KEY, accountId, op.opId, now],\n', '', EXPIRY],
     ['key lives for KEY_RETENTION', 'now + config.KEY_RETENTION, publicId', 'now + config.KEY_RETENTION - 1, publicId', STORED],
+    ["only the account's own zone history", "FROM timezone_history WHERE account_id = ?', accountId", "FROM timezone_history', ...[]", ZONE],
     ['key saved with the row', '  [INSERT_KEY, op.payloadHash, now + config.KEY_RETENTION, publicId],\n', '', 'the same op twice'],
     ['key and row in one batch', '  insert,\n', '  insert,\n]).then(() => db.batch([\n', FAULT, ['publicId],\n]);', 'publicId],\n]));']],
     ['principal and account', "if (!account) throw new SubmissionError('UNAUTHENTICATED');\n  return account;", "if (!accountId) throw new SubmissionError('UNAUTHENTICATED');\n  return account ?? { id: accountId, zone: 'UTC' };", NOBODY],
@@ -86,6 +89,28 @@ const GROUPS = [
     ['ledger.id stays on the server', 'public_id: publicId, accepted_at: now }', 'public_id: original.id, accepted_at: now }', 'a correction takes its units off once'],
     ['startup check', 'const config = loadConfig(settings);', 'const config = settings;', 'the correction handler does not start'],
     ['units are taken off', 'op.opId, -units,', 'op.opId, -1,', 'a correction takes its units off once'],
+  ]],
+  ['read', 'src/submissions/read.mjs', [
+    ['lifetime of the own account', 'account_counters WHERE account_id = ?', 'account_counters WHERE account_id <> ?', TOTALS],
+    ['days of the own account', 'FROM ledger WHERE account_id = ? AND', "FROM ledger WHERE ? <> '' AND", TOTALS],
+    ['days in the range asked for', 'BETWEEN ? AND ?', "BETWEEN min(?, '2') AND max(?, '3')", TOTALS],
+    ['days in order', '\n  ORDER BY local_date', '\n  ORDER BY local_date DESC', TOTALS],
+    ['one statement for both', 'const rows = await db.all(TOTALS, accountId, accountId, from, to);', 'const rows = [...(await db.all(TOTALS, accountId, accountId, from, to)).slice(0, 1), ...(await db.all(TOTALS, accountId, accountId, from, to)).slice(1)];', 'a save between any two steps'],
+    ['missing counter', "if (!lifetime) throw new Error('COUNTER_MISSING');", '', 'a missing counter is an error'],
+    ['entries of the own account', "entry WHERE account_id = ? AND", "entry WHERE ? <> '' AND", ENTRIES],
+    ['corrections are not entries', "AND kind = 'ADD' ", '', ENTRIES],
+    ['entries of the day asked for', 'AND attributed_local_date = ? ORDER', "AND ? <> '' ORDER", ENTRIES],
+    ['what is left of an entry', 'units + (SELECT coalesce(sum(units), 0) FROM ledger WHERE corrected_submission_id = entry.id)', 'units', ENTRIES],
+    ['newest first', 'accepted_at DESC, id DESC', 'accepted_at, id DESC', ENTRIES],
+    ['newest first at the same time', 'accepted_at DESC, id DESC', 'accepted_at DESC, id', ENTRIES],
+    ['known parameters only', 'query.every(([name]) => names.includes(name)) && ', '', BAD_DATES],
+    ['each parameter once', ' && new Set(query.map(([name]) => name)).size === query.length', '', BAD_DATES],
+    ['date format', '/^\\d{4}-\\d{2}-\\d{2}$/.test(date)', 'true', BAD_DATES],
+    ['this month only', ' && date.startsWith(month)', '', BAD_DATES],
+    ['reversed range', 'need(from <= to);', '', BAD_DATES],
+    ['a date is needed', 'need(date !== undefined);', '', BAD_DATES],
+    ['month in the zone now', 'zoneIn(zone, history)(now)', 'zone', 'an earlier entry keeps its day'],
+    ['zone of the account', 'zoneIn(zone, history)(now)', "'UTC'", 'a day follows the zone'],
   ]],
   ['correct', 'src/submissions/request.mjs', [
     ['whole units in range', 'Number.isInteger(body.units) && body.units >= 1 && body.units <= config.MAX_UNITS_PER_OP);\n  need(UUID', 'true);\n  need(UUID', INVALID],
@@ -154,7 +179,7 @@ function failingTests(t, file, target, edit) {
   });
 }
 
-test('each protection of both routes has a test that fails without it', { concurrency: 4 }, async (t) => {
+test('each protection of the routes has a test that fails without it', { concurrency: 4 }, async (t) => {
   await Promise.all(GROUPS.flatMap(([file, target, list]) => list.map(([name, text, replacement, expected, second]) => t.test(`${expected} | ${name}`, async (t) => {
     const failed = await failingTests(t, file, target, (source) => {
       for (const [from, to] of [[text, replacement], ...(second ? [second] : [])]) {
@@ -168,5 +193,5 @@ test('each protection of both routes has a test that fails without it', { concur
 });
 
 test('the unchanged copy passes, so a failure above means the removal was noticed', async (t) => {
-  for (const file of ['accept', 'correct', 'time', 'config', 'request']) assert.deepEqual(await failingTests(t, file), []);
+  for (const file of ['accept', 'correct', 'read', 'time', 'config', 'request']) assert.deepEqual(await failingTests(t, file), []);
 });

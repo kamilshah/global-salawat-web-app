@@ -1,5 +1,5 @@
 // POST /v1/submissions: accepts one submission exactly once while its key is live (ADR-002 TD-03, TD-04; #84).
-import { answer, findKey, replay, respond, save, signedIn } from './accept.mjs';
+import { answer, findKey, replay, respond, save, signedIn, zoneHistory } from './accept.mjs';
 import { loadConfig } from './config.mjs';
 import { SubmissionError } from './errors.mjs';
 import { parseSubmission, readText, validateSubmission } from './request.mjs';
@@ -19,7 +19,7 @@ export function createSubmissionHandler({ db, clock, principal, settings, log, i
     const { id: accountId, zone } = await signedIn(db, principal, request);
     const op = await parseSubmission(await readText(request, config.MAX_BODY_BYTES));
     const key = await findKey(db, accountId, op.opId);
-    const history = await db.all('SELECT zone, effective_from AS effectiveFrom FROM timezone_history WHERE account_id = ?', accountId);
+    const history = await zoneHistory(db, accountId);
 
     // One time for the whole decision, read after every read and just before the save (#83 Q-2).
     const now = clock();
