@@ -24,6 +24,9 @@
     : ui.data === 'error' ? '<p>The public total can’t be loaded just now.</p><button data-act="retry">Try again</button>'
     : ui.data === 'empty' ? '<p>No public figure yet. It appears once enough people have contributed.</p>'
     : '<p class="big">' + n(s.publicTotal) + '</p><p class="muted">Self-reported. Rounded and updated in batches. ' + draft + '</p>';
+  const MEANING = 'O Allah, send prayers and peace upon our Master Muhammad, and upon his Family and his Companions';
+  // The Owner's artwork, shown as supplied so the Arabic is never retyped.
+  const art = (file, w, h, alt) => '<img class="art"' + (file === 'salawat-arabic.jpg' ? ' id="count-art"' : '') + ' src="' + file + '" width="' + w + '" height="' + h + '" alt="' + alt + '">';
   const publicCard = () => '<section class="card"><h2>Salawat submitted by participants</h2>' + PUBLIC() + '</section>';
 
   let timer;
@@ -56,7 +59,7 @@
 
   const views = {};
   const blank = () => !s.entries.length && !s.lifetime;
-  views.welcome = () => '<h1>Global Salawat</h1><p>Record your Salawat and see your own total and the shared total.</p><div class="placeholder">Salawat text: awaiting Owner-approved content</div>' + publicCard() + '<div class="row"><a class="btn primary wide" href="#signin">Sign in to count</a></div><p><a href="#join">I have a group invitation</a></p>';
+  views.welcome = () => '<h1>Global Salawat</h1><p>Record your Salawat and see your own total and the shared total.</p>' + art('salawat.jpg', 800, 828, 'The green dome and a minaret, with the Salawat in Arabic. Meaning: ' + MEANING) + '' + publicCard() + '<div class="row"><a class="btn primary wide" href="#signin">Sign in to count</a></div><p><a href="#join">I have a group invitation</a></p>';
   views.signin = () => '<h1>Sign in</h1><div class="placeholder">The sign-in method has not been decided ' + prop('D5') + '</div><p>Signing in gives you access to your account. It does not check who you are.</p><a class="btn primary wide" href="#confirm">Simulate signing in (new person)</a><div class="row"><button class="wide" data-act="signin" data-id="0">Simulate signing in (returning)</button></div>' + ui.accounts.slice(1).map((a, i) => '<div class="row"><button class="wide" data-act="signin" data-id="' + (i + 1) + '">Simulate signing in (made in this demo: ' + esc(i + 1 === ui.current ? ui.name : a.name) + ')</button></div>').join('') + '<p class="muted">You stay signed in until you sign out, or until this browser drops the sign-in after 400 days without opening the app. On a shared device, sign out when you finish.</p>';
   views.confirm = () => '<h1>Before you start</h1><p>This service is for people aged 18 or over.</p><label class="check"><input type="checkbox" id="adult"' + (ui.consent ? ' checked' : '') + '><span>I confirm I am 18 or over and accept the terms. ' + draft + '</span></label><p class="muted">We record only that you confirmed, and when. This is your own declaration, not an age check.</p><div class="placeholder">Terms and privacy notice: not yet written</div>' + (ui.error ? '<p class="error" role="alert">' + ui.error + '</p>' : '') + '<button class="primary wide" data-act="confirm">Continue</button><div class="row"><button class="wide" data-act="under18">I am under 18</button></div>';
   views.under18 = () => '<h1>You can’t sign up</h1><p>This service is for people aged 18 or over. No account has been made.</p><a class="btn" href="#welcome">Back to the start</a>';
@@ -79,12 +82,12 @@
     const options = '<option value="">Personal only</option>' + s.groups.filter((g) => g.member).map((g) => '<option value="' + g.id + '"' + (s.selectedGroup === g.id ? ' selected' : '') + '>' + esc(g.name) + '</option>').join('');
     const rej = M.rejectedUnits(s);
     const state = !p && rej ? 'Not counted: see below' : !p ? 'All saved' : !s.online ? 'Kept on this device' : ui.sending ? 'Sending…' : s.queue.some((o) => o.status === 'waiting') ? 'Waiting to retry' : 'Waiting to send';
-    return '<h1>Count</h1><div class="placeholder slim">Salawat text: awaiting Owner-approved content</div>' +
-      '<label for="grp">Also count towards a group (optional) ' + prop('D8') + '</label><select id="grp">' + options + '</select>' +
+    return '<h1>Count</h1>' + art('salawat-arabic.jpg', 760, 264, 'The Salawat in Arabic. Meaning: ' + MEANING) +
       '<div class="counter"><button id="tap" class="primary" data-act="tap"><span>Tap to count one</span></button></div>' +
-      '<div class="card draft"><p class="muted">Not submitted</p><p class="big">' + n(draftN) + '</p>' +
+      '<div class="card draft"><p class="tally"><span class="muted">Not submitted</span> <span class="big">' + n(draftN) + '</span></p>' +
+      '<label for="grp">Also count towards a group (optional)</label><select id="grp">' + options + '</select>' +
       '<button class="primary wide" data-act="submit"' + (draftN ? '>Submit ' + n(draftN) : ' disabled>Submit') + '</button>' +
-      '<p class="muted">Kept on this device until you submit it.</p><div class="row"><button data-act="untap"' + (open ? '' : ' disabled') + '>Remove one</button> ' + prop('D3') + '</div></div>' +
+      '<p class="muted">Kept on this device until you submit it.</p><div class="row"><button data-act="untap"' + (open ? '' : ' disabled') + '>Remove one</button> ' + prop('D3') + ' ' + prop('D8') + '</div></div>' +
       '<div class="status"><div class="card"><p class="muted">Saved today</p><p class="big">' + n(M.today(s)) + '</p></div><div class="card"><p class="muted">Submitted, not saved</p><p class="big">' + n(p) + '</p><p class="muted">' + state + '</p></div></div>' +
       queueNotices() +
       '<section class="card"><h2 id="mh">Add a number</h2><p class="muted">For Salawat you recited away from the app.</p><form id="manual" novalidate><label for="units">How many?</label><input type="text" inputmode="numeric" id="units" autocomplete="off"' + (ui.error ? ' aria-invalid="true" aria-describedby="uerr"' : '') + '>' + (ui.error ? '<p id="uerr" class="error" role="alert">' + ui.error + '</p>' : '') + '<div class="row"><button class="primary">Add to my unsubmitted count</button></div></form></section>' +
@@ -135,6 +138,7 @@
   views.invalid = () => '<h1>This invitation doesn’t work</h1><p>Ask the person who sent it for a new one.</p><a class="btn" href="#home">Go home</a>';
 
   views.account = () => '<h1>Account</h1><section class="card"><h2>Profile</h2><ul class="list"><li><span>Display name<br><span class="muted">' + esc(ui.name) + '</span></span><button data-act="rename">Change</button></li><li><span>Sign-in<br><span class="muted">Method not yet decided</span></span></li><li><span>18+ confirmation<br><span class="muted">Given on 2 February 2027 (made up)</span></span></li></ul></section>' +
+    '<section class="card"><h2>Appearance</h2><label for="theme">Light or dark</label><select id="theme">' + [['', 'Same as this device'], ['light', 'Light'], ['dark', 'Dark']].map(([v, t]) => '<option value="' + v + '"' + ((document.documentElement.dataset.theme || '') === v ? ' selected' : '') + '>' + t + '</option>').join('') + '</select></section>' +
     '<section class="card"><ul class="list"><li><a class="item" href="#timezone"><span>Time zone</span><span>' + ui.tz + '</span></a></li><li><a class="item" href="#privacy"><span>Privacy and your data</span><span>›</span></a></li><li><a class="item" href="#inactivity"><span>Inactive accounts</span><span>›</span></a></li><li><a class="item" href="#groups"><span>Groups and leaving them</span><span>›</span></a></li></ul></section>' +
     '<div class="row"><button data-act="signout">Sign out</button><a class="btn danger" href="#delete">Delete account</a></div>';
   views.timezone = () => '<p><a href="#account">‹ Account</a></p><h1>Time zone</h1>' + zoneSelect() + '<p>A change applies from now on. Days already recorded stay as they are. It can’t be changed too often <span class="tag">limit [TBD]</span>.</p><button class="primary" data-act="zone">Save time zone</button>';
@@ -182,7 +186,7 @@
     if (r === 'welcome') ui.invite = false;
     if (!ui.signedIn && !PUBLIC_ROUTES.includes(r) && !(r === 'delete' && ui.deletion)) r = 'welcome';
     const active = main.contains(document.activeElement) ? keyOf(document.activeElement) : null;
-    const typed = {}; main.querySelectorAll('input,textarea,select:not(#grp):not(#tz)').forEach((e) => { if (e.id) typed[e.id] = e.type === 'checkbox' ? e.checked : e.value; });
+    const typed = {}; main.querySelectorAll('input,textarea,select:not(#grp):not(#tz):not(#theme)').forEach((e) => { if (e.id) typed[e.id] = e.type === 'checkbox' ? e.checked : e.value; });
     if (r === 'profile' && !ui.consent) r = 'confirm';
     if (ui.deletion && !['delete', 'welcome', 'signin', 'states'].includes(r)) r = 'delete';
     main.innerHTML = views[r](arg);
@@ -328,6 +332,10 @@
       render(); scheduleSync();
     }
     if (e.target.id === 'adult') ui.consent = e.target.checked;
+    if (e.target.id === 'theme') {
+      if (e.target.value) document.documentElement.dataset.theme = e.target.value;
+      else delete document.documentElement.dataset.theme;
+    }
   });
   $('#demo-open').addEventListener('click', demo);
   $('#skip').addEventListener('click', (e) => { e.preventDefault(); main.focus(); });

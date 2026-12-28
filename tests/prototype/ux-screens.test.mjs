@@ -28,7 +28,7 @@ function boot() {
   };
   dlg.showModal = () => { dlg.open = true; };
   dlg.close = () => { dlg.open = false; if (dlg.onclose) dlg.onclose(); };
-  const doc = { body: {}, activeElement: null, querySelector: $, addEventListener: (t, f) => { on[t] = f; } };
+  const doc = { body: {}, documentElement: { dataset: {} }, activeElement: null, querySelector: $, addEventListener: (t, f) => { on[t] = f; } };
   let hash = ''; const win = { addEventListener: (t, f) => { on[t] = f; }, scrollTo() {} };
   const location = { get hash() { return hash; }, set hash(v) { hash = '#' + String(v).replace(/^#/, ''); on.hashchange(); }, reload() {} };
   const ctx = vm.createContext({ window: win, document: doc, location, setTimeout: (f) => timers.push(f), clearTimeout: (id) => { if (id) timers[id - 1] = null; } });
@@ -58,7 +58,7 @@ function newPerson(a, name = 'Demo Person') {
   a.set('#dn', name); a.set('#tz', 'Europe/London'); a.act('profile');
 }
 const signOut = (a, choice) => { a.act('signout'); if (choice) a.press(choice); };
-const waiting = (a) => { a.go('count'); return a.text().match(/Not submitted<\/p><p class="big">([\d,]+)/)[1]; };
+const waiting = (a) => { a.go('count'); return a.text().match(/Not submitted<\/span> <span class="big">([\d,]+)/)[1]; };
 
 test('counts kept at sign-out on a new account survive, whoever signs in next', () => {
   const a = boot(); signOut(a); newPerson(a, 'Demo First'); a.net({ online: false });
@@ -152,4 +152,24 @@ test('signing out with an unsubmitted count warns, and Submit now sends it', () 
   assert.equal(a.dlg.open, true);
   a.press('Submit now'); a.act('signin', { id: '0' }); a.go('history');
   assert.match(a.text(), /Lifetime total: <strong>4,211</);
+});
+
+const meaning = 'O Allah, send prayers and peace upon our Master Muhammad, and upon his Family and his Companions';
+
+test('the Salawat artwork appears on the welcome and count screens, with the supplied meaning as text', () => {
+  for (const [route, file] of [['welcome', 'salawat.jpg'], ['count', 'salawat-arabic.jpg']]) {
+    const a = boot(); a.go(route);
+    assert.ok(a.text().includes('src="' + file + '"'), route);
+    assert.ok(a.text().includes(meaning), route);
+    assert.doesNotMatch(a.text(), /awaiting Owner-approved content/);
+  }
+});
+
+test('light and dark can be chosen, or left to the device', () => {
+  const a = boot(); a.go('account');
+  assert.match(a.text(), /id="theme"/);
+  const root = a.doc.documentElement.dataset;
+  a.change('theme', 'dark'); assert.equal(root.theme, 'dark');
+  a.change('theme', 'light'); assert.equal(root.theme, 'light');
+  a.change('theme', ''); assert.equal(root.theme, undefined);
 });

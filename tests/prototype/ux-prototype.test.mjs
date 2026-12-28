@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import vm from 'node:vm';
+import { createHash } from 'node:crypto';
 
 const dir = new URL('../../design/prototype/', import.meta.url);
 const ctx = vm.createContext({});
@@ -143,8 +144,14 @@ test('a sole owner cannot leave a group or delete the account', () => {
   assert.equal(M.deletionBlockers(s).length, 0);
 });
 
-test('the prototype loads nothing external, stores nothing and contains no religious text', () => {
-  for (const f of readdirSync(dir)) {
+test('the Salawat artwork is the Owner-supplied image, unchanged', () => {
+  const sha = (f) => createHash('sha256').update(readFileSync(new URL(f, dir))).digest('hex');
+  assert.equal(sha('salawat.jpg'), 'ca85defc1556938c8b60a4f054820f399e8c6bcc1e4394996c74bb7597a9a485');
+  assert.equal(sha('salawat-arabic.jpg'), 'a2a95abc5a28f7d8b5bbe88a04536a9d2887baa8612dc894037464dbafd9654c');
+});
+
+test('the prototype loads nothing external, stores nothing and types out no religious text', () => {
+  for (const f of readdirSync(dir).filter((n) => !n.endsWith('.jpg'))) {
     const text = readFileSync(new URL(f, dir), 'utf8');
     assert.doesNotMatch(text, /https?:\/\/|fetch\(|XMLHttpRequest|WebSocket|localStorage|indexedDB/, f);
     assert.doesNotMatch(text, /[\u0600-\u06FF\uFDFA]|allahumma|sallallahu/i, f);

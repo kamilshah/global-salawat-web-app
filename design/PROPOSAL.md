@@ -86,7 +86,7 @@ Defaults are what the prototype shows. None is approved.
 | D7 | Order of members and contributions without ranking | Members A–Z; contributions newest first |
 | D8 | Group pre-selected on Count: none or last used (#28 permits either) | None |
 | D9 | Wording: visibility notice, late-attribution, deletion, restore, public-total note, warning email | Marked "draft copy" |
-| D10 | What Salawat text appears, if any | Marked placeholder |
+| D10 | Salawat text placeholder | Answered: the Owner-supplied artwork |
 | D11 | Hijri date display (G-050 names one calendar; #57 TD-20 excludes display from Epic 1) | Not shown |
 | D12 | Accessibility target (#69 proposes WCAG 2.2 AA) | Designed to AA |
 | D13 | Correction reason codes: "fixed set" is not defined | No reason field |
@@ -116,3 +116,12 @@ It affects later work:
 | D15 | What happens to a count not submitted for a long time? | Show its age and remind the person on the Count screen before the limit |
 | D16 | Is it acceptable that clearing browser storage loses an unsubmitted count? | Yes, and say so beside the count |
 | D17 | Must tapped and added numbers stay separate entries? | No |
+
+## Owner change request: Salawat artwork and theme (2026-12-28)
+
+The Owner supplied the artwork and asked for it to be used, with its colours, in light and dark. **Not yet recorded in the decision log.** This answers D10 for the prototype.
+
+- The artwork is shown as an image, cropped and resized only, so the Arabic is never retyped. Full artwork on the welcome screen; the Arabic lines on Count.
+- The English meaning in the artwork is repeated as the image's text description.
+- Colours come from the artwork: cream, green, gold and brown. Appearance follows the device unless the person chooses Light or Dark; the prototype does not remember the choice.
+- Before the product is built: supply the Arabic as approved text as well, so it can be resized and read aloud; confirm the right to use the artwork; decide whether to keep a transliteration.

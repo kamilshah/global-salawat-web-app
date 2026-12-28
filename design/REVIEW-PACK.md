@@ -48,15 +48,16 @@ Also open: nobody owns the correction screen (#31), and there is no defined sign
 
 ## Checks
 
-- `npm run check`: 158 tests pass; docs check and privacy scan pass.
+- `npm run check`: 161 tests pass; docs check and privacy scan pass.
 - Headless Chromium at 320, 360 and 1280 px: no accessibility violations reported by axe.
-- Pre-check: two rounds, both FAIL. See [CHECKER-REPORT.md](CHECKER-REPORT.md). **The round 2 fixes and the submit-by-hand change have not been independently checked.**
+- Pre-check: two rounds, both FAIL. See [CHECKER-REPORT.md](CHECKER-REPORT.md). **The round 2 fixes and the submit-by-hand and theme changes have not been independently checked.**
 - The Owner-named Checker has not run. Task for it: [CHECKER-HANDOVER.md](CHECKER-HANDOVER.md).
 
 ## Known limitations
 
 - All behaviour is simulated. It shows nothing about security, privacy, saving, counting integrity, offline or sync.
-- Salawat text, terms and privacy notice are placeholders. Limits and time limits are [TBD].
+- The Salawat is your artwork, shown as an image. Screen readers get its English meaning, not the Arabic.
+- Terms and privacy notice are placeholders. Limits and time limits are [TBD].
 - Draft copy needs your review.
 - Not tested: screen readers, real devices, browser zoom, other browsers, and the hosted private page.
 - Renaming does not rename "You" in member lists. On a small landscape phone the tap button is mostly below the fold.

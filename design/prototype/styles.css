@@ -1,7 +1,7 @@
-:root{--bg:#f6f4ee;--card:#fffefb;--ink:#17261f;--muted:#4d5d54;--line:#d8d3c4;--edge:#77827a;--accent:#14614a;--accent-ink:#fff;--soft:#e4efe8;--warn-bg:#fbefcf;--warn:#6b4a00;--bad:#9a2a1c;--bad-bg:#fbe8e4}
-@media (prefers-color-scheme:dark){:root{--bg:#101713;--card:#18211c;--ink:#eaf1ec;--muted:#aebdb4;--line:#2f3c34;--edge:#7d8c82;--accent:#7fd3b1;--accent-ink:#062318;--soft:#1f3329;--warn-bg:#3a2f10;--warn:#f4d98b;--bad:#ffb4a6;--bad-bg:#3d1c16}}
-:root[data-theme="light"]{--bg:#f6f4ee;--card:#fffefb;--ink:#17261f;--muted:#4d5d54;--line:#d8d3c4;--edge:#77827a;--accent:#14614a;--accent-ink:#fff;--soft:#e4efe8;--warn-bg:#fbefcf;--warn:#6b4a00;--bad:#9a2a1c;--bad-bg:#fbe8e4}
-:root[data-theme="dark"]{--bg:#101713;--card:#18211c;--ink:#eaf1ec;--muted:#aebdb4;--line:#2f3c34;--edge:#7d8c82;--accent:#7fd3b1;--accent-ink:#062318;--soft:#1f3329;--warn-bg:#3a2f10;--warn:#f4d98b;--bad:#ffb4a6;--bad-bg:#3d1c16}
+:root{--bg:#f3eae1;--card:#fcf8f3;--ink:#3f322e;--muted:#6b5b54;--line:#e3d3bf;--edge:#8c7a67;--accent:#0f5621;--accent-ink:#fff;--soft:#e3edda;--gold:#b8934a;--warn-bg:#f8e8c4;--warn:#664700;--bad:#94291b;--bad-bg:#f8e0da;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#171210;--card:#231c18;--ink:#f3e9de;--muted:#c5b5a7;--line:#41352c;--edge:#948374;--accent:#6fcb78;--accent-ink:#04210b;--soft:#22331f;--gold:#e0bf7e;--warn-bg:#3a2e12;--warn:#f1d693;--bad:#ffb4a6;--bad-bg:#40201a;color-scheme:dark}}
+:root[data-theme="light"]{--bg:#f3eae1;--card:#fcf8f3;--ink:#3f322e;--muted:#6b5b54;--line:#e3d3bf;--edge:#8c7a67;--accent:#0f5621;--accent-ink:#fff;--soft:#e3edda;--gold:#b8934a;--warn-bg:#f8e8c4;--warn:#664700;--bad:#94291b;--bad-bg:#f8e0da;color-scheme:light}
+:root[data-theme="dark"]{--bg:#171210;--card:#231c18;--ink:#f3e9de;--muted:#c5b5a7;--line:#41352c;--edge:#948374;--accent:#6fcb78;--accent-ink:#04210b;--soft:#22331f;--gold:#e0bf7e;--warn-bg:#3a2e12;--warn:#f1d693;--bad:#ffb4a6;--bad-bg:#40201a;color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 h1{font-size:1.5rem;line-height:1.25;margin:0 0 1rem}h2{font-size:1.1rem;margin:1.5rem 0 .5rem}p{margin:.5rem 0}
@@ -21,7 +21,7 @@ button,.btn{min-height:48px;min-width:48px;padding:.6rem 1.1rem;border-radius:12
 button[disabled]{opacity:.55;cursor:not-allowed}
 .wide{width:100%}
 .row{display:flex;gap:.6rem;flex-wrap:wrap;align-items:center;margin:.75rem 0}
-.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:1rem;margin:.75rem 0}
+.card{background:var(--card);border:1px solid var(--line);border-top:3px solid var(--gold);border-radius:16px;padding:1rem;margin:.75rem 0}
 .big{font-size:2.5rem;font-weight:650;line-height:1.1;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .card h2{margin-top:0}
 .placeholder.slim{padding:.4rem .75rem;font-size:.85rem}
@@ -40,7 +40,7 @@ label.check input{width:1.5rem;height:1.5rem;flex:none}
 input[type=text],select,textarea{width:100%;min-height:48px;padding:.6rem .75rem;border-radius:12px;border:1px solid var(--edge);background:var(--card);color:var(--ink)}
 .error{color:var(--bad);font-weight:600}
 .counter{display:flex;flex-direction:column;align-items:center;margin:1rem 0}
-#tap{width:max(10rem,min(17rem,70vw,30vh));aspect-ratio:1;border-radius:50%;font-size:1.25rem;flex-direction:column;box-shadow:0 0 0 10px var(--soft);touch-action:manipulation;user-select:none}
+#tap{width:max(10rem,min(17rem,70vw,26vh));aspect-ratio:1;border-radius:50%;font-size:1.25rem;flex-direction:column;box-shadow:0 0 0 4px var(--gold),0 0 0 12px var(--soft);touch-action:manipulation;user-select:none}
 #tap:active{transform:scale(.98)}
 .status{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}
 .status .card{margin:0}.status .big{font-size:1.8rem}
@@ -60,5 +60,10 @@ dialog{border:1px solid var(--edge);border-radius:16px;background:var(--card);co
 dialog::backdrop{background:rgba(0,0,0,.55)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}#tap:active{transform:none}}
 h1, .item span, .list li span { overflow-wrap: anywhere; }
-.draft .big { margin-block: 0; }
-.draft > .muted:first-child { margin-block: 0; }
+/* The artwork keeps its own cream background in both themes. */
+.art{display:block;width:100%;max-width:24rem;height:auto;margin:.5rem auto;border-radius:16px;border:1px solid var(--gold)}
+.tally{display:flex;align-items:baseline;justify-content:space-between;margin:0}
+.draft label{margin-top:0}.draft button.wide{margin-top:.6rem}
+/* Short phones: keep Submit within reach. */
+@media (max-height:700px) and (max-width:51.99rem){h1{margin-bottom:.25rem}main{padding-top:.75rem}#count-art{max-width:13rem}#tap{width:9rem}.counter{margin:.75rem 0 .5rem}}
+#count-art{padding:.4rem .6rem;background:#f2e9e2}
