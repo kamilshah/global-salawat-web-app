@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { createSubmissionHandler } from '../../src/submissions/handler.mjs';
 import { dump, insert } from '../db/lib/database.mjs';
 import { TEST_VALUES } from './lib/config.mjs';
 import { MINUTE, NOW, op, openDatabase, service } from './lib/service.mjs';
@@ -216,7 +217,7 @@ test('nothing an account sees depends on how much others submitted', async () =>
     seen.push({ answers, logs: mine.logs });
   }
   assert.deepEqual(seen[1], seen[0]);
-  assert.deepEqual(seen[0].answers[0].headers, { 'cache-control': 'no-store', 'content-type': 'application/json' });
+  assert.deepEqual(seen[0].answers[0].headers, { 'cache-control': 'private, no-store', 'content-type': 'application/json' });
 });
 
 test('logs hold only the outcome: no ids, counts, times or error text', async () => {
@@ -234,5 +235,5 @@ test('logs hold only the outcome: no ids, counts, times or error text', async ()
 });
 
 test('the handler does not start without approved settings', () => {
-  assert.throws(() => service({ settings: { MAX_OP_AGE: '[TBD]' } }), /MAX_OP_AGE is \[TBD\]/);
+  assert.throws(() => createSubmissionHandler({ settings: { ...TEST_VALUES, MAX_OP_AGE: '[TBD]' } }), /MAX_OP_AGE is \[TBD\]/);
 });

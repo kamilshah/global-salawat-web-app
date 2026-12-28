@@ -1,9 +1,13 @@
-// The answers a submission can be refused with. OP_* names are on the ADR-002 interface sheet.
-// Proposed, sheet bump pending: VALIDATION_FAILED, UNAUTHENTICATED, STORAGE_TRANSIENT, INTERNAL, and every status except 409, 401 and 500.
+// The answers a submission or correction can be refused with. OP_* names, MONTH_CLOSED and LIMIT_EXCEEDED are on the ADR-002 interface sheet.
+// Proposed, sheet bump pending: VALIDATION_FAILED, UNAUTHENTICATED, NOT_FOUND, STORAGE_TRANSIENT, INTERNAL, and every status except 409, 401 and 500.
 export const ERRORS = Object.freeze({
-  VALIDATION_FAILED: { status: 400, retryable: false, message: 'The submission is not valid.' },
-  UNAUTHENTICATED: { status: 401, retryable: false, message: 'Sign in to submit.' },
-  OP_CONFLICT: { status: 409, retryable: false, message: 'This submission was already sent with different details.' },
+  VALIDATION_FAILED: { status: 400, retryable: false, message: 'The request is not valid.' },
+  UNAUTHENTICATED: { status: 401, retryable: false, message: 'Sign in first.' },
+  NOT_FOUND: { status: 404, retryable: false, message: 'There is no such submission.' },
+  OP_CONFLICT: { status: 409, retryable: false, message: 'This was already sent with different details.' },
+  MONTH_CLOSED: { status: 409, retryable: false, message: 'This month can no longer be changed.' },
+  // Permanent here, although the sheet lets it be retried for caps (#96).
+  LIMIT_EXCEEDED: { status: 422, retryable: false, message: 'This is more than is left.' },
   OP_TOO_OLD: { status: 422, retryable: false, message: 'This submission is too old to accept.' },
   OP_INVALID_TIME: { status: 422, retryable: false, message: 'The times in this submission do not agree.' },
   // Retryable, so a client never drops a count because of a server fault. Sending the same op again cannot count it twice while its key is live.
