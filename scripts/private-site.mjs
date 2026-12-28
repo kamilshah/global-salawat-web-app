@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Puts the private test site online, open or closed, or puts its main database back to an earlier time: docs/engineering/TEST-SITE.md.
-// Used by .github/workflows/test-site.yml, which only the Owner starts. The logs of this repository are public, so the address of the
+// Used by .github/workflows/test-site.yml, which only the Owner starts. (Node runs any file called test-… as a test, so this one is not.) The logs of this repository are public, so the address of the
 // site, the code and the account are never shown.
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';

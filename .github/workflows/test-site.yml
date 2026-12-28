@@ -48,4 +48,4 @@ jobs:
           SITE_CODE: ${{ secrets.SITE_CODE }}
           WHAT: ${{ inputs.what }}
           TIME: ${{ inputs.time }}
-        run: node scripts/test-site.mjs
+        run: node scripts/private-site.mjs

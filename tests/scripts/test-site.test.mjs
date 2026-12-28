@@ -1,11 +1,11 @@
-// Putting the private test site online (#129): scripts/test-site.mjs and its workflow, with a made-up Cloudflare. Nothing goes online.
+// Putting the private test site online (#129): scripts/private-site.mjs and its workflow, with a made-up Cloudflare. Nothing goes online.
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { testSite } from '../../scripts/test-site.mjs';
+import { testSite } from '../../scripts/private-site.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const CONFIG = readFileSync(join(ROOT, 'src/site/wrangler.jsonc'), 'utf8');

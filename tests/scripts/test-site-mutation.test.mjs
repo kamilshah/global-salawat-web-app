@@ -1,4 +1,4 @@
-// Removes one protection of scripts/test-site.mjs or its workflow at a time, in a throwaway copy, and checks that the named test fails.
+// Removes one protection of scripts/private-site.mjs or its workflow at a time, in a throwaway copy, and checks that the named test fails.
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -8,9 +8,9 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
-const COPIED = ['package.json', 'scripts/test-site.mjs', '.github/workflows/test-site.yml', 'src/site/wrangler.jsonc', 'tests/scripts/test-site.test.mjs'];
+const COPIED = ['package.json', 'scripts/private-site.mjs', '.github/workflows/test-site.yml', 'src/site/wrangler.jsonc', 'tests/scripts/test-site.test.mjs'];
 const [STOPS, RESTORE, TIME, PLAIN, FAILURE, SHOWN, FIRST, START, KEY] = ['with any other database', 'a restore first closes', 'a restore needs a time', 'without the key', 'a site that lets somebody in', 'neither the address', 'the first time it makes', 'the workflow starts only by hand', 'the key is given to one step'];
-const [SCRIPT, WORKFLOW] = ['scripts/test-site.mjs', '.github/workflows/test-site.yml'];
+const [SCRIPT, WORKFLOW] = ['scripts/private-site.mjs', '.github/workflows/test-site.yml'];
 const REMOVALS = [
   [SCRIPT, 'another database', 'if (there.length !== own.filter(Boolean).length) throw', 'if (false) throw', STOPS],
   [SCRIPT, 'half of its databases', 'if (there.length === 1) throw', 'if (false) throw', STOPS],
@@ -29,7 +29,7 @@ const REMOVALS = [
   [WORKFLOW, 'only main', "    if: github.ref == 'refs/heads/main'\n", '', START],
   [WORKFLOW, 'its own environment', '    environment: test-site\n', '', START],
   [WORKFLOW, 'no rights', 'permissions: {}', 'permissions: write-all', START],
-  [WORKFLOW, 'no values in a command', 'run: node scripts/test-site.mjs', 'run: node scripts/test-site.mjs ${{ inputs.time }}', KEY],
+  [WORKFLOW, 'no values in a command', 'run: node scripts/private-site.mjs', 'run: node scripts/private-site.mjs ${{ inputs.time }}', KEY],
 ];
 
 function failingTests(t, target, edit) {
