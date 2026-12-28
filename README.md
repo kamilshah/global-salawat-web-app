@@ -79,7 +79,7 @@ Two project rules apply to everyone:
 | Path | Purpose |
 |---|---|
 | `AGENTS.md`, `CLAUDE.md` | Instructions for AI agents |
-| `docs/engineering/` | Operating model, Builder and Checker contracts, open-source-first |
+| `docs/engineering/` | Operating model, Builder and Checker contracts, open-source-first, [previews of the prototype](docs/engineering/PREVIEWS.md) |
 | `docs/governance/DECISIONS.md` | Append-only decision log (see its status in the audit) |
 | `docs/adr/` | Architecture decision records |
 | `docs/audit/` | Open-source readiness audit |
