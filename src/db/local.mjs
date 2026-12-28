@@ -1,5 +1,5 @@
 // The two calls the app makes on its database, over local SQLite. They have the shape of D1's prepared statements and
-// batch(), so application code never opens a transaction itself. Behaviour on D1 is not tested.
+// batch(), so application code never opens a transaction itself. d1.mjs gives the same two calls over D1.
 const BUSY = 5; // SQLITE_BUSY, the low byte of node:sqlite's errcode
 
 export class StorageBusyError extends Error {}

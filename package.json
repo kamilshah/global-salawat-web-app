@@ -8,6 +8,7 @@
     "build": "vite build",
     "start": "vite build && node src/local/start.mjs",
     "test": "node --test",
+    "test:d1": "node tests/d1/run.mjs",
     "docs:check": "node scripts/docs-check.mjs",
     "privacy:scan": "node scripts/privacy-scan.mjs",
     "check": "npm test && npm run docs:check && npm run privacy:scan"
