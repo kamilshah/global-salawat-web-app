@@ -60,15 +60,19 @@ test('the same count sent 20 times at once is stored once, and so is the same co
 test('counts that are sent while the account is being deleted are stored and deleted, or refused with the reason', async () => {
   const seen = {};
   for (let round = 0; round < 10; round += 1) {
-    const s = service();
+    // The deletion starts when some counts are on their way to be saved. The others have been looked at already, and are saved after it.
+    let saving = 0;
+    let begun;
+    const s = service({ wrap: (db) => ({ ...db, batch: async (statements) => {
+      saving += 1;
+      if (saving > 2 + (round % 5)) await (begun ??= deletion.begin('acct-1'));
+      return db.batch(statements);
+    } }) });
     const journal = new DatabaseSync(':memory:');
     migrate(journal, JOURNAL_MIGRATIONS);
     const deletion = createDeletion({ db: localDatabase(s.sqlite), journal: localDatabase(journal), clock: () => NOW, log: () => {}, rows: 2 });
     await s.send(99, { account: 'acct-2' });
-    const counts = Array.from({ length: 12 }, (_, i) => s.send(i + 1));
-    await Promise.race(counts.slice(round % 5));
-    await deletion.begin('acct-1');
-    const answers = await Promise.all(counts);
+    const answers = await Promise.all(Array.from({ length: 12 }, (_, i) => s.send(i + 1)));
     for (const { status, body } of answers) seen[body.code ?? status] = (seen[body.code ?? status] ?? 0) + 1;
     assert.equal(await deletion.goOn('acct-1'), 'DELETED');
     assert.deepEqual(dump(s.sqlite).ledger.map((r) => r.account_id), ['acct-2']);
