@@ -57,7 +57,7 @@ export async function startLocal({ dist, sqlite, host = HERE, port = 0, clock = 
     const route = routes.get(key);
     if (!route) return response.writeHead(404).end();
     const body = request.method === 'POST' ? { body: Readable.toWeb(request), duplex: 'half' } : {};
-    const answer = await route(new Request(`http://${own}${request.url}`, { method: request.method, ...body }));
+    const answer = await route(new Request(`http://${own}${request.url}`, { method: request.method, headers: request.headers, ...body }));
     return response.writeHead(answer.status, Object.fromEntries(answer.headers)).end(await answer.text());
   });
   await new Promise((resolve, reject) => { server.on('error', reject); server.listen(port, HERE, resolve); });

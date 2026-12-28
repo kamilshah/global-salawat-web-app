@@ -6,7 +6,6 @@ import { sendTo } from './api.mjs';
 import { dateIn } from './days.mjs';
 
 const LOOK_AT_AGE = 60_000;
-const send = sendTo('/v1/submissions');
 
 /**
  * What the device holds (src/client/counter.mjs), for the screens. view is null while it is not known.
@@ -14,7 +13,7 @@ const send = sendTo('/v1/submissions');
  * act(work): does work(counter), shows the result, then sends what is waiting. Gives whether the device stored it.
  */
 export function useCounter({ account, zone, settings }, onSaved) {
-  const counter = useMemo(() => createCounter({ store: indexedDbStore(), account, settings, clock: () => Date.now(), dateOf: dateIn(zone), send, online: () => navigator.onLine }), [account, zone, settings]);
+  const counter = useMemo(() => createCounter({ store: indexedDbStore(), account, settings, clock: () => Date.now(), dateOf: dateIn(zone), send: sendTo('/v1/submissions', account), online: () => navigator.onLine }), [account, zone, settings]);
   const [shown, setShown] = useState({ view: null, notSaved: false, sending: false, stopped: null });
   const show = useCallback((change) => setShown((old) => ({ ...old, ...change })), []);
   const again = useRef(0);

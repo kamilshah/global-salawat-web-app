@@ -11,7 +11,7 @@ import { sendTo } from './api.mjs';
  */
 export function useCorrections(account, onAnswer) {
   // A store of its own, so that nothing here can touch the counts.
-  const corrections = useMemo(() => createCorrections({ store: indexedDbStore({ name: 'global-salawat-corrections' }), account, send: sendTo('/v1/corrections'), online: () => navigator.onLine }), [account]);
+  const corrections = useMemo(() => createCorrections({ store: indexedDbStore({ name: 'global-salawat-corrections' }), account, send: sendTo('/v1/corrections', account), online: () => navigator.onLine }), [account]);
   const [shown, setShown] = useState({ items: null, notSaved: false, trying: false, signIn: false, answers: [] });
   const running = useRef(false);
   const again = useRef(false);

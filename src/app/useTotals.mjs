@@ -11,14 +11,14 @@ const AGAIN = 5000; // after a failure
  * The totals of the person: { state: 'loading' | 'failed' | 'ready', totals }. They are read again when the app is looked at
  * again, is back online, wakes up, or when the day ends in the zone of the account. If that fails, no old number is left.
  */
-export function useTotals(zone) {
+export function useTotals({ account, zone }) {
   const [shown, setShown] = useState(LOADING);
   const latest = useRef(0);
   const read = useCallback(async () => {
     const turn = latest.current += 1;
-    const next = await readTotals().then((totals) => ({ state: 'ready', totals }), () => ({ state: 'failed' }));
+    const next = await readTotals(account).then((totals) => ({ state: 'ready', totals }), () => ({ state: 'failed' }));
     if (turn === latest.current) setShown(next);
-  }, []);
+  }, [account]);
   /** For when the old numbers may be of another day: they are taken away first. */
   const readAfresh = useCallback(() => { setShown(LOADING); return read(); }, [read]);
 

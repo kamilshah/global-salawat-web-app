@@ -5,7 +5,7 @@ import { createServer } from 'node:http';
 import { join } from 'node:path';
 import test from 'node:test';
 import { findBrowser } from '../client/lib/chromium.mjs';
-import { ACCOUNT, ZONE } from '../../src/local/stand-in.mjs';
+import { ACCOUNT, ZONE, session } from '../../src/local/stand-in.mjs';
 import { NOW, buildApp, chrome, deviceClock, only, serve, until } from './lib/page.mjs';
 
 const MINUTE = 60_000;
@@ -17,7 +17,7 @@ const skip = binary ? false : 'no Chrome or Chromium on this machine (set CHROME
 
 /** Counts on the server as another device of the same person would. */
 async function count(s, units, age = 0) {
-  const response = await fetch(`${s.url}/v1/submissions`, { method: 'POST', body: JSON.stringify({ op_id: crypto.randomUUID(), units, source: 'MANUAL', claimed_occurred_at: new Date(s.clock.now - age).toISOString(), sent_at: new Date(s.clock.now).toISOString() }) });
+  const response = await fetch(`${s.url}/v1/submissions`, { method: 'POST', headers: { 'x-account': session.account }, body: JSON.stringify({ op_id: crypto.randomUUID(), units, source: 'MANUAL', claimed_occurred_at: new Date(s.clock.now - age).toISOString(), sent_at: new Date(s.clock.now).toISOString() }) });
   assert.equal(response.status, 201);
 }
 const today = (units, date) => new RegExp(`Today\\s+${units}\\s+Saved, ${date} `);

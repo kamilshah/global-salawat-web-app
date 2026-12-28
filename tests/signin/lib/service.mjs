@@ -22,12 +22,12 @@ export function openDatabase(path = ':memory:') {
   return sqlite;
 }
 
-export async function service(t, { sqlite = openDatabase(), wrap = (db) => db, google, settings = {}, ...more } = {}) {
+export async function service(t, { sqlite = openDatabase(), wrap = (db) => db, google, settings = {}, create = createSignIn, ...more } = {}) {
   const clock = { now: NOW };
   const logs = [];
   const madeUp = await startMadeUpGoogle({ redirectUri: `${ORIGIN}/v1/sign-in/return` });
   t.after(madeUp.close);
-  const { routes, principal } = createSignIn({
+  const { routes, principal } = create({
     db: wrap(localDatabase(sqlite)), clock: () => clock.now, origin: ORIGIN, log: (entry) => logs.push(entry), settings: { ...TEST_SETTINGS, ...settings },
     google: google === undefined ? createGoogle({ ...CLIENT, redirectUri: `${ORIGIN}/v1/sign-in/return`, madeUp: madeUp.url }) : google,
     about: { test: true }, ...more,
@@ -65,7 +65,15 @@ export async function service(t, { sqlite = openDatabase(), wrap = (db) => db, g
       if ((await choose(n)).to === '/#confirm') await agree();
       return (await ask('GET /v1/session')).body;
     }
-    return { jar, cookies, ask, atGoogle, comeBack, choose, agree, signIn, principal: () => principal(new Request(ORIGIN, { headers: { cookie: cookies() } })) };
+    /** The account that the cookies of this browser open, whichever it is, or null. */
+    async function signedInAs() {
+      for (const { ref } of rows().accounts) {
+        const found = await principal(new Request(ORIGIN, { headers: { cookie: cookies(), 'x-account': ref } }));
+        if (found) return found;
+      }
+      return null;
+    }
+    return { jar, cookies, ask, atGoogle, comeBack, choose, agree, signIn, principal: signedInAs };
   }
   return { sqlite, clock, logs, madeUp, routes, rows, browser };
 }

@@ -11,6 +11,7 @@ const MAX_UNITS_PER_OP = 1000;
 export const SERVER_SETTINGS = { MAX_OP_AGE, CLOCK_SKEW: 2 * MINUTE, KEY_SLACK: HOUR, KEY_RETENTION: 26 * HOUR, MAX_UNITS_PER_OP, MAX_BODY_BYTES: 1000 };
 const DEVICE_SETTINGS = { MAX_OP_AGE, MAX_UNITS_PER_OP, REMIND_AFTER: 12 * HOUR, FIRST_WAIT: 2000, LONGEST_WAIT: MINUTE };
 
-export const principal = async () => ({ accountId: ACCOUNT });
 /** What the app is told about the person. account: an opaque reference, not the id in the database. */
 export const session = { account: 'made-up-person', zone: ZONE, test: true, settings: DEVICE_SETTINGS };
+/** Each request names its account, as with real sign-in (src/signin/handler.mjs). */
+export const principal = async (request) => (request.headers.get('x-account') === session.account ? { accountId: ACCOUNT } : null);

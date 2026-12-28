@@ -33,7 +33,7 @@ export function App() {
     <>
       {session.person?.test && <p className="test"><strong>Test version</strong> · made-up data · all limits are test values</p>}
       <header className="brand"><img src={mark} alt="" width="26" height="34" /><span>Global Salawat</span></header>
-      {session.state === 'ready' ? <SignedIn person={session.person} /> : (
+      {session.state === 'ready' ? <SignedIn key={session.person.account} person={session.person} /> : (
         <main>
           <h1 tabIndex={-1}>Global Salawat</h1>
           {session.state === 'loading' && <p>Loading…</p>}
@@ -48,7 +48,7 @@ export function App() {
 function SignedIn({ person }) {
   const { screen, heading } = useScreen(SCREENS, titleOf);
   const { name, date } = screen;
-  const totals = useTotals(person.zone);
+  const totals = useTotals(person);
   const device = useCounter(person, totals.read);
   const corrections = useCorrections(person.account, totals.read);
   const Screen = date ? Day : SCREENS[name].Screen;
