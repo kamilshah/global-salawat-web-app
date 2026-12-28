@@ -33,7 +33,7 @@ const GROUPS = [
   ]],
   ...(findBrowser() ? [
     ['home', 'src/app/useTotals.mjs', [
-      ['a failed read leaves no number', "() => ({ state: 'failed' })", '() => shown', UNREAD],
+      ['a failed read leaves no number', "(error) => ({ state: 'failed', ", "(error) => ({ ...shown, ", UNREAD],
       ['read again when looked at', "if (document.visibilityState === 'visible') readAfresh();", '', 'coming back to the app'],
       ['read again when online', "addEventListener('online', read);", '', 'coming back to the app'],
       ['the day ends', 'setTimeout(readAfresh, untilNextDay(now, zone) + 50)', '0', 'after midnight'],
@@ -41,7 +41,7 @@ const GROUPS = [
       ['a frozen page', ' || t - timer > LOOK + SLEPT', '', 'a page that was frozen'],
       ['not while hidden', "slept && document.visibilityState === 'visible'", 'slept', 'a hidden page'],
       ['the newest answer', 'if (turn === latest.current) ', '', 'the old number goes'],
-      ['the old number goes', 'setShown(LOADING); return read();', 'return read();', 'the old number goes'],
+      ['the old number goes', 'setShown(({ signedOut }) => ({ signedOut, ...LOADING })); return read();', 'return read();', 'the old number goes'],
       ['asked again after a failure', "if (document.visibilityState === 'visible') read();", '', 'an answer that never comes'],
       ['shown again by the browser', "addEventListener('pageshow', restored);", '', 'a page that the browser kept'],
     ]],
@@ -144,6 +144,28 @@ const GROUPS = [
       ['a fresh screen for each day', '<Screen key={date}', '<Screen', 'an old answer of a day'],
     ]],
     ['home', 'src/app/App.jsx', [['the made-up Google stays out', "import mark from", "import { PEOPLE } from './people.mjs'; globalThis.made = PEOPLE;\nimport mark from", 'the made-up Google']], { 'src/app/people.mjs': "export const PEOPLE = ['Made-up person 1'];" }],
+    ['leaving', 'src/app/Account.jsx', [
+      ['it asks first', 'if (held.length) setAsking', 'if (false) setAsking', 'signing out with counts asks first'],
+      ['not over what is left', 'if (!held.length && !refused)', 'if (!refused)', 'Submit now that can’t send'],
+      ['not over a refused correction', 'if (!held.length && !refused)', 'if (!held.length)', 'a correction that is refused'],
+      ['Cancel means no', 'if (mine !== turn.current) return;', '', 'Cancel while Submit now'],
+      ['corrections count too', 'taken.reduce((sum, i) => sum + i.units, 0)', '0', 'the next person can discard'],
+      ['corrections are sent again', 'corrections.retry()]);', 'false]);', 'Submit now sends an unanswered'],
+      ['corrections are discarded', 'corrections.drop()]);', 'true]);', 'Discard removes a correction too'],
+      ['a device that can’t be read', 'if (!view || !taken) return', 'if (false) return', 'if the device can’t be read'],
+      ['Discard asks again', "setAsking({ ...asking, question: 'discard' });", 'run(() => leave(asking.everywhere, discard));', 'Discard asks once more'],
+    ]],
+    ['leaving', 'src/app/App.jsx', [
+      ['discarded only once signed out', 'if (now === undefined || now?', "if (now === undefined) { await discard(); return false; }\n    if (now?", 'Discard while the server'],
+      ['signed out in the middle is told', '{signedOut && <Problem>', '{false && <Problem>', 'signed out in the middle'],
+      ['sent after signing in again', 'if (was.current && !signedOut) { sync(); retry(); }', '', 'signed in again in another tab'],
+      ['asked at once', 'if (asked) read();', '', 'signed out while sending'],
+      ['a device that can’t discard is told', '(await discard()) ? ', '(await discard(), true) ? ', 'if the device can’t discard'],
+    ]],
+    ['leaving', 'src/app/OtherAccounts.jsx', [
+      ['corrections of others too', ", indexedDbStore({ name: 'global-salawat-corrections' })]", ']', 'the next person can discard'],
+      ['no silent failure', 'setThere(!done); setFailed(!done);', 'setThere(false);', 'if the device can’t discard'],
+    ]],
     ['signin', 'src/app/SignedOut.jsx', [
       ['the box must be ticked', "adult: !adult && 'Tick", "adult: false && 'Tick", NEW],
       ['the box starts empty', 'useState(false)', 'useState(true)', NEW],
@@ -154,9 +176,9 @@ const GROUPS = [
       ['only words of the app', "Object.hasOwn(WHY, why ?? '')", 'why', 'each way that signing in'],
     ]],
     ['signin', 'src/app/App.jsx', [
-      ['a lost sign-out is still one', 'if (now === null) return', 'if (false) return', 'a lost answer to Sign out'],
-      ['still signed in is told', 'now !== undefined && now.account', 'now?.account', 'signing out while'],
-      ['somebody else is not signed out', 'if (now === null) return', 'if (now === null || now?.account !== session.person.account) return', 'if somebody else has signed in'],
+      ['a lost sign-out is still one', 'await readSession().catch(() => undefined)', 'undefined', 'a lost answer to Sign out'],
+      ['still signed in is told', 'now === undefined || now?.account', 'now?.account', 'signing out while'],
+      ['somebody else is not signed out', 'return enter(now, `${now ? ', 'return enter(null, `${now ? ', 'if somebody else has signed in'],
       ['the focus moves', 'pressed.current = true;\n    history', 'history', NEW],
     ]],
     ['signin', 'src/app/App.jsx', [['a fresh start for another person', 'key={session.person.account} ', '', 'if somebody else has signed in']]],
@@ -192,5 +214,5 @@ test('each protection of the app and the local server has a test that fails with
 
 test('the unchanged copy passes, so a failure above means the removal was noticed', async (t) => {
   assert.deepEqual(await failingTests(t, 'server', 'src/app/app.css', (source) => source), []);
-  if (findBrowser()) for (const file of ['home', 'count', 'history', 'access', 'signin']) assert.deepEqual(await failingTests(t, file, 'src/app/app.css', (source) => source), []);
+  if (findBrowser()) for (const file of ['home', 'count', 'history', 'access', 'signin', 'leaving']) assert.deepEqual(await failingTests(t, file, 'src/app/app.css', (source) => source), []);
 });

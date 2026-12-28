@@ -1,16 +1,8 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { signOut } from './api.mjs';
-import { Button, Problem } from './controls.jsx';
+import { Ask, Button, Problem, number, takeAway } from './controls.jsx';
 
-/** onSignOut(done): looks who is signed in now, after a request to sign out. Gives false if it is still this person. */
-export function Account({ person, onSignOut }) {
-  const [state, setState] = useState('');
-  const leave = async (everywhere) => {
-    if (state === 'busy') return;
-    setState('busy');
-    const answer = await signOut(person.account, everywhere).catch(() => 'UNREACHABLE');
-    if (!(await onSignOut(answer === 'DONE'))) setState('failed');
-  };
+export function Account({ person, device, corrections, onSignOut }) {
   return (
     <>
       <section className="card">
@@ -22,12 +14,89 @@ export function Account({ person, onSignOut }) {
         <p>{person.zone.replaceAll('_', ' ')}</p>
         <p className="muted">Your days start and end in this time zone. It can’t be changed in this version.</p>
       </section>
-      {state === 'failed' && <Problem>You are still signed in. The app can’t be reached, so it couldn’t sign you out. Please try again.</Problem>}
+      <SignOut account={person.account} device={device} corrections={corrections} onSignOut={onSignOut} />
+    </>
+  );
+}
+
+/** What the device holds of this person, in words. Empty if there is nothing. */
+async function lookAt(device, corrections) {
+  let view = null;
+  await device.act(async (c) => { view = await c.view(); return view; });
+  const taken = await corrections.held();
+  if (!view || !taken) return ['This device can’t say what is waiting on it.'];
+  const all = [
+    [view.notSubmitted, 'not submitted.'],
+    [view.waiting + view.checking, 'submitted, not saved yet.'],
+    [view.needsAttention, 'could not be counted.'],
+    [taken.reduce((sum, i) => sum + i.units, 0), 'being taken off an entry.'],
+  ];
+  return all.filter(([units]) => units).map(([units, words]) => `${number(units)} ${words}`);
+}
+
+/**
+ * Signing out, which asks first if something is on the device (#112 scope 8). onSignOut(done, discard): looks who is signed in
+ * now, after a request to sign out, and shows it. Gives false if it is still this person.
+ */
+function SignOut({ account, device, corrections, onSignOut }) {
+  const [asking, setAsking] = useState(null); // { question: 'held' or 'discard', everywhere, held }
+  const [problem, setProblem] = useState('');
+  const [busy, setBusy] = useState(false);
+  const turn = useRef(0); // the question that is open: what was started for an earlier one no longer signs out
+
+  const run = async (work) => { setBusy(true); setProblem(''); await work(); setBusy(false); };
+  const close = () => { turn.current += 1; setAsking(null); setProblem(''); setBusy(false); };
+
+  async function leave(everywhere, discard) {
+    const answer = await signOut(account, everywhere).catch(() => 'UNREACHABLE');
+    if (await onSignOut(answer === 'DONE', discard)) return;
+    takeAway(close);
+    setProblem('You are still signed in. The app can’t be reached, so it couldn’t sign you out. What is on this device is still there. Please try again.');
+  }
+  const start = (everywhere) => run(async () => {
+    const held = await lookAt(device, corrections);
+    if (held.length) setAsking({ question: 'held', everywhere, held });
+    else await leave(everywhere);
+  });
+  const submit = () => run(async () => {
+    const mine = turn.current;
+    const stored = await device.act((c) => c.submit());
+    const [sent, refused] = await Promise.all([stored && device.sync(), corrections.retry()]);
+    const held = await lookAt(device, corrections);
+    if (mine !== turn.current) return;
+    if (!held.length && !refused) { await leave(asking.everywhere); return; }
+    setAsking({ ...asking, held });
+    setProblem(refused ? 'A correction was not saved. Cancel to see why.'
+      : !navigator.onLine ? 'You are offline, so nothing can be sent.'
+        : sent?.stopped === 'signIn' ? 'You are signed out here already. Sign in again to send them.'
+          : sent && !sent.stopped && sent.view.needsAttention ? 'Some could not be counted. Cancel, and see them under Count.'
+            : 'Not everything could be saved. It is kept on this device.');
+  });
+  const discard = async () => {
+    const [counts, taken] = await Promise.all([device.act((c) => c.clear()), corrections.drop()]);
+    return counts && taken;
+  };
+
+  return (
+    <>
+      {!asking && problem && <Problem>{problem}</Problem>}
       <div className="row">
-        <Button off={state === 'busy'} once onClick={() => leave(false)}>Sign out</Button>
-        <Button off={state === 'busy'} once onClick={() => leave(true)}>Sign out on all devices</Button>
+        <Button off={busy} once onClick={() => start(false)}>Sign out</Button>
+        <Button off={busy} once onClick={() => start(true)}>Sign out on all devices</Button>
       </div>
-      <p className="muted">Counts that aren’t saved yet stay on this device, for this account.</p>
+      {asking?.question === 'held' && (
+        <Ask key="held" title="You have counts not saved" yes="Submit now" no="Cancel" off={busy} onYes={submit} onNo={close}
+          more={{ 'Keep for this account': () => run(() => leave(asking.everywhere)), Discard: () => { setProblem(''); setAsking({ ...asking, question: 'discard' }); } }}>
+          <ul>{asking.held.map((words) => <li key={words}>{words}</li>)}</ul>
+          {problem && <p className="error" role="alert">{problem}</p>}
+          <p className="muted">If you keep them, they stay on this device until you sign in here again.</p>
+        </Ask>
+      )}
+      {asking?.question === 'discard' && (
+        <Ask key="discard" title="Discard them and sign out?" yes="Discard and sign out" no="Cancel" off={busy} onYes={() => run(() => leave(asking.everywhere, discard))} onNo={close}>
+          <p>What is not saved is taken off this device and can’t be brought back. What was sent without an answer may already have been saved, and then it stays in your totals.</p>
+        </Ask>
+      )}
     </>
   );
 }

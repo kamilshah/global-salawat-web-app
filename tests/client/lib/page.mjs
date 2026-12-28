@@ -75,6 +75,18 @@ const PARTS = {
       const view = await counter().view();
       same([view.notSubmitted, view.waiting, view.items.length], [0, 50, 1]);
     },
+    'what other accounts left is noticed and can be removed, and one\u2019s own stays': async () => {
+      const store = indexedDbStore({ name: 'others' });
+      const put = (account) => store.update(account, (items) => { items.push({ units: 1 }); });
+      await put('me');
+      same(await store.hasOthers('me'), false);
+      await put('one');
+      await put('two');
+      same([await store.hasOthers('me'), await store.hasOthers('one')], [true, true]);
+      await store.clearOthers('me');
+      same([await store.hasOthers('me'), await store.hasOthers('one')], [false, true]);
+      same(await store.update('me', (items) => items.length), 1);
+    },
     'if the browser clears the storage while the app is open, the app goes on with nothing held': async () => {
       const app = counter();
       await app.view();

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { readTotals } from './api.mjs';
+import { SignedOutError, readTotals } from './api.mjs';
 import { untilNextDay } from './days.mjs';
 
 const LOADING = { state: 'loading' };
@@ -10,17 +10,18 @@ const AGAIN = 5000; // after a failure
 /**
  * The totals of the person: { state: 'loading' | 'failed' | 'ready', totals }. They are read again when the app is looked at
  * again, is back online, wakes up, or when the day ends in the zone of the account. If that fails, no old number is left.
+ * signedOut: the server said that this account is not signed in here any more; the last word on it, also while reading again.
  */
 export function useTotals({ account, zone }) {
   const [shown, setShown] = useState(LOADING);
   const latest = useRef(0);
   const read = useCallback(async () => {
     const turn = latest.current += 1;
-    const next = await readTotals(account).then((totals) => ({ state: 'ready', totals }), () => ({ state: 'failed' }));
-    if (turn === latest.current) setShown(next);
+    const next = await readTotals(account).then((totals) => ({ state: 'ready', totals, signedOut: false }), (error) => ({ state: 'failed', ...(error instanceof SignedOutError && { signedOut: true }) }));
+    if (turn === latest.current) setShown(({ signedOut }) => ({ signedOut, ...next }));
   }, [account]);
   /** For when the old numbers may be of another day: they are taken away first. */
-  const readAfresh = useCallback(() => { setShown(LOADING); return read(); }, [read]);
+  const readAfresh = useCallback(() => { setShown(({ signedOut }) => ({ signedOut, ...LOADING })); return read(); }, [read]);
 
   useEffect(() => {
     readAfresh();
@@ -54,7 +55,7 @@ export function useTotals({ account, zone }) {
   }, [now, zone, readAfresh]);
 
   useEffect(() => {
-    if (shown.state !== 'failed') return undefined;
+    if (shown.state !== 'failed' || shown.signedOut) return undefined; // signed out: when the app is looked at again
     const again = setTimeout(() => { if (document.visibilityState === 'visible') read(); }, AGAIN);
     return () => clearTimeout(again);
   }, [shown, read]);

@@ -134,6 +134,14 @@ test('if the answer cannot be stored, it still counts as unanswered, not as unse
   assert.deepEqual([await d.left(), d.held()], [7, []]);
 });
 
+test('what an account holds can be removed, without touching the server or another account', async () => {
+  const d = await setUp();
+  await d.open(d.lost).start(d.entry, 3);
+  await d.open(d.lost, { account: 'ref-2' }).start(d.entry, 1);
+  await d.open().clear();
+  assert.deepEqual([d.held(), (await d.open(d.real, { account: 'ref-2' }).list()).length, await d.left()], [[], 1, 6]);
+});
+
 test('each account has its own, and an account is needed', async () => {
   const d = await setUp();
   await d.open(d.lost).start(d.entry, 3);
