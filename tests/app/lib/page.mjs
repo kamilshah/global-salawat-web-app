@@ -36,6 +36,13 @@ export async function until(look, what) {
   throw new Error(`waited too long for: ${what}`);
 }
 
+/** The same promise, but it fails if it takes too long, and says which one it was: a test must never hang without a word. */
+function within(promise, what, ms = 3 * PATIENCE) {
+  let timer;
+  const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`no answer in ${ms} ms: ${what}`)), ms); });
+  return Promise.race([promise, late]).finally(() => clearTimeout(timer));
+}
+
 export async function buildApp() {
   const dist = mkdtempSync(join(tmpdir(), 'app-dist-'));
   await build({ configFile: fileURLToPath(new URL('../../../vite.config.mjs', import.meta.url)), logLevel: 'error', build: { outDir: dist } });
@@ -58,7 +65,7 @@ export async function chrome(binary) {
   const file = join(profile, 'DevToolsActivePort');
   const [port, path] = await until(() => existsSync(file) && /^\d+\n\S+/.test(readFileSync(file, 'utf8')) && readFileSync(file, 'utf8').split('\n'), 'the browser to start');
   const socket = new WebSocket(`ws://127.0.0.1:${port}${path}`);
-  await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; });
+  await within(new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; }), 'the control port');
 
   let id = 0;
   const waiting = new Map();
@@ -70,10 +77,10 @@ export async function chrome(binary) {
     waiting.delete(message.id);
     return message.error ? reject(new Error(`${method}: ${message.error.message}`)) : resolve(message.result);
   };
-  const call = (method, params = {}, sessionId = undefined) => new Promise((resolve, reject) => {
+  const call = (method, params = {}, sessionId = undefined) => within(new Promise((resolve, reject) => {
     waiting.set(id += 1, { resolve, reject, method });
     socket.send(JSON.stringify({ id, method, params, sessionId }));
-  });
+  }), `${method} ${JSON.stringify(params).slice(0, 200)}`);
 
   async function open(url, { width = 390, height = 844, dark = false, before = '' } = {}) {
     const { browserContextId } = await call('Target.createBrowserContext');
@@ -127,7 +134,7 @@ export async function chrome(binary) {
         await send('DOM.scrollIntoViewIfNeeded', { backendNodeId: node });
         const where = async () => (await send('DOM.getBoxModel', { backendNodeId: node })).model.content;
         let q = await where();
-        await until(async () => { const before = q; await evaluate('new Promise(requestAnimationFrame)'); q = await where(); return String(q) === String(before); }, `${name} to stand still`);
+        await until(async () => { const before = q; await sleep(40); /* not a frame of the page: a tab behind another one gets none */ q = await where(); return String(q) === String(before); }, `${name} to stand still`);
         const at = { x: (q[0] + q[4]) / 2, y: (q[1] + q[5]) / 2, button: 'left' };
         // Sent without waiting in between, as fast as the browser takes them.
         const all = [];
