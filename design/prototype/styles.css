@@ -42,7 +42,7 @@ input[type=text],select,textarea{width:100%;min-height:48px;padding:.6rem .75rem
 .counter{display:flex;flex-direction:column;align-items:center;margin:1rem 0}
 #tap{width:max(10rem,min(17rem,70vw,21vh));aspect-ratio:1;border-radius:50%;font-size:1.25rem;flex-direction:column;box-shadow:0 0 0 4px var(--gold),0 0 0 12px var(--soft);touch-action:manipulation;user-select:none}
 #tap:active{transform:scale(.98)}
-.status{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}
+.status{display:grid;grid-template-columns:repeat(auto-fit,minmax(8rem,1fr));gap:.6rem}
 .status .card{margin:0}.status .big{font-size:1.8rem}
 .skeleton{height:2.5rem;border-radius:10px;background:var(--soft);width:60%}
 #nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
@@ -76,3 +76,5 @@ h1, .item span, .list li span { overflow-wrap: anywhere; }
 .brand img{border-radius:6px}
 .brand span{font:700 1.15rem/1.2 Georgia,"Times New Roman",serif;letter-spacing:.02em;color:var(--accent)}
 .draft .whatsapp{margin-top:.5rem}
+/* Shorter phones (such as 375×667): bring Submit above the bottom bar. */
+@media (max-height:700px) and (max-width:51.99rem){#count-art{max-width:9rem}}

@@ -6,7 +6,7 @@ import vm from 'node:vm';
 
 const read = (f) => readFileSync(new URL('../../design/prototype/' + f, import.meta.url), 'utf8');
 
-function boot() {
+function boot(tweak) {
   const timers = []; const els = new Map(); const on = {}; let buttons = [];
   const el = (name) => {
     let html = '';
@@ -34,8 +34,11 @@ function boot() {
   const ctx = vm.createContext({ window: win, document: doc, location, setTimeout: (f) => timers.push(f), clearTimeout: (id) => { if (id) timers[id - 1] = null; } });
   vm.runInContext(read('model.js'), ctx);
   ctx.window.Model = ctx.window.Model || vm.runInContext('Model', ctx);
+  let state = null;
+  { const M = ctx.window.Model, make = M.createState; let first = true; M.createState = (o) => { const s = make(o); if (first && !o) { first = false; state = s; if (tweak) tweak(s); } return s; }; }
   vm.runInContext(read('app.js'), ctx);
   const app = {
+    get state() { return state; },
     $, doc, main: $('#main'), nav: $('#nav'), dlg,
     text: () => $('#main').innerHTML,
     go: (r) => { location.hash = r; },
@@ -46,8 +49,8 @@ function boot() {
     net: (state) => { $('#demo-open').listeners.click(); demo(state); },
     change: (id, value) => $('#main').listeners.change({ target: { id, value } }),
   };
-  function demo({ online = true, member = true }) {
-    app.set('#d-net', online ? 'on' : 'off'); app.set('#d-srv', 'accept'); app.set('#d-data', 'normal'); app.set('#d-tz', 'same'); app.set('#d-mem', member ? 'in' : 'out');
+  function demo({ online = true, member = true, data = 'normal', nextDay = false }) {
+    app.set('#d-net', online ? 'on' : 'off'); app.set('#d-srv', 'accept'); app.set('#d-data', data); app.set('#d-day', nextDay ? 'next' : 'same'); app.set('#d-tz', 'same'); app.set('#d-mem', member ? 'in' : 'out');
     app.press('Apply');
   }
   return app;
@@ -271,4 +274,91 @@ test('a WhatsApp invitation needs a connection, and someone who cannot invite ha
   assert.match(a.dlg.innerHTML, /need to be online/);
   const b = boot(); b.go('group.g1');
   assert.doesNotMatch(b.text(), /whatsappinvite|#manage\.g1/);
+});
+
+test('a group share warns that it can show one person’s count, and so do the notices', () => {
+  const a = boot(); a.go('group.g1');
+  assert.doesNotMatch(a.text(), /Nothing about one person is public/);
+  a.act('whatsappgroup', { id: 'g1' });
+  assert.match(a.dlg.innerHTML, /this can be one person’s count/);
+  for (const r of ['group.g1', 'join', 'privacy']) { const b = boot(); b.go(r); assert.match(b.text(), /share the group’s total for the day outside the group/, r); }
+});
+
+test('a pending deletion keeps what is on the device, and finishing it clears it', () => {
+  const a = boot((s) => { s.groups = []; });
+  a.net({ online: false }); a.go('count'); a.act('tap'); a.act('submit'); a.net({});
+  a.go('delete'); a.set('#sure', true); a.act('delete');
+  assert.equal(a.state.queue.length, 1);
+  a.act('finishdelete');
+  assert.equal(a.state.queue.length, 0);
+});
+
+test('an unsubmitted count shows its age, gives a reminder, and says it can be lost', () => {
+  const a = boot(); a.go('count'); a.act('tap');
+  assert.match(a.text(), /Clearing this browser’s data loses it/);
+  assert.match(a.text(), /Counted today/);
+  a.net({ nextDay: true }); a.go('count');
+  assert.match(a.text(), /Waiting since 16 February 2027/);
+  assert.match(a.text(), /Submit it soon/);
+});
+
+test('name and time zone cannot be changed offline', () => {
+  const a = boot(); a.net({ online: false }); a.go('timezone'); a.set('#tz', 'Africa/Lagos'); a.act('zone');
+  assert.match(a.dlg.innerHTML, /need to be online/); a.press('Close');
+  a.act('rename'); assert.match(a.dlg.innerHTML, /need to be online/);
+});
+
+test('each new person confirms their own age, and signing out clears the group choice', () => {
+  const a = boot(); signOut(a); newPerson(a); signOut(a); a.go('confirm');
+  assert.doesNotMatch(a.text(), /id="adult" checked/);
+  const b = boot(); b.go('count.g2'); signOut(b); b.act('signin', { id: '0' }); b.go('count');
+  assert.equal(selected(b), '');
+});
+
+test('discarding another account’s counts asks first', () => {
+  const a = boot(); a.net({ online: false }); a.go('count'); a.act('tap'); signOut(a, 'Keep for this account'); newPerson(a);
+  a.go('count'); assert.match(a.text(), /waiting for another account/);
+  a.act('dropother'); assert.equal(a.dlg.open, true); a.press('Keep');
+  a.go('home'); a.go('count'); assert.match(a.text(), /waiting for another account/);
+});
+
+test('a day that does not exist shows History', () => {
+  const a = boot(); a.go('day.abc'); assert.doesNotMatch(a.text(), /NaN/);
+});
+
+test('sign-up needs the 18+ tick, in order, and protected screens need sign-in', () => {
+  const a = boot(); signOut(a);
+  a.go('profile'); assert.match(a.text(), /Before you start/);
+  a.set('#adult', false); a.act('confirm'); assert.match(a.text(), /Tick the box/);
+  for (const r of ['history', 'account', 'group.g1']) { a.go(r); assert.match(a.text(), /Welcome to Global Salawat/, r); }
+});
+
+test('deletion needs the tick, a connection and no solely owned group, and then locks the account', () => {
+  const a = boot(); a.go('delete'); assert.match(a.text(), /data-act="delete" disabled/);
+  const b = boot((s) => { s.groups = []; });
+  b.go('delete'); b.set('#sure', false); b.act('delete'); assert.match(b.text(), /Tick the box/);
+  b.net({ online: false }); b.go('delete'); b.set('#sure', true); b.act('delete'); assert.doesNotMatch(b.text(), /Deletion in progress/);
+  b.press('Close'); b.net({}); b.go('delete'); b.set('#sure', true); b.act('delete');
+  b.go('join'); assert.match(b.text(), /Deletion in progress/);
+});
+
+test('joining needs the tick and a connection', () => {
+  const a = boot(); a.go('join'); a.set('#ack', false); a.act('join'); assert.match(a.text(), /Tick the box/);
+  a.net({ online: false }); a.go('join'); a.set('#ack', true); a.act('join'); assert.match(a.dlg.innerHTML, /need to be online/);
+});
+
+test('group controls respect roles and membership', () => {
+  const a = boot(); a.go('group.g2'); a.act('leave', { id: 'g2' }); assert.match(a.dlg.innerHTML, /only owner/); a.press('Close');
+  a.go('manage.g2'); a.act('delgroup', { id: 'g2' }); a.set('#gsure', false); a.press('Delete group'); a.go('manage.g2'); assert.match(a.text(), /Manage group/);
+  a.go('manage.g1'); assert.doesNotMatch(a.text(), /Invitation link/);
+  const b = boot((s) => { s.groups[0].canInvite = true; }); b.go('manage.g1');
+  assert.match(b.text(), /<h1>Invite<\/h1>/); assert.doesNotMatch(b.text(), /Delete group|Options/);
+  const c = boot((s) => { s.groups[0].member = false; }); c.go('group.g1'); assert.match(c.text(), /Group not available/);
+});
+
+test('sharing is off with nothing saved, the public total has an error state, and only rejected entries can be resent', () => {
+  const a = boot(); signOut(a); newPerson(a); a.go('count'); assert.match(a.text(), /data-act="whatsapp" disabled/);
+  const b = boot(); b.net({ data: 'error' }); b.go('home'); assert.match(b.text(), /public total can’t be loaded/);
+  const c = boot((s) => { s.queue.push({ id: 'q1', units: 1, groupId: null, status: 'queued', open: false, day: 16, source: 'tap' }); });
+  c.act('resubmit', { id: 'q1' }); assert.equal(c.state.queue[0].id, 'q1');
 });
