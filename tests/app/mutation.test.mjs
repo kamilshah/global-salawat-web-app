@@ -218,7 +218,7 @@ function failingTests(t, file, target, edit, only = {}, more = {}) {
   const env = { ...inherited, ...only };
   return new Promise((resolve) => {
     execFile(process.execPath, ['--no-warnings', '--test', '--test-reporter=tap', `tests/app/${file}.test.mjs`], { cwd: dir, env, timeout: 90_000, maxBuffer: 1e8 }, (_error, stdout) => {
-      if (!only.APP_TEST_ONLY) for (const [, why] of stdout.matchAll(/^\s*error: \|-\n((?:.*\n){1,12})/gm)) t.diagnostic(why); // here nothing should fail, so say why
+      if (!only.APP_TEST_ONLY) for (const [why] of stdout.matchAll(/^\s*error: .*\n(?:.*\n){1,20}/gm)) t.diagnostic(why); // here nothing should fail, so say why
       resolve([...stdout.matchAll(/^\s*not ok \d+ - (.*)$/gm)].map((m) => m[1]));
     });
   });

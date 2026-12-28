@@ -18,7 +18,7 @@ async function tampered(sql) {
   await s.send(1, { account: 'acct-2' });
   for (const n of [3, 4]) assert.equal((await s.correct(n, body.submission_id, 1)).status, 201);
   assert.deepEqual(drift(s.sqlite, { now: NOW, retention: RETENTION }), []);
-  for (const name of ['ledger_no_update', 'ledger_no_delete', 'ledger_count', 'ledger_no_live_duplicate', 'ledger_correction']) s.sqlite.exec(`DROP TRIGGER ${name}`);
+  for (const name of ['ledger_no_update', 'ledger_no_delete', 'ledger_to_pool', 'ledger_count', 'ledger_no_live_duplicate', 'ledger_correction']) s.sqlite.exec(`DROP TRIGGER ${name}`);
   s.sqlite.exec(sql);
   return ids(drift(s.sqlite, { now: NOW, retention: RETENTION }));
 }
@@ -48,6 +48,8 @@ test('the separate calculation notices each kind of wrong total', async () => {
     ["UPDATE ledger SET attributed_local_date = '2027-01-30' WHERE id = 4", 'FIX'],
     ['UPDATE ledger SET effective_at = effective_at + 1 WHERE id = 4', 'FIX'],
     [`UPDATE ledger SET op_id = '${op(3)}' WHERE id = 5`, 'FIX'],
+    ['UPDATE account_counters SET folded_units = folded_units + 1', 'I1'],
+    ['UPDATE month_totals SET pool_units = pool_units + 1', 'I6'],
     ['UPDATE account_counters SET last_accepted_at = last_accepted_at + 1', 'LAST'],
   ];
   for (const [sql, expected] of cases) {
