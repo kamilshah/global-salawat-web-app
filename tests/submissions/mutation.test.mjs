@@ -30,6 +30,7 @@ const TOTALS = 'totals give the lifetime';
 const ENTRIES = 'entries are the own submissions';
 const BAD_DATES = 'dates outside this month';
 const LATE_REPEAT = 'a correction repeated after its key';
+const EITHER = 'either refusal by the database';
 const UNKNOWN = 'an unknown, foreign or correction id';
 const INVALID = 'invalid corrections are refused';
 const OTHER_USE = 'an op used for something else';
@@ -81,8 +82,12 @@ const GROUPS = [
     ['a correction is not an original', "AND kind = 'ADD'", '', UNKNOWN],
     ['no original', "if (!original) throw new SubmissionError('NOT_FOUND');", '', UNKNOWN],
     ['month rule', "if (!isOpen(original.attributed_month)) throw new SubmissionError('MONTH_CLOSED');", '', 'a submission in a month that is not open'],
+    ['month of the original', 'isOpen(original.attributed_month)', 'isOpen(new Date(now).toISOString().slice(0, 7))', 'the month that must be open'],
+    ['group of the original', 'original.source, original.group_id,', 'original.source, null,', 'the correction carries the group'],
     ['earlier corrections count', '(SELECT coalesce(sum(units), 0) FROM ledger WHERE corrected_submission_id = original.id)', '0', 'two connections interleaved', ["refused === 'CORRECTION_TOO_LARGE' ? 'LIMIT_EXCEEDED' : ", '']],
     ['loser of a race looks again', 'if (!refused) throw error;', 'throw error;', RACE],
+    ['a live duplicate is a race', 'LEDGER_LIVE_DUPLICATE|', '', EITHER],
+    ['a repeat is a race', 'CORRECTION_REPEATED|', '', EITHER],
     ['too much in a race', "refused === 'CORRECTION_TOO_LARGE' ? 'LIMIT_EXCEEDED' : ", '', RACE],
     ['late winner in a race', ' ?? repeat(await findEarlier(accountId, op), op)', '', RACE],
     ['one clock reading', 'original.group_id, now,', 'original.group_id, clock(),', 'the clock is read once'],
@@ -136,6 +141,10 @@ const GROUPS = [
   ]],
   ['accept', 'src/submissions/request.mjs', [
     ['one op in either letter case', 'opId: body.op_id.toLowerCase() }', 'opId: body.op_id }', 'an op id sent in capitals'],
+  ]],
+  ['correct', 'migrations/0004_correction_rules.sql', [
+    ['database refuses too much', '+ NEW.units < 0', '+ NEW.units < -99', RACE],
+    ['database refuses a repeat', "AND op_id = NEW.op_id AND kind = 'CORRECTION'", 'AND 0', EITHER],
   ]],
   ['time', 'src/submissions/time.mjs', [
     ['MAX_OP_AGE', 'if (age > config.MAX_OP_AGE)', 'if (age > config.MAX_OP_AGE + 1)', E7],
