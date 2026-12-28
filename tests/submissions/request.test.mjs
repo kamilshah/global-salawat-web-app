@@ -47,8 +47,8 @@ test('fields are checked after the hash: units, source, group, sent time and unk
   const check = async (change) => validateSubmission(await parse(change), CONFIG);
   for (const units of [1, CONFIG.MAX_UNITS_PER_OP]) assert.equal((await check({ units })).units, units);
   for (const units of [0, -1, 1.5, CONFIG.MAX_UNITS_PER_OP + 1, 1e300]) await assert.rejects(check({ units }), INVALID, String(units));
-  for (const source of ['TAP', 'MANUAL', 'MIXED']) assert.equal((await check({ source })).source, source);
-  for (const bad of [{ source: 'tap' }, { group_id: OP }, { sent_at: undefined }, { sent_at: 'x' }, { sent_at: 5 }, { kind: 'CORRECTION' }, { account_id: 'acct-2' }, { accepted_at: 1 }]) {
+  for (const source of ['TAP', 'MANUAL']) assert.equal((await check({ source })).source, source);
+  for (const bad of [{ source: 'tap' }, { source: 'MIXED' }, { group_id: OP }, { sent_at: undefined }, { sent_at: 'x' }, { sent_at: 5 }, { kind: 'CORRECTION' }, { account_id: 'acct-2' }, { accepted_at: 1 }]) {
     await assert.rejects(check(bad), INVALID, JSON.stringify(bad));
   }
 });
@@ -69,6 +69,8 @@ test('the body is read up to the size limit, whatever length the client declares
   await assert.rejects(readText(request('é'.repeat(5)), 9), INVALID);
   await assert.rejects(readText(request(new Uint8Array([0xff])), 9), INVALID);
   assert.equal(await readText(new Request('https://example.com/', { method: 'POST' }), 9), '');
+  const dropped = new ReadableStream({ pull(c) { c.error(new Error('connection lost')); } });
+  await assert.rejects(readText(new Request('https://example.com/', { method: 'POST', body: dropped, duplex: 'half' }), 9), INVALID);
   let pulled = 0;
   const endless = new ReadableStream({ pull(c) { pulled += 1; c.enqueue(new Uint8Array(10)); } });
   await assert.rejects(readText(new Request('https://example.com/', { method: 'POST', body: endless, duplex: 'half' }), 25), INVALID);

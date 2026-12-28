@@ -5,20 +5,24 @@ import { SubmissionError } from './errors.mjs';
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const INSTANT = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}:\d{2})(?:\.(\d{1,9}))?(?:Z|([+-])([01]\d|2[0-3]):([0-5]\d))$/i;
 const FIELDS = ['op_id', 'units', 'source', 'group_id', 'claimed_occurred_at', 'sent_at'];
-const SOURCES = ['TAP', 'MANUAL', 'MIXED'];
+const SOURCES = ['TAP', 'MANUAL']; // never mixed: a typed number is its own submission (G-077)
 
 function need(ok) {
   if (!ok) throw new SubmissionError('VALIDATION_FAILED');
 }
 
-/** The body as text, stopping at the limit. Content-Length is not trusted. */
+/** The body as text, stopping at the limit. Content-Length is not trusted. A body that breaks off is not valid. */
 export async function readText(request, maxBytes) {
   const chunks = [];
   let size = 0;
-  for await (const chunk of request.body ?? []) {
-    size += chunk.byteLength;
-    need(size <= maxBytes);
-    chunks.push(chunk);
+  try {
+    for await (const chunk of request.body ?? []) {
+      size += chunk.byteLength;
+      need(size <= maxBytes);
+      chunks.push(chunk);
+    }
+  } catch {
+    throw new SubmissionError('VALIDATION_FAILED');
   }
   const bytes = new Uint8Array(size);
   let at = 0;

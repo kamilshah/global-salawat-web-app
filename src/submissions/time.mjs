@@ -11,7 +11,8 @@ function localDate(instant, zone) {
 
 /**
  * history: [{ zone, effectiveFrom }] in any order. Before the first change the zone recorded at account creation applies.
- * isOpen(month): whether a month still takes submissions. WP2 owns that rule; until then every month is open.
+ * isOpen(month): whether a month still takes submissions. It must answer directly: a promise would count as open.
+ * WP2 owns that rule; until then every month is open.
  */
 export function attribute({ claimedAt, sentAt, now, creationZone, history, config, isOpen = () => true }) {
   const age = sentAt - claimedAt;
