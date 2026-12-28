@@ -227,13 +227,14 @@ test('Home puts Count Salawat under the artwork, and Count puts the tap button a
   assert.ok(a.text().indexOf('id="tap"') < a.text().indexOf('src="salawat-text.jpg"'));
 });
 
-test('Submit via WhatsApp submits the count and shares today’s total, not just the batch', () => {
-  const a = boot(); a.go('count'); a.act('tap'); a.act('tap'); a.act('whatsapp');
-  assert.equal(a.dlg.open, true);
-  assert.match(a.dlg.innerHTML, /My Salawat today: 135</);
-  assert.match(a.dlg.innerHTML, /nothing is sent to WhatsApp/);
+test('Share my count by WhatsApp shares today’s saved total and submits nothing', () => {
+  const a = boot(); a.go('count'); a.act('tap'); a.act('tap');
+  assert.match(a.text(), />Share my count by WhatsApp</);
+  a.act('whatsapp');
+  assert.match(a.dlg.innerHTML, /My Salawat today: 133</);
+  assert.match(a.dlg.innerHTML, /2 not submitted yet, so not included/);
   a.press('Close'); a.run();
-  assert.equal(waiting(a), '0');
+  assert.equal(waiting(a), '2');
 });
 
 test('today’s total can be shared with nothing left to submit', () => {
@@ -244,7 +245,7 @@ test('today’s total can be shared with nothing left to submit', () => {
 });
 
 test('offline, the shared total leaves out what is not saved, and says so', () => {
-  const a = boot(); a.net({ online: false }); a.go('count'); a.act('tap'); a.act('whatsapp');
+  const a = boot(); a.net({ online: false }); a.go('count'); a.act('tap'); a.act('submit'); a.act('whatsapp');
   assert.match(a.dlg.innerHTML, /My Salawat today: 133</);
   assert.match(a.dlg.innerHTML, /1 not saved yet, so not included/);
 });

@@ -138,7 +138,7 @@ Every screen has a header with the name **Global Salawat** and a small mark crop
 
 Only daily totals are shared, never a single batch. **Simulated: nothing is sent.**
 
-- Count, **Submit via WhatsApp**: submits any tapped count, then offers a message with the person's saved total for today.
+- Count, **Share my count by WhatsApp**: a message with the person's saved total for today. It submits nothing; a tapped count not yet submitted is left out, and the person is told.
 - Group page, **Share today's total on WhatsApp**: a message with the group's name and its total for today, all members together.
 
 Reading "the daily count for groups" as the group's combined total is the Builder's interpretation, to be confirmed. In a group of two, that total lets one member's count be worked out, and sharing takes it outside the group (G-053 boundaries to check).

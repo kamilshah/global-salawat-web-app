@@ -89,7 +89,7 @@
       '<div class="card draft"><p class="tally"><span class="muted">Not submitted</span> <span class="big">' + n(draftN) + '</span></p>' +
       '<label for="grp">Also count towards a group (optional)</label><select id="grp">' + options + '</select>' +
       '<button class="primary wide" data-act="submit"' + (draftN ? '>Submit ' + n(draftN) : ' disabled>Submit') + '</button>' +
-      '<button class="wide whatsapp" data-act="whatsapp"' + (draftN || M.today(s) ? '' : ' disabled') + '>Submit via WhatsApp</button>' +
+      '<button class="wide whatsapp" data-act="whatsapp"' + (M.today(s) ? '' : ' disabled') + '>Share my count by WhatsApp</button>' +
       '<p class="muted">Kept on this device until you submit it.</p><div class="row"><button data-act="untap"' + (open ? '' : ' disabled') + '>Remove one</button> ' + prop('D3') + ' ' + prop('D8') + '</div></div>' +
       '<div class="status"><div class="card"><p class="muted">Saved today</p><p class="big">' + n(M.today(s)) + '</p></div><div class="card"><p class="muted">Submitted, not saved</p><p class="big">' + n(p) + '</p><p class="muted">' + state + '</p></div></div>' +
       queueNotices() +
@@ -224,9 +224,8 @@
     untap() { M.removeTap(s); render(); say(M.draftUnits(s) + ' not submitted'); },
     // Simulated: no link is opened and nothing leaves the page. Only a total for today is shared.
     whatsapp() {
-      if (M.draftUnits(s)) { M.submit(s); M.sync(s); render(); scheduleSync(); }
-      const left = M.pendingUnits(s);
-      share('My Salawat today: ' + n(M.today(s)), left ? n(left) + ' not saved yet, so not included.' : '');
+      const unsent = M.draftUnits(s), waitingUnits = M.pendingUnits(s) - unsent;
+      share('My Salawat today: ' + n(M.today(s)), (unsent ? n(unsent) + ' not submitted yet, so not included. ' : '') + (waitingUnits ? n(waitingUnits) + ' not saved yet, so not included.' : ''));
     },
     whatsappinvite(b) {
       if (!online()) return;
