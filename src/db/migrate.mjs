@@ -22,9 +22,11 @@ export function readMigrations(dir) {
 
 /** Applies the migrations not yet applied and returns their names. Throws, changing nothing, if history differs. */
 export function migrate(db, migrations) {
+  if (typeof db.isTransaction !== 'boolean') throw new Error('Migrations need Node.js 22.16.0 or later');
   if (db.isTransaction) throw new Error('Migrations cannot run inside an open transaction');
   checkNames(migrations.map((m) => m.name));
   for (const { name, sql } of migrations) {
+    if (sql.includes('\0')) throw new Error(`${name}: NUL characters are not allowed`);
     if (controlsTransaction(sql)) throw new Error(`${name}: transaction control is not allowed in a migration`);
   }
 
@@ -44,6 +46,7 @@ function apply(db, { name, sql }) {
   db.exec('BEGIN IMMEDIATE');
   try {
     db.exec(sql);
+    if (!db.isTransaction) throw new Error('the migration ended its transaction, so it may be partly applied');
     db.prepare('INSERT INTO schema_migrations (name, sha256) VALUES (?, ?)').run(name, hash(sql));
     db.exec('COMMIT');
   } catch (error) {
@@ -63,7 +66,7 @@ function checkNames(names) {
 
 /** True if a statement would start or end a transaction. The BEGIN and END of a trigger body are allowed. */
 function controlsTransaction(sql) {
-  const bare = sql.replace(/'(?:[^']|'')*'|"(?:[^"]|"")*"|--[^\n]*|\/\*[\s\S]*?\*\//g, ' ');
+  const bare = sql.replace(/'(?:[^']|'')*'|"(?:[^"]|"")*"|`[^`]*`|\[[^\]]*\]|--[^\n]*|\/\*[\s\S]*?\*\//g, ' ');
   let inTrigger = false;
   for (const statement of bare.split(';').map((s) => s.trim())) {
     if (inTrigger) inTrigger = !/^END$/i.test(statement);

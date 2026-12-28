@@ -78,11 +78,31 @@ test('refuses to run when an applied migration is missing or was renamed', () =>
 });
 
 test('refuses transaction control inside a migration before applying anything', () => {
-  for (const line of ['COMMIT;', 'rollback;', 'BEGIN;', 'BEGIN IMMEDIATE;', 'SAVEPOINT s;', 'RELEASE s;', 'END;', 'END TRANSACTION;']) {
+  for (const line of ['COMMIT;', 'rollback;', 'BEGIN;', 'BEGIN IMMEDIATE;', 'SAVEPOINT s;', 'RELEASE s;', 'END;', 'END TRANSACTION;',
+    '/* note */ COMMIT;', '-- note\nCOMMIT;', 'SELECT 1 AS [x\'y]; COMMIT; SELECT 1 AS [x\'y];', 'SELECT 1 AS `x\'y`; COMMIT; SELECT 1 AS `x\'y`;']) {
     const db = open();
     assert.throws(() => migrate(db, [{ name: '0001_x.sql', sql: `CREATE TABLE x (n INTEGER); ${line} CREATE TABLE y (n INTEGER);` }]), /0001_x\.sql.*transaction/, line);
     assert.deepEqual(tables(db), [], line);
   }
+});
+
+test('refuses a NUL character, which would hide the SQL after it', () => {
+  const db = open();
+  assert.throws(() => migrate(db, [{ name: '0001_x.sql', sql: 'CREATE TABLE x (n INTEGER);\0 CREATE TABLE y (n INTEGER);' }]), /0001_x\.sql.*NUL/);
+  assert.deepEqual(tables(db), []);
+});
+
+test('refuses to run where the database cannot report an open transaction (Node before 22.16.0)', () => {
+  assert.throws(() => migrate({ exec: () => assert.fail('must not touch the database') }, [A]), /22\.16\.0/);
+});
+
+test('reports a migration that ended its own transaction instead of recording it', () => {
+  const db = open();
+  // Stands in for any wording the transaction check does not recognise.
+  const leaky = { get isTransaction() { return db.isTransaction; }, prepare: (sql) => db.prepare(sql),
+    exec: (sql) => db.exec(sql === A.sql ? `${sql} COMMIT;` : sql) };
+  assert.throws(() => migrate(leaky, [A]), /0001_a\.sql.*ended its transaction/);
+  assert.equal(count(db, 'schema_migrations'), 0);
 });
 
 test('allows trigger bodies and text that only look like transaction control', () => {

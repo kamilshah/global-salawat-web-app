@@ -36,7 +36,7 @@ Everything about the application. In particular, known gaps reported in [issue 2
 
 ## Run it locally
 
-You need Node.js 22.13 or later (see `.nvmrc`). The scripts and tests need no packages.
+You need Node.js 22.16 or later (see `.nvmrc`). The scripts and tests need no packages.
 
 ```bash
 git clone https://github.com/kamilshah/global-salawat-web-app
