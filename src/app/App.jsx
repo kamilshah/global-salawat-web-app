@@ -3,17 +3,21 @@ import mark from '../../design/prototype/salawat-mark.jpg';
 import { readSession } from './api.mjs';
 import { Count } from './Count.jsx';
 import { Button, focusHeading } from './controls.jsx';
+import { Day, History } from './History.jsx';
 import { Home } from './Home.jsx';
+import { dayName } from './days.mjs';
+import { useCorrections } from './useCorrections.mjs';
 import { useCounter } from './useCounter.mjs';
 import { useScreen } from './useScreen.mjs';
 import { useTotals } from './useTotals.mjs';
 
-const Unbuilt = () => <p>This screen is still being built.</p>;
 const SCREENS = {
   home: { title: 'Home', Screen: Home },
   count: { title: 'Count', Screen: Count },
-  history: { title: 'History', Screen: Unbuilt },
+  history: { title: 'History', Screen: History },
 };
+/** The days are under History: they have a date in their address and no place of their own in the navigation. */
+const titleOf = ({ name, date }) => (date ? dayName(date) : SCREENS[name].title);
 
 export function App() {
   const [session, setSession] = useState({ state: 'loading' });
@@ -42,18 +46,20 @@ export function App() {
 }
 
 function SignedIn({ person }) {
-  const { name, heading } = useScreen(SCREENS);
+  const { screen, heading } = useScreen(SCREENS, titleOf);
+  const { name, date } = screen;
   const totals = useTotals(person.zone);
   const device = useCounter(person, totals.read);
-  const { title, Screen } = SCREENS[name];
+  const corrections = useCorrections(person.account, totals.read);
+  const Screen = date ? Day : SCREENS[name].Screen;
   return (
     <div className="shell">
       <nav aria-label="Main">
-        {Object.entries(SCREENS).map(([key, screen]) => <a key={key} href={`#${key}`} aria-current={key === name ? 'page' : undefined}>{screen.title}</a>)}
+        {Object.entries(SCREENS).map(([key, { title }]) => <a key={key} href={`#${key}`} aria-current={key === name ? 'page' : undefined}>{title}</a>)}
       </nav>
       <main>
-        <h1 ref={heading} tabIndex={-1}>{title}</h1>
-        <Screen person={person} totals={totals} device={device} />
+        <h1 ref={heading} tabIndex={-1}>{titleOf(screen)}</h1>
+        <Screen key={date} date={date} person={person} totals={totals} device={device} corrections={corrections} />
       </main>
     </div>
   );
