@@ -1,0 +1,60 @@
+// Reads the SQLite tables into the snapshot that the reconciliation checker (tests/synthetic/lib/invariants.mjs, #40)
+// understands, and adds the checks this schema needs. It recomputes everything from rows and repairs nothing.
+import { check } from '../../synthetic/lib/invariants.mjs';
+import { dump } from '../../db/lib/database.mjs';
+
+const sum = (rows, of) => rows.reduce((total, row) => total + of(row), 0);
+const opOf = (row) => `${row.account_id}|${row.op_id}`;
+
+/**
+ * An op may be counted again once its key has expired (#83 Q-1), so I4 "unique (account, op)" is read among live keys.
+ * The checker compares op ids across the whole ledger, so a later acceptance gets its number added here, and drift()
+ * checks separately that the two were never live together.
+ */
+export function snapshot(sqlite) {
+  const { ledger, account_counters, global_counter: [global], month_totals } = dump(sqlite);
+  const times = new Map();
+  const acceptance = (row) => { const n = (times.get(opOf(row)) ?? 0) + 1; times.set(opOf(row), n); return n; };
+  return {
+    accounts: Object.fromEntries(account_counters.map((a) => [a.account_id, { id: a.account_id, lifetime: a.lifetime_units, folded: 0 }])),
+    groups: {},
+    global: { gross: global.gross_added_units, corrected: global.corrected_units },
+    months: Object.fromEntries(month_totals.map((m) => [m.attributed_month, {
+      state: 'OPEN', accepted: m.accepted_units, live: m.live_units, aggregate: 0, pool: 0, acceptedRows: m.accepted_rows, liveRows: m.live_rows, aggregateRows: 0, poolRows: 0,
+    }])),
+    ledger: ledger.map((r) => ({ id: r.id, accountId: r.account_id, opId: `${r.op_id}#${acceptance(r)}`, kind: r.kind, units: r.units, groupId: r.group_id, month: r.attributed_month, corrects: r.corrected_submission_id })),
+    chunks: [], published: 0, basis: null,
+  };
+}
+
+/** Every disagreement found, as { id, counter, detail }. Empty means the totals are right. */
+export function drift(sqlite, { now, retention, prev = null }) {
+  const found = check(snapshot(sqlite), { prev });
+  const add = (id, counter, detail) => found.push({ id, counter, detail });
+  const { ledger, operation_keys: keys, account_counters, global_counter: [global], month_totals } = dump(sqlite);
+
+  // I3, gross and corrected parts, from the rows
+  for (const m of month_totals) {
+    const rows = ledger.filter((r) => r.attributed_month === m.attributed_month);
+    if (m.gross_units !== sum(rows, (r) => Math.max(r.units, 0)) || m.corrected_units !== sum(rows, (r) => Math.max(-r.units, 0))) add('I3', `month:${m.attributed_month}`, 'gross or corrected disagrees with the rows');
+  }
+  if (global.gross_added_units !== sum(month_totals, (m) => m.gross_units) || global.corrected_units !== sum(month_totals, (m) => m.corrected_units)) add('I3', 'global', 'gross or corrected disagrees with the months');
+
+  // I4 among live keys: no two rows of one op were live together, and each live row has exactly its own key
+  for (const [i, row] of ledger.entries()) {
+    const until = row.accepted_at + retention;
+    if (ledger.slice(i + 1).some((r) => opOf(r) === opOf(row) && r.accepted_at < until)) add('I4', `row:${row.id}`, 'counted again while its key was live');
+    if (now < until && !keys.some((k) => k.submission_id === row.id)) add('I4', `row:${row.id}`, 'live row without a key');
+  }
+  for (const key of keys) {
+    const row = ledger.find((r) => r.id === key.submission_id);
+    const same = row && ['account_id', 'op_id', 'public_id', 'accepted_at', 'attributed_local_date', 'attributed_month', 'late_attribution'].every((c) => row[c] === key[c]);
+    if (!same || key.expires_at !== key.accepted_at + retention) add('I4', `key:${opOf(key)}`, 'key disagrees with its row');
+  }
+
+  for (const a of account_counters) {
+    const latest = ledger.filter((r) => r.account_id === a.account_id && r.kind === 'ADD').reduce((t, r) => Math.max(t ?? r.accepted_at, r.accepted_at), null);
+    if (a.last_accepted_at !== latest) add('LAST', `account:${a.account_id}`, 'last accepted time disagrees with the rows');
+  }
+  return found;
+}
