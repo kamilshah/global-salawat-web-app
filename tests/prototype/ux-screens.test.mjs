@@ -173,3 +173,29 @@ test('light and dark can be chosen, or left to the device', () => {
   a.change('theme', 'light'); assert.equal(root.theme, 'light');
   a.change('theme', ''); assert.equal(root.theme, undefined);
 });
+
+const selected = (a) => (a.text().match(/<option value="(\w+)" selected>/) || [])[1] || '';
+
+test('the group page links to Count with that group selected', () => {
+  const a = boot(); a.go('group.g2');
+  assert.match(a.text(), /href="#count\.g2">Count for this group</);
+  a.go('count.g2');
+  assert.match(a.text(), /<h1>Count<\/h1>/);
+  assert.equal(selected(a), 'g2');
+});
+
+test('after arriving from a group, the person can still change the choice', () => {
+  const a = boot(); a.go('count.g2'); a.change('grp', ''); a.act('tap');
+  assert.equal(selected(a), '');
+});
+
+test('a link to an unread group asks for the notice first, and a link to a group you are not in selects nothing', () => {
+  const a = boot(); a.go('create'); a.set('#gn', 'Demo New'); a.act('create'); a.run(); a.dlg.close();
+  a.go('count.c3');
+  assert.equal(a.dlg.open, true);
+  assert.equal(selected(a), '');
+  a.press('I understand');
+  assert.equal(selected(a), 'c3');
+  a.go('count.nope');
+  assert.equal(selected(a), '');
+});

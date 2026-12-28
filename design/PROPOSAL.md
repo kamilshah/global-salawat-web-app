@@ -125,3 +125,7 @@ The Owner supplied the artwork and asked for it to be used, with its colours, in
 - The English meaning in the artwork is repeated as the image's text description.
 - Colours come from the artwork: cream, green, gold and brown. Appearance follows the device unless the person chooses Light or Dark; the prototype does not remember the choice.
 - Before the product is built: supply the Arabic as approved text as well, so it can be resized and read aloud; confirm the right to use the artwork; decide whether to keep a transliteration.
+
+## Owner change request: count from a group (2026-12-28)
+
+The group page has **Count for this group**, which opens Count with that group selected (`#count.<group>`). The choice can still be changed there. If the group notice has not been accepted, it is shown first.

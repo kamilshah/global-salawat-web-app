@@ -118,9 +118,10 @@
     const rows = g.others.concat(s.entries.filter((e) => e.groupId === id && e.units).map((e) => ({ who: 'You', day: e.day, units: e.units }))).sort((a, b) => b.day - a.day);
     return '<p><a href="#groups">‹ Groups</a></p><h1>' + esc(g.name) + '</h1>' + unread + '<section class="card"><h2>Group total</h2><p class="big">' + n(g.total) + '</p><p class="muted">Contributions to this group only. Your personal total is separate.</p></section>' +
       '<div class="note">Members see each other’s display names and contributions to this group (number and date). They don’t see lifetime totals or other groups. Nothing about one person is public. ' + draft + '</div>' +
+      '<a class="btn primary wide" href="#count.' + id + '">Count for this group</a>' +
       '<h2>This month’s contributions</h2><ul class="list">' + (rows.length ? rows.map((r) => '<li><span>' + esc(r.who) + '<br><span class="muted">' + day(r.day) + '</span></span><strong>' + n(r.units) + '</strong></li>').join('') : '<li>None yet this month.</li>') + '</ul>' +
       '<h2>Members</h2><ul class="list">' + g.members.map((m) => '<li>' + esc(label(g, m)) + '</li>').join('') + '</ul><p class="muted">Listed A to Z, newest contributions first ' + prop('D7') + '</p>' +
-      '<div class="row">' + (g.canInvite ? '<a class="btn primary" href="#manage.' + id + '">' + (g.role === 'owner' ? 'Manage group' : 'Invite') + '</a>' : '') + '<a class="btn" href="#report.' + id + '">Report a concern</a><button class="danger" data-act="leave" data-id="' + id + '">Leave group</button></div>';
+      '<div class="row">' + (g.canInvite ? '<a class="btn" href="#manage.' + id + '">' + (g.role === 'owner' ? 'Manage group' : 'Invite') + '</a>' : '') + '<a class="btn" href="#report.' + id + '">Report a concern</a><button class="danger" data-act="leave" data-id="' + id + '">Leave group</button></div>';
   };
   const label = (g, m) => m + ((g.coOwners || []).includes(m) ? ' (owner)' : '') + ((g.inviters || []).includes(m) ? ' (can invite)' : '');
   views.manage = (id) => {
@@ -339,6 +340,16 @@
   });
   $('#demo-open').addEventListener('click', demo);
   $('#skip').addEventListener('click', (e) => { e.preventDefault(); main.focus(); });
-  window.addEventListener('hashchange', () => { ui.error = ''; render(true); });
-  render();
+  // A link such as #count.g1 chooses that group once, on arrival, so it can still be changed afterwards.
+  function arriveFromGroup() {
+    const [r, id] = route();
+    if (r !== 'count' || !id || !ui.signedIn || ui.deletion) return;
+    ui.notice = '';
+    if (M.selectGroup(s, id)) return render();
+    M.selectGroup(s, null); render();
+    const g = M.groupById(s, id);
+    if (g && g.member) notice(id, () => { M.selectGroup(s, id); render(); });
+  }
+  window.addEventListener('hashchange', () => { ui.error = ''; render(true); arriveFromGroup(); });
+  render(); arriveFromGroup();
 })();
