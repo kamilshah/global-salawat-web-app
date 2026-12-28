@@ -40,6 +40,9 @@ const GROUPS = [
     ['files asked for again', "response.headers.set('cache-control', 'private, no-cache')", '0', POLICY],
     ['a fault without words', ".catch(() => refuse('INTERNAL')(request))", '', FAULT],
   ]],
+  ['src/site/worker.mjs', [
+    ['a limiter that is not there', 'return (await limiter.limit({ key })).success;', 'return limiter.limit({ key }).then((r) => r.success);', 'a limiter that fails'],
+  ]],
   ['src/site/made-up-google.mjs', [
     ['what the app must send', 'if (!right) return null;', '', STRICT],
     ['a sealed code', "await open(secret, 'code', fields.get('code'))", "fields.get('code').split('.')[0]", USED],

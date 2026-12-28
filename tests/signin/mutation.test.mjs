@@ -78,7 +78,8 @@ const GROUPS = [
   ]],
   ['limits', 'src/signin/handler.mjs', [
     ['the limit on counting', "need(await limits.account(who.accountId), 'TOO_MANY');", '', LIMITED],
-    ['the limit on the rest', "if (session) need(await limits.account(session.id), 'TOO_MANY');", '', LIMITED],
+    ['the limit on deleting', "need(await limits.account(id), 'TOO_MANY');", '', LIMITED],
+    ['no limit on signing out', 'if (session) await db.batch(', "if (session) need(await limits.account(session.id), 'TOO_MANY');\n    if (session) await db.batch(", 'signing out is never limited'],
     ['the limit on signing in', "if (!await limits.signIn(request)) throw new NotSignedIn('busy');", '', 'starting to sign in is counted'],
   ]],
   ['signin', 'src/signin/cookies.mjs', [

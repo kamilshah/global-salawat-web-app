@@ -118,6 +118,12 @@ test('Signing in', { skip: binary ? false : 'no Chrome or Chromium on this machi
       await p.shows('can’t be reached');
       assert.equal(s.count()[4], 1);
       await p.offline(false);
+      await p.meet('/v1/*', { status: 401, body: { code: 'LOCKED' } });
+      await p.click('button', 'I am under 18');
+      await p.shows('This site has locked.');
+      await p.shows('can’t be reached');
+      await p.find('heading', 'Before you start');
+      await p.meet('', null);
       await p.click('button', 'I am under 18');
       await p.find('heading', 'You can’t sign up');
       assert.equal(await p.focus(), 'You can’t sign up');
