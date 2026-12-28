@@ -131,7 +131,7 @@
   views.manage = (id) => {
     const g = M.groupById(s, id);
     if (!g || !g.member || !(g.role === 'owner' || g.canInvite)) return views.groups();
-    const invite = '<section class="card"><h2>Invitation link</h2><label for="exp">Expires</label><select id="exp"><option>No expiry</option><option>After a period you choose [TBD]</option></select><div class="row"><button class="primary" data-act="invite">Create invitation link</button><button data-act="revoke">Revoke links</button></div><p class="muted">Anyone with a working link who signs in can join.</p></section>';
+    const invite = '<section class="card"><h2>Invitation link</h2><label for="exp">Expires</label><select id="exp"><option>No expiry</option><option>After a period you choose [TBD]</option></select><div class="row"><button class="primary" data-act="invite">Create invitation link</button><button data-act="whatsappinvite" data-id="' + id + '">Invite by WhatsApp</button><button data-act="revoke">Revoke links</button></div><p class="muted">Anyone with a working link who signs in can join.</p></section>';
     if (g.role !== 'owner') return '<p><a href="#group.' + id + '">‹ ' + esc(g.name) + '</a></p><h1>Invite</h1>' + invite;
     return '<p><a href="#group.' + id + '">‹ ' + esc(g.name) + '</a></p><h1>Manage group</h1>' + invite +
       '<section class="card"><h2>Members</h2><ul class="list">' + g.members.filter((m) => !m.startsWith('You')).map((m) => '<li><span>' + esc(label(g, m)) + '</span><button data-act="member" data-id="' + id + '" data-m="' + esc(m) + '">Options<span class="sr"> for ' + esc(m) + '</span></button></li>').join('') + '</ul><p class="muted">Owners can’t change or delete anyone’s contributions.</p></section>' +
@@ -227,6 +227,10 @@
       if (M.draftUnits(s)) { M.submit(s); M.sync(s); render(); scheduleSync(); }
       const left = M.pendingUnits(s);
       share('My Salawat today: ' + n(M.today(s)), left ? n(left) + ' not saved yet, so not included.' : '');
+    },
+    whatsappinvite(b) {
+      if (!online()) return;
+      share('Join my group ' + esc(M.groupById(s, b.dataset.id).name) + ' on Global Salawat: demo-invite-link', 'The link is not real. Anyone it is forwarded to could join until you revoke it.');
     },
     whatsappgroup(b) {
       const g = M.groupById(s, b.dataset.id);

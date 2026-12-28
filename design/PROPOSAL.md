@@ -144,3 +144,7 @@ Only daily totals are shared, never a single batch. **Simulated: nothing is sent
 Reading "the daily count for groups" as the group's combined total is the Builder's interpretation, to be confirmed. In a group of two, that total lets one member's count be worked out, and sharing takes it outside the group (G-053 boundaries to check).
 
 Before the product is built, sharing to WhatsApp needs a decision: it is an outside service, and it tells that service and the recipients about a person's recitation (AGENTS rule 8).
+
+## Owner change request: invite by WhatsApp (2026-12-28)
+
+The invitation card has **Invite by WhatsApp**, offered to those who may invite. It previews a message with the group's name and the invitation link. **Simulated: nothing is sent and the link is not real.** A forwarded message lets others join until the link is revoked, so link expiry (#42, G-052) matters more.

@@ -256,3 +256,18 @@ test('a group page shares only that group’s total for today', () => {
   assert.match(a.dlg.innerHTML, /Demo Family Circle, Salawat today: 600</);
   assert.doesNotMatch(a.dlg.innerHTML, /My Salawat|Demo Member/);
 });
+
+test('an owner can preview a WhatsApp invitation, without anything being sent', () => {
+  const a = boot(); a.go('manage.g2');
+  assert.match(a.text(), /data-act="whatsappinvite" data-id="g2">Invite by WhatsApp</);
+  a.act('whatsappinvite', { id: 'g2' });
+  assert.match(a.dlg.innerHTML, /Join my group Demo Study Group on Global Salawat: demo-invite-link/);
+  assert.match(a.dlg.innerHTML, /nothing is sent to WhatsApp/);
+});
+
+test('a WhatsApp invitation needs a connection, and someone who cannot invite has no button', () => {
+  const a = boot(); a.net({ online: false }); a.go('manage.g2'); a.act('whatsappinvite', { id: 'g2' });
+  assert.match(a.dlg.innerHTML, /need to be online/);
+  const b = boot(); b.go('group.g1');
+  assert.doesNotMatch(b.text(), /whatsappinvite|#manage\.g1/);
+});
