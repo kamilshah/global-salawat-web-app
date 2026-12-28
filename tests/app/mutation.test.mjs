@@ -49,7 +49,7 @@ const GROUPS = [
     ]],
     ['home', 'src/app/api.mjs', [
       ['the shape of the totals', 'if (!right) throw new Error(\'not totals\')', 'if (false) throw 0', 'totals with a wrong shape'],
-      ['no endless wait', 'signal: AbortSignal.timeout(PATIENCE)', '', 'an answer that never comes'],
+      ['no endless wait', 'headers, signal: AbortSignal.timeout(PATIENCE)', 'headers', 'an answer that never comes'],
       ['nobody signed in', "if (response.status === 401 && session.code === 'UNAUTHENTICATED') return null;", '', 'the made-up Google'],
     ]],
     ['home', 'src/app/Home.jsx', [['today is that of the server', 'd.date === today', 'd.date === new Date().toISOString().slice(0, 10)', 'a device clock that is']]],
@@ -214,6 +214,7 @@ const GROUPS = [
       ['only a real number', ' || !(total === null || isCount(total))', '', 'an answer that does not come'],
       ['only the answer of the server', '!response.ok || !(total', '!(total', 'an answer that does not come'],
       ['nobody is named', "credentials: 'omit', ", '', 'it is asked for without'],
+      ['no endless wait', "credentials: 'omit', signal: AbortSignal.timeout(PATIENCE)", "credentials: 'omit'", 'an answer that never comes'],
     ]],
     ['deleting', 'src/app/api.mjs', [['only the server says that nobody is signed in', "response.status === 401 && session.code === 'UNAUTHENTICATED'", 'response.status === 401 || response.status === 404', 'an answer that does not come']]],
     ['deleting', 'src/app/App.jsx', [['an old tab forgets only its own', ' && lastAccount() === account', '', 'an old tab']]],

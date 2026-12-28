@@ -105,6 +105,15 @@ test('The shared total', { skip: binary ? false : 'no Chrome or Chromium on this
       await one.count(2, 7);
     }),
 
+    page('an answer that never comes counts as failed after a while', async (p) => {
+      await p.evaluate(`{ const wait = AbortSignal.timeout.bind(AbortSignal); AbortSignal.timeout = (ms) => wait(ms / 20);
+        globalThis.fetch = (_, more) => new Promise((_, no) => { more.signal?.addEventListener('abort', () => no(more.signal.reason)); }); location.hash = 'signin'; }`);
+      await p.find('heading', 'Sign in');
+      await p.evaluate("location.hash = 'welcome'");
+      await p.says('Loading the public total');
+      await p.says(FAILED);
+    }),
+
     page('it is asked for without saying who asks, and only when a screen opens', async (p, s) => {
       const one = await s.person('Made-up person 1', 5);
       const asked = () => one.asked.filter((url) => url.endsWith(TOTAL)).length;
