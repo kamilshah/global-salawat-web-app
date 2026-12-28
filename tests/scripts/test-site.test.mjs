@@ -15,7 +15,7 @@ const [ID, OTHER] = ['11111111-1111-4111-8111-111111111111', '22222222-2222-4222
 const both = () => [{ name: MAIN, uuid: ID, jurisdiction: 'eu' }, { name: JOURNAL, uuid: OTHER, jurisdiction: 'eu' }];
 
 /** A made-up Cloudflare account with these databases, and the site as it answers once it is online. */
-function cloudflare(t, { databases = [], site = {}, previews = false, address = 'made-up-place', failing = '' } = {}) {
+function cloudflare(t, { databases = [], workers = [], site = {}, previews = false, address = 'made-up-place', failing = '' } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'online-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   mkdirSync(join(root, 'src/site'), { recursive: true });
@@ -28,6 +28,7 @@ function cloudflare(t, { databases = [], site = {}, previews = false, address = 
     if (path === '/d1/database') { done.push(['create', body.name, body.jurisdiction]); databases.push({ name: body.name, uuid: databases.length ? OTHER : ID, jurisdiction: body.jurisdiction }); return databases.at(-1); }
     if (path.includes('/time_travel/restore?')) { done.push(['restore', path.split('/')[3], path.split('?')[1]]); return { previous_bookmark: 'made-up-bookmark' }; }
     if (path.startsWith('/d1/database/')) return databases.find((d) => path.endsWith(d.uuid));
+    if (path === '/workers/workers') return workers.map((name) => ({ id: 'x', name }));
     if (path === '/workers/subdomain') return { subdomain: address };
     if (path === '/workers/scripts/salawat-private-test/subdomain') return { enabled: true, previews_enabled: previews };
     throw new Error(path);
@@ -86,6 +87,17 @@ test('with any other database in the account, or only one of its own, it stops b
     await assert.rejects(c.start('open'), why);
     assert.deepEqual(c.done.slice(0), []);
   }
+});
+
+test('with any Worker in the account but its own, it stops before it changes anything, and does not say which', async (t) => {
+  for (const workers of [['made-up-worker'], ['salawat-private-test', 'made-up-worker'], ['salawat-private-test-main']]) {
+    for (const what of ['open', 'closed', 'restore']) {
+      const c = cloudflare(t, { databases: both(), workers });
+      await assert.rejects(c.start(what, { time: '2027-01-31T10:00:00Z' }), (error) => /another Worker/.test(error.message) && !error.message.includes('made-up'));
+      assert.deepEqual([c.done.slice(0), c.lines], [[], []]);
+    }
+  }
+  await cloudflare(t, { databases: both(), workers: ['salawat-private-test'] }).start('open');
 });
 
 test('a restore first closes the site, touches only the main database, and leaves the site closed', async (t) => {

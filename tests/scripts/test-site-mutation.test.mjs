@@ -10,9 +10,11 @@ import { fileURLToPath } from 'node:url';
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const COPIED = ['package.json', 'scripts/private-site.mjs', '.github/workflows/test-site.yml', 'src/site/wrangler.jsonc', 'tests/scripts/test-site.test.mjs'];
 const [STOPS, RESTORE, TIME, PLAIN, FAILURE, SHOWN, FIRST, START, KEY] = ['with any other database', 'a restore first closes', 'a restore needs a time', 'without the key', 'a site that lets somebody in', 'neither the address', 'the first time it makes', 'the workflow starts only by hand', 'the key is given to one step'];
+const WORKER = 'with any Worker in the account but its own';
 const [SCRIPT, WORKFLOW] = ['scripts/private-site.mjs', '.github/workflows/test-site.yml'];
 const REMOVALS = [
   [SCRIPT, 'another database', 'if (there.length !== own.filter(Boolean).length) throw', 'if (false) throw', STOPS],
+  [SCRIPT, 'another Worker', '.some((w) => w.name !== NAME)) throw', '.some(() => false)) throw', WORKER],
   [SCRIPT, 'half of its databases', 'if (there.length === 1) throw', 'if (false) throw', STOPS],
   [SCRIPT, 'in the EU', "jurisdiction !== 'eu') throw", 'jurisdiction === 0) throw', STOPS],
   [SCRIPT, 'made in the EU', "{ name, jurisdiction: 'eu' }", '{ name }', FIRST],

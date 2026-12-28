@@ -37,7 +37,9 @@ export async function testSite({ what, time = '', env, root, ask, run, tell, wai
     return result;
   }
 
-  // First of all, before anything is changed: this key can change every database of the account, so nothing else may be there.
+  // First of all, before anything is changed: this key can change every Worker and every database of the account, so nothing else
+  // may be there. The first page of the Workers is enough, as one other is.
+  if ((await api('/workers/workers')).some((w) => w.name !== NAME)) throw new Error('there is another Worker in this Cloudflare account, and this key could change it. Nothing was changed. See docs/engineering/TEST-SITE.md');
   const there = await api('/d1/database?per_page=100');
   const own = [MAIN, JOURNAL].map((name) => there.find((d) => d.name === name));
   if (there.length !== own.filter(Boolean).length) throw new Error('there is another database in this Cloudflare account, and this key could change it. Nothing was changed. See docs/engineering/TEST-SITE.md');
