@@ -78,7 +78,6 @@ export function createSignIn({ db, clock, google, deletion, origin, settings, lo
   async function namedSession(request) {
     const session = await findSession(request, clock());
     need(session === null || names(request, session), 'UNAUTHENTICATED');
-    if (session) need(await limits.account(session.id), 'TOO_MANY');
     return session;
   }
 
@@ -203,6 +202,7 @@ export function createSignIn({ db, clock, google, deletion, origin, settings, lo
     return { status: 200, outcome: renew ? 'RENEWED' : 'SIGNED_IN', body: { ...about, account: session.ref, zone: session.zone }, cookies: renew ? [sessionCookie(session.token)] : [] };
   });
 
+  // Signing out is never limited: it only takes sessions away, and somebody else may use the device next.
   const signOut = change('sign-out', async (request) => {
     const session = await namedSession(request);
     if (session) await db.batch([['DELETE FROM sessions WHERE token_hash = ?', session.hash]]);
@@ -218,6 +218,7 @@ export function createSignIn({ db, clock, google, deletion, origin, settings, lo
   // Whoever holds an open session can do this. The first step can't be taken back; the rest is gone on with if it stops here.
   const deleteAccount = change('delete-account', async (request) => {
     const { id } = await namedSession(request) ?? await refuseSignedOut(request);
+    need(await limits.account(id), 'TOO_MANY');
     await deletion.begin(id);
     need(await deletion.tryToGoOn(id) === 'DELETED', 'ACCOUNT_DELETING');
     return { status: 200, outcome: 'DELETED', body: {}, cookies: [dropCookie('session')] };
