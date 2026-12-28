@@ -1,0 +1,71 @@
+// The sign-in routes on a local SQLite database with the made-up Google, and people with browsers that keep cookies. Not
+// Cloudflare D1, and not the real Google. Synthetic data only.
+import { DatabaseSync } from 'node:sqlite';
+import { localDatabase } from '../../../src/db/local.mjs';
+import { migrate } from '../../../src/db/migrate.mjs';
+import { CLIENT, startMadeUpGoogle } from '../../../src/local/made-up-google.mjs';
+import { createGoogle } from '../../../src/signin/google.mjs';
+import { createSignIn } from '../../../src/signin/handler.mjs';
+import { MIGRATIONS } from '../../db/lib/database.mjs';
+
+export const NOW = Date.now(); // the ID token is checked against the clock of the machine
+export const MINUTE = 60_000;
+export const DAY = 24 * 60 * MINUTE;
+export const ORIGIN = 'https://example.com';
+export const TEST_SETTINGS = { SIGN_IN_LASTS: 10 * MINUTE, SIGN_UP_LASTS: 15 * MINUTE, TERMS_VERSION: 'made-up-1', MAX_BODY_BYTES: 1000 };
+const TABLES = ['accounts', 'sign_in_identities', 'adult_confirmations', 'sessions', 'started_sign_ups'];
+
+export function openDatabase(path = ':memory:') {
+  const sqlite = new DatabaseSync(path);
+  sqlite.exec('PRAGMA busy_timeout = 0');
+  migrate(sqlite, MIGRATIONS);
+  return sqlite;
+}
+
+export async function service(t, { sqlite = openDatabase(), wrap = (db) => db, google, settings = {}, ...more } = {}) {
+  const clock = { now: NOW };
+  const logs = [];
+  const madeUp = await startMadeUpGoogle({ redirectUri: `${ORIGIN}/v1/sign-in/return` });
+  t.after(madeUp.close);
+  const { routes, principal } = createSignIn({
+    db: wrap(localDatabase(sqlite)), clock: () => clock.now, origin: ORIGIN, log: (entry) => logs.push(entry), settings: { ...TEST_SETTINGS, ...settings },
+    google: google === undefined ? createGoogle({ ...CLIENT, redirectUri: `${ORIGIN}/v1/sign-in/return`, madeUp: madeUp.url }) : google,
+    about: { test: true }, ...more,
+  });
+  const rows = () => Object.fromEntries(TABLES.map((name) => [name, sqlite.prepare(`SELECT * FROM ${name} ORDER BY 1`).all().map((r) => ({ ...r }))]));
+
+  /** Somebody's browser: it keeps cookies as a browser does, as long as they last. */
+  function browser() {
+    const jar = new Map();
+    const cookies = () => [...jar].filter(([, c]) => c.until > clock.now).map(([name, c]) => `${name}=${c.value}`).join('; ');
+    async function ask(route, { headers = {}, body, query = '' } = {}) {
+      const [method, path] = route.split(' ');
+      const all = new Headers({ cookie: cookies(), ...(method === 'POST' && { origin: ORIGIN, 'content-type': 'application/json' }) });
+      for (const [name, value] of Object.entries(headers)) if (value === null) all.delete(name); else all.set(name, value);
+      const response = await routes[route](new Request(`${ORIGIN}${path}${query}`, { method, headers: all, ...(method === 'POST' && { body: typeof body === 'string' ? body : JSON.stringify(body ?? {}) }) }));
+      const set = response.headers.getSetCookie();
+      for (const line of set) {
+        const [, name, value, seconds] = /^([^=]+)=([^;]*); Path=\/; Secure; HttpOnly; SameSite=Lax; Max-Age=(\d+)$/.exec(line);
+        jar.set(name, { value, until: clock.now + Number(seconds) * 1000 });
+      }
+      const text = await response.text();
+      return { status: response.status, to: response.headers.get('location'), set, text, body: text ? JSON.parse(text) : null, headers: response.headers };
+    }
+    /** Presses Sign in and gives the links on the page of Google, as addresses back to the app: { 'Made-up person 1', ..., Cancel }. */
+    async function atGoogle() {
+      const { to } = await ask('GET /v1/sign-in');
+      const page = await (await fetch(to)).text();
+      return Object.fromEntries([...page.matchAll(/<a href="([^"]+)">([^<]+)</g)].map(([, href, name]) => [name, new URL(href.replaceAll('&amp;', '&')).search]));
+    }
+    const comeBack = (query) => ask('GET /v1/sign-in/return', { query });
+    const choose = async (n) => comeBack((await atGoogle())[`Made-up person ${n}`]);
+    const agree = (body = { adult: true, zone: 'Europe/London' }) => ask('POST /v1/sign-up', { body });
+    /** All of it: a person who is new or known ends up signed in. Gives what the app is told of them. */
+    async function signIn(n = 1) {
+      if ((await choose(n)).to === '/#confirm') await agree();
+      return (await ask('GET /v1/session')).body;
+    }
+    return { jar, cookies, ask, atGoogle, comeBack, choose, agree, signIn, principal: () => principal(new Request(ORIGIN, { headers: { cookie: cookies() } })) };
+  }
+  return { sqlite, clock, logs, madeUp, routes, rows, browser };
+}

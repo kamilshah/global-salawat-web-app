@@ -13,6 +13,7 @@
     "check": "npm test && npm run docs:check && npm run privacy:scan"
   },
   "dependencies": {
+    "oauth4webapi": "3.8.9",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
