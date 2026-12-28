@@ -27,6 +27,18 @@ test('For everybody', { skip: binary ? false : 'no Chrome or Chromium on this ma
     /** The attempt under way has ended without an answer, so that what is set next is met by the next one. */
     p.unanswered = () => until(async () => (await p.tree()).some((n) => n.role === 'button' && n.name === 'Check again' && !n.disabled), 'the attempt to end');
     p.back = async () => { await p.lookAway(); await p.lookBack(); };
+    /**
+     * Time passes for the server and the device. Within a second the app sees by itself that the clock went on, and reads its
+     * numbers again. A click at that moment can hit a list that is just being taken away, so this waits until it has happened.
+     */
+    p.pass = async (ms) => {
+      const reads = () => p.asked.filter((url) => url.endsWith('/v1/me/totals')).length;
+      const before = reads();
+      s.clock.now += ms;
+      await p.moveClock(ms);
+      await until(() => reads() > before, 'the app to see that time has passed');
+      await p.back();
+    };
     /** Presses Tab until the focus is on the control with this name. Each stop on the way must be seen. */
     p.tabTo = async (name, more = {}) => {
       for (let i = 0; i < 40; i += 1) {
@@ -54,9 +66,7 @@ test('For everybody', { skip: binary ? false : 'no Chrome or Chromium on this ma
     await p.click('button', TAP);
     await p.shows('Submit 1');
     await look('Count with a wrong number');
-    await p.moveClock(13 * HOUR);
-    s.clock.now += 13 * HOUR;
-    await p.back();
+    await p.pass(13 * HOUR);
     await p.shows('Submit it soon');
     await look('Count with a reminder');
     await p.go('home', '1 not submitted.');
@@ -250,7 +260,6 @@ test('For everybody', { skip: binary ? false : 'no Chrome or Chromium on this ma
           await until(async () => (await p.evaluate("[...document.querySelectorAll('main .units')].reduce((sum, e) => sum + Number(e.textContent), 0)")) === units, `the entries of ${date} to add up to ${units}`);
         }
       };
-      const pass = async (ms) => { s.clock.now += ms; await p.moveClock(ms); await p.back(); };
       const correct = async (date, units, press = async () => {}) => {
         await p.go(`day/${date}`, 'saved at');
         await p.click('button', /^Correct the entry of/);
@@ -295,7 +304,7 @@ test('For everybody', { skip: binary ? false : 'no Chrome or Chromium on this ma
       await p.go('count', 'Not submitted');
       await p.click('button', TAP, { times: 3 });
       await p.shows('Submit 3');
-      await pass(14 * HOUR + 60_000); // one minute after midnight
+      await p.pass(14 * HOUR + 60_000); // one minute after midnight
       await p.shows(/Saved today\s+0\s/);
       await p.click('button', TAP, { times: 2 });
       await p.shows('Submit 5');

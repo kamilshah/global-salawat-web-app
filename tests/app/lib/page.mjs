@@ -165,10 +165,12 @@ async function start(binary, patience, onEnd) {
     /** The controls and headings as assistive technology is told of them: [{ role, name, ... }]. */
     const tree = async () => (await send('Accessibility.getFullAXTree')).nodes.filter((n) => !n.ignored)
       .map((n) => ({ role: n.role?.value, name: n.name?.value ?? '', node: n.backendDOMNodeId, ...Object.fromEntries((n.properties ?? []).map((p) => [p.name, p.value.value])) }));
-    const find = (role, name) => until(async () => (await tree()).find((n) => n.role === role && (name instanceof RegExp ? name.test(n.name) : n.name === name)), `${role} "${name}"`);
+    /** A failure says what was on the page: a rare one can't be asked again. */
+    const telling = async (error) => { throw new Error(`${error.message}; the page at ${await evaluate('location.hash')} says: ${await text()}`); };
+    const find = (role, name) => until(async () => (await tree()).find((n) => n.role === role && (name instanceof RegExp ? name.test(n.name) : n.name === name)), `${role} "${name}"`).catch(telling);
     const page = {
       asked, said, send, evaluate, text, tree, find,
-      shows: (words) => until(async () => (words instanceof RegExp ? words.test(await text()) : (await text()).includes(words)), `the words "${words}"`).catch(async (error) => { throw new Error(`${error.message}; the page says: ${await text()}`); }),
+      shows: (words) => until(async () => (words instanceof RegExp ? words.test(await text()) : (await text()).includes(words)), `the words "${words}"`).catch(telling),
       /** A real click in the middle of a control, found by its role and name. second: as the second click of a double press. */
       async click(role, name, { times = 1, double = false, second = false } = {}) {
         // Where it is once it stands still. If the screen draws it anew meanwhile, it is looked for again.
