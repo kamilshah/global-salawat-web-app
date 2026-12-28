@@ -10,11 +10,11 @@ const EVALUATE = `WITH s (slot, run, step, min_delta, min_n, min_ever) AS (SELEC
     SELECT CASE
       WHEN b.id IS NULL OR p.id IS NULL OR t.id IS NULL OR g.id IS NULL THEN 'COUNTER_MISSING'
       WHEN (m.kept = g.i AND m.accepted = g.i AND m.gross = g.g AND m.corrected = g.c) IS NOT 1 THEN 'MONTHS_DISAGREE'
-      WHEN coalesce(b.slot, b.gross_added_units, b.corrected_units, b.exact_units, b.published_units, b.step) IS NOT NULL AND (
+      WHEN coalesce(b.slot, b.gross_added_units, b.corrected_units, b.exact_units, b.published_units, b.step, b.ended_period) IS NOT NULL AND (
         b.exact_units = b.gross_added_units - b.corrected_units
-        AND b.corrected_units >= 0 AND b.published_units >= 0 AND b.published_units = b.exact_units / b.step * b.step
+        AND b.ended_period >= 1 AND b.corrected_units >= 0 AND b.published_units >= 0 AND b.published_units = b.exact_units / b.step * b.step
         AND g.g >= b.gross_added_units AND g.c >= b.corrected_units) IS NOT 1 THEN 'VALUE_DISAGREES'
-      WHEN p.n < (SELECT count(*) FROM account_counters WHERE last_period_id >= p.period_id) THEN 'PERIOD_TOO_LOW'
+      WHEN p.period_id <= b.ended_period OR p.n < (SELECT count(*) FROM account_counters WHERE last_period_id >= p.period_id) THEN 'PERIOD_TOO_LOW'
       WHEN p.n >= s.min_n AND t.n >= s.min_ever AND abs(g.i / s.step * s.step - coalesce(b.published_units, 0)) >= s.min_delta THEN 'PUBLISHED'
       ELSE 'NOT_YET' END
     FROM s
@@ -25,15 +25,16 @@ const EVALUATE = `WITH s (slot, run, step, min_delta, min_n, min_ever) AS (SELEC
   WHERE last_slot < (SELECT slot FROM s)`;
 const OWN = "EXISTS (SELECT 1 FROM publication_run WHERE run = ? AND outcome = 'PUBLISHED')";
 const PUBLISH = `WITH s (slot, step) AS (SELECT CAST(? AS INTEGER), CAST(? AS INTEGER))
-  UPDATE publication_basis SET (slot, gross_added_units, corrected_units, exact_units, published_units, step) = (
-    SELECT slot, gross_added_units, corrected_units, gross_added_units - corrected_units, (gross_added_units - corrected_units) / step * step, step
-    FROM s, global_counter)
+  UPDATE publication_basis SET (slot, gross_added_units, corrected_units, exact_units, published_units, step, ended_period) = (
+    SELECT slot, gross_added_units, corrected_units, gross_added_units - corrected_units, (gross_added_units - corrected_units) / step * step, step, period_id
+    FROM s, global_counter, period_cohort)
   WHERE ${OWN}`;
 const NEXT_PERIOD = `UPDATE period_cohort SET period_id = period_id + 1, n = 0 WHERE ${OWN}`;
 
 const REPAIR = `INSERT INTO period_cohort (id, period_id, n)
   SELECT 1, now.period_id, (SELECT count(*) FROM account_counters WHERE last_period_id = now.period_id)
-  FROM (SELECT max(coalesce((SELECT max(last_period_id) FROM account_counters), 1), coalesce((SELECT period_id FROM period_cohort), 1)) AS period_id) AS now
+  FROM (SELECT max(coalesce((SELECT max(last_period_id) FROM account_counters), 1), coalesce((SELECT period_id FROM period_cohort), 1), coalesce(ended_period, 0) + 1) AS period_id
+    FROM publication_basis) AS now
   WHERE true ON CONFLICT (id) DO UPDATE SET period_id = excluded.period_id, n = excluded.n`;
 
 /** Every value is [TBD], so each one must be given: the interval in milliseconds, the others whole numbers. */
@@ -47,7 +48,7 @@ function check(settings = {}) {
  * db, clock, log: as for createSubmissionHandler. run(): one batch for the present time slot. It gives and logs what came of it, by a
  * fixed name and never with a number: PUBLISHED; NOT_YET; SLOT_USED; SLOT_AHEAD, if the last used slot is later than now; or
  * FAULT with the reason, after which nothing is published until it is repaired. repairPeriod(): works the number of people of
- * the period out again from the accounts. Whoever took part and was deleted since is then not in it, so it is never too high.
+ * the period out again from the accounts, and never goes back to a period that the published value ended. Whoever took part and was deleted since is then not in it, so it is never too high.
  */
 export function createPublicTotal({ db, clock, log, settings, newId = () => crypto.randomUUID() }) {
   const { PUB_INTERVAL, PUB_STEP, PUB_MIN_DELTA, PUB_MIN_CONTRIBUTORS, PUB_MIN_TOTAL_CONTRIBUTORS } = check(settings);
@@ -68,7 +69,8 @@ export function createPublicTotal({ db, clock, log, settings, newId = () => cryp
     },
     async repairPeriod() {
       await db.batch([[REPAIR]]);
-      tell('PERIOD_REPAIRED');
+      if (!(await db.all('SELECT 1 FROM publication_basis')).length) return tell('FAULT', 'COUNTER_MISSING');
+      return tell('PERIOD_REPAIRED');
     },
   };
 }
