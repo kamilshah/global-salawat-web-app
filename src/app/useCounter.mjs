@@ -10,6 +10,7 @@ const LOOK_AT_AGE = 60_000;
 /**
  * What the device holds (src/client/counter.mjs), for the screens. view is null while it is not known.
  * notSaved: the device could not store or read; sending; stopped: why sending stopped, as sync() says.
+ * sync() gives how sending ended, as the counter says, or null if the device could not store or read.
  * act(work): does work(counter), shows the result, then sends what is waiting. Gives whether the device stored it.
  */
 export function useCounter({ account, zone, settings }, onSaved) {
@@ -24,7 +25,7 @@ export function useCounter({ account, zone, settings }, onSaved) {
   const sync = useCallback(async () => {
     clearTimeout(again.current);
     const run = counter.sync(); // while one is under way this only tells it to look once more
-    if (running.current) { askedAgain.current = true; return; }
+    if (running.current) { askedAgain.current = true; return run.catch(() => null); }
     running.current = true;
     askedAgain.current = false;
     show({ sending: true });
@@ -35,10 +36,12 @@ export function useCounter({ account, zone, settings }, onSaved) {
       // Asked again just as it was stopping, such as back online while it ended as offline: that must not be lost.
       const soon = stopped && askedAgain.current;
       if (soon || wait !== null) again.current = setTimeout(sync, soon ? 0 : wait);
+      return { stopped, view };
     } catch (error) {
       if (!(error instanceof NotSavedError)) throw error;
       failed.current = true;
       show({ view: null, notSaved: true, sending: false });
+      return null;
     } finally {
       running.current = false;
     }

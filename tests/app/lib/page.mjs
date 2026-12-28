@@ -63,15 +63,23 @@ export async function serve(dist, { signedIn = true, ...more } = {}) {
   const sqlite = new DatabaseSync(':memory:');
   const clock = { now: NOW };
   const server = await startLocal({ dist, sqlite, port: 0, clock: () => clock.now, env: {}, ...more });
-  if (signedIn) {
+  const cookie = { name: '__Host-session', value: TOKEN, url: server.url, path: '/', secure: true, httpOnly: true, sameSite: 'Lax' };
+  /** Makes the session of PERSON. After it has ended, a browser that is given the cookie is signed in again. */
+  const startSession = () => {
     const day = new Date(NOW).toISOString().slice(0, 10);
-    sqlite.prepare('INSERT INTO accounts (id, zone, created_at, ref) VALUES (?, ?, ?, ?)').run(PERSON.id, PERSON.zone, NOW, PERSON.account);
     sqlite.prepare('INSERT INTO sessions (token_hash, account_id, created_day, renewed_day, ends_day) VALUES (?, ?, ?, ?, ?)').run(createHash('sha256').update(TOKEN).digest('hex'), PERSON.id, day, day, '2028-03-06');
-    cookiesOf.set(server.url, { name: '__Host-session', value: TOKEN, url: server.url, path: '/', secure: true, httpOnly: true, sameSite: 'Lax' });
+  };
+  if (signedIn) {
+    sqlite.prepare('INSERT INTO accounts (id, zone, created_at, ref) VALUES (?, ?, ?, ?)').run(PERSON.id, PERSON.zone, NOW, PERSON.account);
+    startSession();
+    cookiesOf.set(server.url, cookie);
   }
   const headers = { origin: server.url, 'content-type': 'application/json', cookie: `__Host-session=${TOKEN}`, 'x-account': PERSON.account };
-  return { ...server, sqlite, clock, headers };
+  return { ...server, sqlite, clock, headers, cookie, startSession };
 }
+
+// Whether a click there reaches this control, and not the menu that lies over it. If not, it is moved to the middle first.
+const HIT = "function (x, y) { const at = document.elementFromPoint(x, y); if (this.contains(at)) return true; this.scrollIntoView({ block: 'center' }); return false; }";
 
 /** One browser. Each open() is a new person's browser: nothing is shared with the others. */
 export async function chrome(binary, patience = 3 * PATIENCE) {
@@ -173,7 +181,9 @@ async function start(binary, patience, onEnd) {
             const before = await where();
             await sleep(40); // not a frame of the page: a tab behind another one gets none
             q = await where();
-            return String(q) === String(before);
+            const { object } = await send('DOM.resolveNode', { backendNodeId: node });
+            const { result } = await send('Runtime.callFunctionOn', { objectId: object.objectId, functionDeclaration: HIT, arguments: [{ value: (q[0] + q[4]) / 2 }, { value: (q[1] + q[5]) / 2 }], returnByValue: true });
+            return String(q) === String(before) && result.value;
           } catch {
             return false;
           }
@@ -185,7 +195,7 @@ async function start(binary, patience, onEnd) {
         await Promise.all(all);
       },
       async key(key, more = {}) {
-        const code = { Tab: 9, Enter: 13, ' ': 32 }[key];
+        const code = { Tab: 9, Enter: 13, Escape: 27, ' ': 32 }[key];
         await send('Input.dispatchKeyEvent', { type: 'keyDown', key, windowsVirtualKeyCode: code, text: { Enter: '\r', ' ': ' ' }[key], ...more });
         await send('Input.dispatchKeyEvent', { type: 'keyUp', key, windowsVirtualKeyCode: code });
       },

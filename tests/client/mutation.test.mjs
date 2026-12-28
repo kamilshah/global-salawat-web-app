@@ -110,6 +110,8 @@ const GROUPS = [
     ['a failed opening is tried again', 'opening.catch(() => { opening = null; });', 'opening.catch(() => {});', 'browser: after a failure'],
     ['a lost connection is opened again', 'db.onclose = () => { opening = null; };', '', 'browser: after a failure'],
     ['cleared storage is opened again', '{ opening = null; db.close(); }', '{ db.close(); }', 'browser: if the browser clears'],
+    ['only others are looked for', 'accounts.some((a) => a !== account)', 'accounts.length > 0', 'browser: what other accounts left'],
+    ['only others are removed', 'if (a !== account) records', 'records', 'browser: what other accounts left'],
     ['an empty record is removed', 'else records.delete(account);', '', 'browser: accounts are kept apart'],
   ]]] : []),
   ['corrections', 'src/client/corrections.mjs', [

@@ -1,6 +1,7 @@
 import art from '../../design/prototype/salawat.jpg';
 import { Button, focusHeading, number } from './controls.jsx';
 import { dayName } from './days.mjs';
+import { OtherAccounts } from './OtherAccounts.jsx';
 
 export const MEANING = 'O Allah, send prayers and peace upon our Master Muhammad, and upon his Family and his Companions';
 
@@ -12,6 +13,7 @@ export function Home({ person, totals, device: { view } }) {
       <a className="button primary under-art" href="#count">Count Salawat</a>
       {view?.notSubmitted > 0 && <p className="note"><strong>{number(view.notSubmitted)} not submitted.</strong> <a href="#count">Review and submit</a></p>}
       {unsaved > 0 && <p className="note"><strong>{number(unsaved)} submitted, not saved.</strong> <a href="#count">See why</a></p>}
+      <OtherAccounts account={person.account} />
       <Totals zone={person.zone} {...totals} />
     </>
   );

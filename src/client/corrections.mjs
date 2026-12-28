@@ -42,6 +42,8 @@ export function createCorrections({ store, account, send, online = () => true, n
 
   return {
     list,
+    /** Removes everything this account holds here. The server may have some already. Only for a person who chose that when signing out. */
+    clear: () => store.update(account, (items) => { items.length = 0; }),
     /**
      * Takes units off an entry, { id, date }. Gives { item, outcome, code, items }: as above, or only 'offline' or 'locked' if
      * nothing was started. items: what is still unanswered. onStored(items) is called before it is sent.

@@ -280,6 +280,7 @@ test('Signing in', { skip: binary ? false : 'no Chrome or Chromium on this machi
       await p.shows(/Not submitted\s+1\s/);
       await p.click('link', 'Account');
       await p.click('button', 'Sign out');
+      await p.click('button', 'Keep for this account');
       await p.shows('Somebody else has signed in');
       assert.equal(s.count()[3], 1);
       await p.click('link', 'Count'); // now it is about the other person, from the start

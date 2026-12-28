@@ -3,7 +3,7 @@ import mark from '../../design/prototype/salawat-mark.jpg';
 import { Account } from './Account.jsx';
 import { readSession } from './api.mjs';
 import { Count } from './Count.jsx';
-import { Button, focusHeading } from './controls.jsx';
+import { Button, Problem, focusHeading } from './controls.jsx';
 import { Day, History } from './History.jsx';
 import { Home } from './Home.jsx';
 import { SignedOut } from './SignedOut.jsx';
@@ -50,10 +50,12 @@ export function App() {
     enter(person);
     return 'in';
   };
-  const onSignOut = async (done, { everywhere = false } = {}) => {
+  /** discard: what to do on the device once this person is surely signed out. It gives whether the device did it. */
+  const onSignOut = async (done, { everywhere = false, discard = async () => true } = {}) => {
     const now = done ? null : await readSession().catch(() => undefined); // the answer can be lost after the server signed out
-    if (now === null) return enter(null, `You are signed out.${everywhere && !done ? ' Your other devices may still be signed in. To be sure, sign in and choose this again.' : ''}`);
-    return now !== undefined && now.account !== session.person.account && enter(now, 'Somebody else has signed in on this browser since. They are still signed in.');
+    if (now === undefined || now?.account === session.person.account) return false;
+    const kept = (await discard()) ? '' : ' This device couldn’t discard your counts, so they are still on it.';
+    return enter(now, `${now ? 'Somebody else has signed in on this browser since. They are still signed in.' : 'You are signed out.'}${!now && everywhere && !done ? ' Your other devices may still be signed in. To be sure, sign in and choose this again.' : ''}${kept}`);
   };
 
   return (
@@ -77,6 +79,17 @@ function SignedIn({ person, note, onSignOut }) {
   const totals = useTotals(person);
   const device = useCounter(person, totals.read);
   const corrections = useCorrections(person.account, totals.read);
+  // The totals tell whether this person is still signed in. If something else says not, they are asked at once.
+  const { signedOut, read } = totals;
+  const { sync } = device;
+  const { retry } = corrections;
+  const asked = device.stopped === 'signIn' || corrections.signIn;
+  useEffect(() => { if (asked) read(); }, [asked, read]);
+  const was = useRef(false);
+  useEffect(() => {
+    if (was.current && !signedOut) { sync(); retry(); } // signed in again, such as in another tab
+    was.current = signedOut;
+  }, [signedOut, sync, retry]);
   const Screen = date ? Day : SCREENS[name].Screen;
   return (
     <div className="shell">
@@ -85,6 +98,7 @@ function SignedIn({ person, note, onSignOut }) {
       </nav>
       <main>
         <h1 ref={heading} tabIndex={-1}>{titleOf(screen)}</h1>
+        {signedOut && <Problem><strong>You are signed out here.</strong> What you count is kept on this device until you sign in again. <a href="/v1/sign-in">Sign in again</a></Problem>}
         {note && name === 'home' && <p className="note warn" role="status">{note}</p>}
         {name !== 'history' && corrections.answers.some((a) => a.outcome === 'refused') && <p className="note bad" role="alert"><strong>A correction was not saved.</strong> <a href="#history">See why</a></p>}
         <Screen key={date} date={date} person={person} totals={totals} device={device} corrections={corrections} onSignOut={onSignOut} />
