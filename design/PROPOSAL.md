@@ -30,7 +30,7 @@ Signed in: bottom bar on phones, side rail on wide screens
 1. **First visit:** public total → sign in → confirm 18+ and terms → display name and zone → Home.
 2. **Count:** Home → Count → tap → "Waiting to send" → "Saved". Totals rise only when saved.
 3. **Manual entry:** Count → Add a number → validate → one submission.
-4. **Offline:** taps are held on the device → reconnect → sent once → saved, or a plain reason why not.
+4. **Offline:** the count is held on the device → submit → reconnect → sent once → saved, or a plain reason why not.
 5. **Correct:** History → day → entry → Correct → units up to the remainder → confirm.
 6. **Group:** create, or open invite → read visibility notice → join → count with the group selected.
 7. **Delete account:** Account → Delete → hand over or delete any solely-owned group → confirm → pending → deleted.
@@ -79,7 +79,7 @@ Defaults are what the prototype shows. None is approved.
 |---|---|---|
 | D1 | Correction needs a list of your own entries, but #29 returns day totals only, #31 has no UI owner, and #57 allows no correction-history view. Add an own-entries list? | Yes: current month, net units, no correction history. Needs a spec and API change |
 | D2 | "Daily progress": today's total only, or a personal goal? No goal is approved | Today's total; no goal, no bar |
-| D3 | May a person remove a tap before it is sent? Not in #57 | Yes, only while unsent |
+| D3 | May a person reduce the count before submitting it? Not in #57 | Yes, one at a time, only before submitting |
 | D4 | May corrections or group and account changes be made offline? The queue in #57 TD-15 holds only counts | No: online only |
 | D5 | Sign-in method. Without an email address the warning cannot be sent | Placeholder |
 | D6 | Show the group name before joining on a **valid** invite? #42 forbids it only in error cases | Yes for valid links; nothing for invalid ones |
@@ -95,3 +95,24 @@ Defaults are what the prototype shows. None is approved.
 **Gaps not designed:** sign-in and recovery screens (E0), final privacy notice and terms (#68), data export or other rights requests (no approved scope; for the privacy assessment), operator tools (suspension, report handling), the group handover mechanism's technical rules (G-075), a server signal for the restore notice (#30).
 
 **All numeric values are `[TBD]`** (limits, offline expiry, batching window, public thresholds). Numbers in the prototype are synthetic.
+
+## Owner change request: submit by hand (2026-12-28)
+
+Requested by the Owner in review. Shown in the prototype; **not yet recorded in the decision log**.
+
+- Taps and added numbers stay on the device until the person presses **Submit**, so that history is not filled with small entries.
+- One Submit makes one history entry for each day counted, so days stay correct. The group chosen at Submit applies to all of it.
+- Only a submitted and accepted count appears in totals, the group total, or keeps an account active (G-054).
+
+It affects later work:
+
+- #28 closes a tap batch after a time window (`COALESCE_WINDOW`). This replaces that rule.
+- A count held too long could pass `MAX_OP_AGE` (#57) and be refused. A rule or a reminder is needed (D15).
+- An unsubmitted count is lost if browser storage is cleared (D16).
+- The planned entry record has a `source` (tap or manual). Merging both into one entry drops that difference (D17).
+
+| # | Question | Proposed default |
+|---|---|---|
+| D15 | What happens to a count not submitted for a long time? | Show its age and remind the person on the Count screen before the limit |
+| D16 | Is it acceptable that clearing browser storage loses an unsubmitted count? | Yes, and say so beside the count |
+| D17 | Must tapped and added numbers stay separate entries? | No |

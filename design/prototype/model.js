@@ -34,17 +34,20 @@
   const pendingUnits = (s) => s.queue.filter((o) => o.status !== 'rejected').reduce((n, o) => n + o.units, 0);
   const groupById = (s, id) => s.groups.find((g) => g.id === id);
   const newOp = (s, units, groupId, source, open) => {
-    const op = { id: 'op' + (++s.seq), units, groupId, source, open, status: 'queued' };
+    const op = { id: 'op' + (++s.seq), units, groupId, source, open, status: 'queued', day: s.todayDay };
     s.queue.push(op);
     return op;
   };
-  const openBatch = (s) => s.queue.find((o) => o.open);
+  const openBatch = (s) => s.queue.filter((o) => o.open).pop();
+  const draftUnits = (s) => s.queue.filter((o) => o.open).reduce((n, o) => n + o.units, 0);
 
-  function tap(s) {
+  // A count stays on the device, as an open draft for its day, until the person submits it.
+  function draftFor(s, units, source) {
     let op = openBatch(s);
-    if (op && (op.groupId !== s.selectedGroup || op.units >= MAX_PER_ENTRY)) { op.open = false; op = null; }
-    if (op) op.units += 1; else newOp(s, 1, s.selectedGroup, 'tap', true);
+    if (!op || op.day !== s.todayDay || op.units + units > MAX_PER_ENTRY) op = newOp(s, 0, null, source, true);
+    op.units += units;
   }
+  const tap = (s) => draftFor(s, 1, 'tap');
   function removeTap(s) {
     const op = openBatch(s);
     if (!op) return false;
@@ -52,7 +55,12 @@
     if (op.units === 0) s.queue.splice(s.queue.indexOf(op), 1);
     return true;
   }
-  function closeBatch(s) { const op = openBatch(s); if (op) op.open = false; }
+  // The group chosen at this moment applies to everything being submitted.
+  function submit(s) {
+    let units = 0;
+    for (const op of s.queue.filter((o) => o.open)) { op.open = false; op.groupId = s.selectedGroup; units += op.units; }
+    return units;
+  }
 
   function addManual(s, value, formKey) {
     const text = String(value).trim();
@@ -60,12 +68,11 @@
     if (Number(text) > MAX_PER_ENTRY) return { ok: false, error: 'That is more than one entry can hold (demo limit ' + MAX_PER_ENTRY + ').' };
     if (s.keys[formKey]) return { ok: true, duplicate: true };
     s.keys[formKey] = true;
-    closeBatch(s);
-    newOp(s, Number(text), s.selectedGroup, 'manual', false);
+    draftFor(s, Number(text), 'manual');
     return { ok: true };
   }
 
-  // One pass of the pretend server over every closed, unsent submission.
+  // One pass of the pretend server over everything submitted and not yet accepted.
   function sync(s) {
     if (!s.online) return [];
     const saved = [];
@@ -75,7 +82,7 @@
       const g = op.groupId ? groupById(s, op.groupId) : null;
       if (op.groupId && !(g && g.member)) { op.status = 'rejected'; op.reason = g && g.deleted ? 'deleted' : 'membership'; continue; }
       s.queue.splice(s.queue.indexOf(op), 1);
-      s.entries.unshift({ id: op.id, day: s.todayDay, time: 'just now', units: op.units, groupId: op.groupId, late: false });
+      s.entries.unshift({ id: op.id, day: op.day, time: 'just now', units: op.units, groupId: op.groupId, late: false });
       s.lifetime += op.units;
       if (g) g.total += op.units;
       saved.push(op);
@@ -99,7 +106,6 @@
       const g = groupById(s, id);
       if (!g || !g.member || !g.noticeAcknowledged) return false;
     }
-    closeBatch(s);
     s.selectedGroup = id || null;
     return true;
   }
@@ -107,7 +113,7 @@
     const i = s.queue.findIndex((o) => o.id === opId && o.status === 'rejected');
     if (i < 0) return false;
     const [old] = s.queue.splice(i, 1);
-    newOp(s, old.units, null, old.source, false);
+    newOp(s, old.units, null, old.source, false).day = old.day;
     return true;
   }
   function discard(s, opId) { const i = s.queue.findIndex((o) => o.id === opId); if (i >= 0) s.queue.splice(i, 1); }
@@ -149,5 +155,5 @@
   }
   const deletionBlockers = (s) => s.groups.filter(soleOwner);
 
-  root.Model = { MAX_PER_ENTRY, createState, emptyState, rejectedUnits, loseMembership, deleteGroup, makeOwner, revokeOwner, removeMember, today, pendingUnits, groupById, openBatch, tap, removeTap, closeBatch, addManual, sync, correct, selectGroup, resubmitPersonal, discard, leaveGroup, deletionBlockers };
+  root.Model = { MAX_PER_ENTRY, createState, emptyState, rejectedUnits, loseMembership, deleteGroup, makeOwner, revokeOwner, removeMember, today, pendingUnits, groupById, openBatch, draftUnits, tap, removeTap, submit, addManual, sync, correct, selectGroup, resubmitPersonal, discard, leaveGroup, deletionBlockers };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

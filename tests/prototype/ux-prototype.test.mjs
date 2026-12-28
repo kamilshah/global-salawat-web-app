@@ -10,7 +10,7 @@ const ctx = vm.createContext({});
 vm.runInContext(readFileSync(new URL('model.js', dir), 'utf8'), ctx);
 const M = ctx.Model;
 const fresh = (o) => M.createState(o);
-const send = (s) => { M.closeBatch(s); M.sync(s); };
+const send = (s) => { M.submit(s); M.sync(s); };
 
 test('a tap is pending, and totals change only when the simulated server accepts it', () => {
   const s = fresh(); const { lifetime } = s; const today = M.today(s);
@@ -35,6 +35,35 @@ test('the public total never moves in response to a save or a correction', () =>
   assert.equal(s.publicTotal, pub);
 });
 
+test('a count stays on the device until the person submits it', () => {
+  const s = fresh(); const before = s.lifetime, entries = s.entries.length;
+  M.tap(s); M.tap(s); M.addManual(s, '33', 'f1');
+  M.sync(s);
+  assert.equal(M.draftUnits(s), 35);
+  assert.equal(s.lifetime, before);
+  assert.equal(s.entries.length, entries);
+  assert.equal(M.submit(s), 35);
+  M.sync(s);
+  assert.equal(M.draftUnits(s), 0);
+  assert.equal(s.lifetime, before + 35);
+  assert.equal(s.entries.length, entries + 1, 'one history entry for one submit');
+});
+
+test('the group chosen at the time of submitting applies to the whole count', () => {
+  const s = fresh(); const total = M.groupById(s, 'g1').total;
+  M.tap(s); M.selectGroup(s, 'g1'); M.tap(s);
+  assert.equal(s.queue.length, 1);
+  send(s);
+  assert.equal(M.groupById(s, 'g1').total, total + 2);
+});
+
+test('counts from different days are submitted as separate entries under their own day', () => {
+  const s = fresh(); const entries = s.entries.length;
+  M.tap(s); s.todayDay = 17; M.tap(s); send(s);
+  assert.equal(s.entries.length, entries + 2);
+  assert.equal(M.today(s), 1);
+});
+
 test('offline submissions are held, then sent once', () => {
   const s = fresh(); const before = s.lifetime;
   s.online = false; M.tap(s); send(s);
@@ -44,12 +73,14 @@ test('offline submissions are held, then sent once', () => {
   assert.equal(s.lifetime, before + 1);
 });
 
-test('a tap can be removed only before it is sent', () => {
+test('a tap can be removed only before it is submitted', () => {
   const s = fresh();
   M.tap(s); M.tap(s);
   assert.equal(M.removeTap(s), true);
   assert.equal(M.pendingUnits(s), 1);
-  send(s);
+  M.submit(s);
+  assert.equal(M.removeTap(s), false);
+  M.sync(s);
   assert.equal(M.removeTap(s), false);
 });
 
@@ -85,7 +116,7 @@ test('a group submission needs the visibility notice and counts once for person 
 
 test('a lost membership is rejected, then can be sent once as personal only', () => {
   const s = fresh(); const g = s.groups[0]; const life = s.lifetime;
-  M.selectGroup(s, g.id); s.online = false; M.tap(s); M.closeBatch(s);
+  M.selectGroup(s, g.id); s.online = false; M.tap(s); M.submit(s);
   g.member = false; s.online = true; M.sync(s);
   const op = s.queue.find((o) => o.status === 'rejected');
   assert.ok(op);
@@ -123,8 +154,8 @@ test('the prototype loads nothing external, stores nothing and contains no relig
 
 const g2 = (s) => M.groupById(s, 'g2');
 
-test('after removal from the selected group, new counts are personal and the old batch is not', () => {
-  const s = fresh(); M.selectGroup(s, 'g1'); s.online = false; M.tap(s);
+test('after removal from the selected group, new counts are personal and the submitted one is not', () => {
+  const s = fresh(); M.selectGroup(s, 'g1'); s.online = false; M.tap(s); M.submit(s);
   M.loseMembership(s, 'g1');
   assert.equal(s.selectedGroup, null);
   M.tap(s);
@@ -141,24 +172,22 @@ test('owners cannot be double-counted, and removing a co-owner lowers the owner 
 });
 
 test('a deleted group loses its attribution and says why a waiting count was not counted', () => {
-  const s = fresh(); M.selectGroup(s, 'g2'); s.online = false; M.tap(s);
+  const s = fresh(); M.selectGroup(s, 'g2'); s.online = false; M.tap(s); M.submit(s);
   M.deleteGroup(s, 'g2');
   assert.ok(s.entries.every((e) => e.groupId !== 'g2'));
-  s.online = true; M.closeBatch(s); M.sync(s);
+  s.online = true; M.sync(s);
   assert.equal(s.queue[0].reason, 'deleted');
   assert.equal(M.rejectedUnits(s), 1);
   assert.equal(M.pendingUnits(s), 0);
 });
 
-test('changing group starts a new batch, and leaving a group deselects it', () => {
-  const s = fresh();
-  M.tap(s); M.selectGroup(s, 'g1'); M.tap(s);
-  assert.equal(s.queue.length, 2);
+test('leaving a group deselects it', () => {
+  const s = fresh(); M.selectGroup(s, 'g1');
   M.leaveGroup(s, 'g1');
   assert.equal(s.selectedGroup, null);
 });
 
-test('a tap batch never exceeds the per-entry maximum', () => {
+test('a count larger than one entry can hold is split', () => {
   const s = fresh();
   for (let i = 0; i < M.MAX_PER_ENTRY + 1; i++) M.tap(s);
   assert.deepEqual(Array.from(s.queue, (o) => o.units), [M.MAX_PER_ENTRY, 1]);

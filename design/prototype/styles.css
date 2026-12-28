@@ -40,7 +40,7 @@ label.check input{width:1.5rem;height:1.5rem;flex:none}
 input[type=text],select,textarea{width:100%;min-height:48px;padding:.6rem .75rem;border-radius:12px;border:1px solid var(--edge);background:var(--card);color:var(--ink)}
 .error{color:var(--bad);font-weight:600}
 .counter{display:flex;flex-direction:column;align-items:center;margin:1rem 0}
-#tap{width:max(10rem,min(17rem,70vw,38vh));aspect-ratio:1;border-radius:50%;font-size:1.25rem;flex-direction:column;box-shadow:0 0 0 10px var(--soft);touch-action:manipulation;user-select:none}
+#tap{width:max(10rem,min(17rem,70vw,30vh));aspect-ratio:1;border-radius:50%;font-size:1.25rem;flex-direction:column;box-shadow:0 0 0 10px var(--soft);touch-action:manipulation;user-select:none}
 #tap:active{transform:scale(.98)}
 .status{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}
 .status .card{margin:0}.status .big{font-size:1.8rem}
@@ -60,3 +60,5 @@ dialog{border:1px solid var(--edge);border-radius:16px;background:var(--card);co
 dialog::backdrop{background:rgba(0,0,0,.55)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}#tap:active{transform:none}}
 h1, .item span, .list li span { overflow-wrap: anywhere; }
+.draft .big { margin-block: 0; }
+.draft > .muted:first-child { margin-block: 0; }

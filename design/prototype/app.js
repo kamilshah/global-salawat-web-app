@@ -31,7 +31,7 @@
     clearTimeout(timer);
     if (!s.online || !ui.signedIn) return;
     timer = setTimeout(() => {
-      M.closeBatch(s); ui.sending = true; render();
+      ui.sending = true; render();
       timer = setTimeout(() => {
         ui.sending = false;
         const saved = M.sync(s).reduce((a, o) => a + o.units, 0);
@@ -46,7 +46,7 @@
   function queueNotices() {
     let h = ui.notice ? '<div class="note warn">' + esc(ui.notice) + '</div>' : '';
     if (others().length) h += '<div class="note warn">Counts waiting for another account are kept on this device. They won’t be sent from this one. ' + draft + '<div class="row"><button data-act="dropother">Discard them</button></div></div>';
-    if (!s.online) h += '<div class="note warn"><strong>Offline.</strong> Your count is kept on this device and sent when you reconnect. It is not in your totals yet.</div>';
+    if (!s.online) h += '<div class="note warn"><strong>Offline.</strong> Your count is kept on this device. What you submit is sent when you reconnect, and is not in your totals until then.</div>';
     for (const o of s.queue) {
       if (o.status === 'waiting') h += '<div class="note warn"><strong>' + n(o.units) + ' waiting.</strong> A limit was reached. We will keep trying; it is not counted yet. <span class="tag">limit value [TBD]</span></div>';
       if (o.status === 'rejected') h += '<div class="note bad"><strong>' + n(o.units) + ' not counted for ' + esc(groupName(o.groupId)) + '.</strong> ' + (o.reason === 'deleted' ? 'The group has been deleted.' : 'You are no longer a member.') + '<div class="row"><button data-act="resubmit" data-id="' + o.id + '">Count as personal only</button><button data-act="discard" data-id="' + o.id + '">Discard</button></div></div>';
@@ -71,21 +71,23 @@
     else if (ui.data === 'empty' || blank()) mine = '<section class="card"><h2>Today</h2><p class="big">0</p><p>You haven’t counted yet. Your totals appear here after your first saved count.</p></section>';
     else mine = '<section class="card"><h2>Today</h2><p class="big">' + n(M.today(s)) + '</p><p class="muted">Saved, ' + day(s.todayDay).replace('Today, ', '') + ' (' + ui.tz + ') ' + prop('D2') + '</p></section><section class="card"><h2>Your lifetime total</h2><p class="big">' + n(s.lifetime) + '</p><p class="muted">Only you can see this.</p></section>';
     const p = M.pendingUnits(s);
-    return '<h1>Home</h1>' + travel + '<a class="btn primary wide" href="#count">Count Salawat</a>' + (p ? '<div class="note"><strong>' + n(p) + ' not saved yet.</strong> <a href="#count">See status</a></div>' : '') + queueNotices() + mine + publicCard();
+    return '<h1>Home</h1>' + travel + '<a class="btn primary wide" href="#count">Count Salawat</a>' + (M.draftUnits(s) ? '<div class="note"><strong>' + n(M.draftUnits(s)) + ' not submitted.</strong> <a href="#count">Review and submit</a></div>' : '') + (p > M.draftUnits(s) ? '<div class="note"><strong>' + n(p - M.draftUnits(s)) + ' submitted, not saved yet.</strong> <a href="#count">See status</a></div>' : '') + queueNotices() + mine + publicCard();
   };
 
   views.count = () => {
-    const p = M.pendingUnits(s), open = M.openBatch(s);
+    const draftN = M.draftUnits(s), p = M.pendingUnits(s) - draftN, open = M.openBatch(s);
     const options = '<option value="">Personal only</option>' + s.groups.filter((g) => g.member).map((g) => '<option value="' + g.id + '"' + (s.selectedGroup === g.id ? ' selected' : '') + '>' + esc(g.name) + '</option>').join('');
     const rej = M.rejectedUnits(s);
     const state = !p && rej ? 'Not counted: see below' : !p ? 'All saved' : !s.online ? 'Kept on this device' : ui.sending ? 'Sending…' : s.queue.some((o) => o.status === 'waiting') ? 'Waiting to retry' : 'Waiting to send';
     return '<h1>Count</h1><div class="placeholder slim">Salawat text: awaiting Owner-approved content</div>' +
-      '<label for="grp">Also count towards a group (optional)</label><select id="grp">' + options + '</select>' +
+      '<label for="grp">Also count towards a group (optional) ' + prop('D8') + '</label><select id="grp">' + options + '</select>' +
       '<div class="counter"><button id="tap" class="primary" data-act="tap"><span>Tap to count one</span></button></div>' +
-      '<p class="muted">Counted once for you, and once in the shared total. ' + prop('D8') + '</p>' +
-      '<div class="status"><div class="card"><p class="muted">Saved today</p><p class="big">' + n(M.today(s)) + '</p></div><div class="card"><p class="muted">Not saved yet</p><p class="big">' + n(p) + '</p><p class="muted">' + state + '</p></div></div>' +
-      '<div class="row"><button data-act="untap"' + (open ? '' : ' disabled') + '>Remove one unsent tap</button> ' + prop('D3') + '</div>' + queueNotices() +
-      '<section class="card"><h2 id="mh">Add a number</h2><p class="muted">For Salawat you recited away from the app.</p><form id="manual" novalidate><label for="units">How many?</label><input type="text" inputmode="numeric" id="units" autocomplete="off"' + (ui.error ? ' aria-invalid="true" aria-describedby="uerr"' : '') + '>' + (ui.error ? '<p id="uerr" class="error" role="alert">' + ui.error + '</p>' : '') + '<div class="row"><button class="primary">Add to my count</button></div></form></section>' +
+      '<div class="card draft"><p class="muted">Not submitted</p><p class="big">' + n(draftN) + '</p>' +
+      '<button class="primary wide" data-act="submit"' + (draftN ? '>Submit ' + n(draftN) : ' disabled>Submit') + '</button>' +
+      '<p class="muted">Kept on this device until you submit it.</p><div class="row"><button data-act="untap"' + (open ? '' : ' disabled') + '>Remove one</button> ' + prop('D3') + '</div></div>' +
+      '<div class="status"><div class="card"><p class="muted">Saved today</p><p class="big">' + n(M.today(s)) + '</p></div><div class="card"><p class="muted">Submitted, not saved</p><p class="big">' + n(p) + '</p><p class="muted">' + state + '</p></div></div>' +
+      queueNotices() +
+      '<section class="card"><h2 id="mh">Add a number</h2><p class="muted">For Salawat you recited away from the app.</p><form id="manual" novalidate><label for="units">How many?</label><input type="text" inputmode="numeric" id="units" autocomplete="off"' + (ui.error ? ' aria-invalid="true" aria-describedby="uerr"' : '') + '>' + (ui.error ? '<p id="uerr" class="error" role="alert">' + ui.error + '</p>' : '') + '<div class="row"><button class="primary">Add to my unsubmitted count</button></div></form></section>' +
       '<p class="muted">Counts are your own and self-reported.</p>';
   };
 
@@ -144,7 +146,7 @@
     if (ui.deletion === 'done') return '<h1>Account deleted</h1><p>Data held on this device has been cleared. Copies in backups expire later.</p><button data-act="reset">Restart the demo</button>';
     const blocked = M.deletionBlockers(s);
     return '<p><a href="#account">‹ Account</a></p><h1>Delete account</h1><p>This permanently removes your account, history and lifetime total. It can’t be undone. Counts already in the shared total stay there, without your account. ' + draft + '</p>' +
-      (M.pendingUnits(s) ? '<div class="note warn">You have ' + n(M.pendingUnits(s)) + ' not saved yet. Anything still unsent is lost.</div>' : '') +
+      (M.pendingUnits(s) ? '<div class="note warn">You have ' + n(M.pendingUnits(s)) + ' not saved. Anything not submitted or still waiting is lost.</div>' : '') +
       (blocked.length ? '<div class="note bad"><strong>First, deal with groups you alone own:</strong><ul>' + blocked.map((g) => '<li><a href="#manage.' + g.id + '">' + esc(g.name) + '</a>: appoint another owner or delete it</li>').join('') + '</ul></div>' : '<label class="check"><input type="checkbox" id="sure"><span>I understand this can’t be undone.</span></label>') +
       (ui.error ? '<p class="error" role="alert">' + ui.error + '</p>' : '') + '<button class="danger wide" data-act="delete"' + (blocked.length || !s.online ? ' disabled' : '') + '>Delete my account</button>' + (s.online ? '' : '<p>You need to be online to delete your account.</p>');
   };
@@ -207,8 +209,9 @@
   const notice = (id, then) => dialog('Before you count in this group', '<p>Members see your display name and your contributions to this group (number and date). ' + draft + '</p>', [{ label: 'Not now' }, { label: 'I understand', cls: 'primary', run: () => { M.groupById(s, id).noticeAcknowledged = true; if (then) then(); else render(); } }]);
 
   const acts = {
-    tap() { M.tap(s); render(); say(M.pendingUnits(s) + ' not saved yet'); scheduleSync(); },
-    untap() { M.removeTap(s); render(); say(M.pendingUnits(s) + ' not saved yet'); scheduleSync(); },
+    tap() { M.tap(s); render(); say(M.draftUnits(s) + ' not submitted'); },
+    untap() { M.removeTap(s); render(); say(M.draftUnits(s) + ' not submitted'); },
+    submit() { const u = M.submit(s); render(); say(u + ' submitted'); scheduleSync(); },
     retry() { ui.data = 'normal'; render(); },
     resubmit(b) { M.resubmitPersonal(s, b.dataset.id); render(); scheduleSync(); },
     discard(b) { dialog('Discard this count?', '<p>It will not be counted.</p>', [{ label: 'Keep' }, { label: 'Discard', cls: 'danger', run: () => { M.discard(s, b.dataset.id); render(); } }]); },
@@ -264,12 +267,13 @@
     readnotice(b) { notice(b.dataset.id, () => render()); },
     join() { if (!online()) return; if (!$('#ack').checked) { ui.error = 'Tick the box to join.'; render(); return; } let g = M.groupById(s, 'gj'); if (!g || g.deleted) { s.groups = s.groups.filter((x) => x.id !== 'gj'); g = { id: 'gj', name: 'Demo Neighbours', role: 'member', canInvite: false, owners: 1, total: 900, members: ['Demo Member E (owner)', 'You'], others: [] }; s.groups.push(g); } g.member = true; g.noticeAcknowledged = true; ui.invite = false; go('group.gj'); },
     signout() {
-      const out = () => { clearTimeout(timer); ui.sending = false; ui.signedIn = false; ui.notice = ''; M.closeBatch(s); go('welcome'); };
+      const out = () => { clearTimeout(timer); ui.sending = false; ui.signedIn = false; ui.notice = ''; go('welcome'); };
       const p = M.pendingUnits(s), rej = M.rejectedUnits(s);
       if (!p && !rej) return out();
-      dialog('You have counts not saved', '<p>' + (p ? n(p) + ' waiting on this device. ' : '') + (rej ? n(rej) + ' could not be counted.' : '') + '</p><p id="serr" class="error" role="alert"></p>', [{ label: 'Cancel' },
-        { label: 'Send now', cls: 'primary', run: () => {
-          M.closeBatch(s); M.sync(s); render();
+      const d = M.draftUnits(s);
+      dialog('You have counts not saved', '<p>' + (d ? n(d) + ' not submitted. ' : '') + (p > d ? n(p - d) + ' submitted and waiting. ' : '') + (rej ? n(rej) + ' could not be counted.' : '') + '</p><p id="serr" class="error" role="alert"></p>', [{ label: 'Cancel' },
+        { label: 'Submit now', cls: 'primary', run: () => {
+          M.submit(s); M.sync(s); render();
           if (M.pendingUnits(s) || M.rejectedUnits(s)) { $('#serr').textContent = !s.online ? 'You are offline, so nothing can be sent.' : M.rejectedUnits(s) ? 'Some could not be counted. Cancel to review them.' : 'A limit was reached. They are still waiting.'; return false; }
           out();
         } },
@@ -314,7 +318,7 @@
     const res = M.addManual(s, $('#units').value, 'form' + ui.formKey);
     ui.error = res.ok ? '' : res.error;
     if (res.ok) { ui.formKey += 1; $('#units').value = ''; }
-    render(); if (res.ok) { say('Added. Not saved yet.'); scheduleSync(); }
+    render(); if (res.ok) say('Added. Not submitted yet.');
   });
   main.addEventListener('change', (e) => {
     if (e.target.id === 'grp') {

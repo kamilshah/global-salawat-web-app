@@ -58,7 +58,7 @@ function newPerson(a, name = 'Demo Person') {
   a.set('#dn', name); a.set('#tz', 'Europe/London'); a.act('profile');
 }
 const signOut = (a, choice) => { a.act('signout'); if (choice) a.press(choice); };
-const waiting = (a) => { a.go('count'); return a.text().match(/Not saved yet<\/p><p class="big">([\d,]+)/)[1]; };
+const waiting = (a) => { a.go('count'); return a.text().match(/Not submitted<\/p><p class="big">([\d,]+)/)[1]; };
 
 test('counts kept at sign-out on a new account survive, whoever signs in next', () => {
   const a = boot(); signOut(a); newPerson(a, 'Demo First'); a.net({ online: false });
@@ -78,13 +78,13 @@ test('a name set by a new account does not carry over to the demo account', () =
 });
 
 test('a new person sees their own saved counts', () => {
-  const a = boot(); signOut(a); newPerson(a); a.go('count'); a.act('tap'); a.run();
+  const a = boot(); signOut(a); newPerson(a); a.go('count'); a.act('tap'); a.act('submit'); a.run();
   a.go('history');
   assert.match(a.text(), /Lifetime total: <strong>1</);
 });
 
 test('rejected counts are never shown as saved, and sign-out warns about them', () => {
-  const a = boot(); a.go('count'); a.change('grp', 'g1'); a.net({ online: false }); a.act('tap'); a.net({ member: false }); a.net({ member: false, online: true }); a.run();
+  const a = boot(); a.go('count'); a.change('grp', 'g1'); a.net({ online: false }); a.act('tap'); a.act('submit'); a.net({ member: false }); a.net({ member: false, online: true }); a.run();
   a.go('count');
   assert.match(a.text(), /Not counted: see below/);
   a.act('signout');
@@ -121,7 +121,7 @@ test('a group whose notice was dismissed can be accepted later', () => {
 
 test('a background redraw keeps focus on a heading or a link, and leaves the navigation alone', () => {
   for (const focused of [{ tagName: 'H1', sel: 'h1' }, { tagName: 'A', sel: 'a[href="#count"]', href: '#count' }]) {
-    const a = boot(); a.go('count'); a.act('tap'); a.go('home');
+    const a = boot(); a.go('count'); a.act('tap'); a.act('submit'); a.go('home');
     a.doc.activeElement = { inMain: true, dataset: {}, tagName: focused.tagName, getAttribute: () => focused.href || null };
     const nav = a.nav.writes; const before = a.$(focused.sel).focused;
     a.run();
@@ -135,4 +135,21 @@ test('actions that need a connection are refused offline', () => {
   assert.equal(a.dlg.open, true);
   a.press('Close'); a.go('groups');
   assert.doesNotMatch(a.text(), /Demo New/);
+});
+
+test('nothing is sent until the person presses Submit', () => {
+  const a = boot(); a.go('count'); a.act('tap'); a.act('tap'); a.run();
+  assert.equal(waiting(a), '2');
+  assert.match(a.text(), /data-act="submit">Submit 2</);
+  a.act('submit'); a.run();
+  assert.equal(waiting(a), '0');
+  a.go('history');
+  assert.match(a.text(), /Lifetime total: <strong>4,212</);
+});
+
+test('signing out with an unsubmitted count warns, and Submit now sends it', () => {
+  const a = boot(); a.go('count'); a.act('tap'); a.act('signout');
+  assert.equal(a.dlg.open, true);
+  a.press('Submit now'); a.act('signin', { id: '0' }); a.go('history');
+  assert.match(a.text(), /Lifetime total: <strong>4,211</);
 });
