@@ -57,9 +57,9 @@ function refuse(error) {
 
 /** Turns work(request), which returns or refuses, into a handler that logs only the outcome, under the name `event`. */
 export const respond = (event, log, work) => async function handle(request) {
-  const { status, body, outcome, reason, cookies = [] } = await work(request).catch(refuse);
+  const { status, body, outcome, reason, cookies = [], headers } = await work(request).catch(refuse);
   log({ event, status, outcome, ...(reason && { reason }) });
-  const response = new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'private, no-store' } });
+  const response = new Response(body && JSON.stringify(body), { status, headers: { ...(body && { 'content-type': 'application/json' }), 'cache-control': 'private, no-store', ...headers } });
   for (const cookie of cookies) response.headers.append('set-cookie', cookie);
   return response;
 };

@@ -32,7 +32,7 @@ export function App() {
   const end = useCallback(async (account, deleted) => {
     setSession({ state: 'loading' }); // so that nothing is counted for it any more
     const cleared = deleted && await clearDevice(account);
-    if (cleared) keepLast(null);
+    if (cleared && lastAccount() === account) keepLast(null); // an old tab leaves whoever has signed in since
     setSession({ state: 'ended', deleted, cleared });
   }, []);
   const start = useCallback(() => {

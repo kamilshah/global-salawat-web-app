@@ -2,6 +2,7 @@ import art from '../../design/prototype/salawat.jpg';
 import { Button, focusHeading, number } from './controls.jsx';
 import { dayName } from './days.mjs';
 import { OtherAccounts } from './OtherAccounts.jsx';
+import { PublicTotal } from './PublicTotal.jsx';
 
 export const MEANING = 'O Allah, send prayers and peace upon our Master Muhammad, and upon his Family and his Companions';
 
@@ -15,6 +16,7 @@ export function Home({ person, totals, device: { view } }) {
       {unsaved > 0 && <p className="note"><strong>{number(unsaved)} submitted, not saved.</strong> <a href="#count">See why</a></p>}
       <OtherAccounts account={person.account} />
       <Totals zone={person.zone} {...totals} />
+      <PublicTotal />
     </>
   );
 }

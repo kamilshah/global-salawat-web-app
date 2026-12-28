@@ -4,6 +4,7 @@ import { accountOf } from '../signin/name.mjs';
 import { signUp, stopSignUp } from './api.mjs';
 import { Button, Problem } from './controls.jsx';
 import { MEANING } from './Home.jsx';
+import { PublicTotal } from './PublicTotal.jsx';
 import { useScreen } from './useScreen.mjs';
 
 const SCREENS = {
@@ -31,9 +32,10 @@ export function SignedOut({ note, onSignedIn }) {
 function Welcome() {
   return (
     <>
-      <p>Record your Salawat and see your own total.</p>
+      <p>Record your Salawat and see your own total and the shared total.</p>
       <img className="art" src={art} width="800" height="828" alt={`The green dome and a minaret, with the Salawat in Arabic. Meaning: ${MEANING}`} />
-      <a className="button primary under-art" href="#signin">Sign in to count</a>
+      <PublicTotal />
+      <a className="button primary wide" href="#signin">Sign in to count</a>
     </>
   );
 }

@@ -7,7 +7,7 @@ import { TEST_VALUES } from '../submissions/lib/config.mjs';
 import { service } from './lib/service.mjs';
 
 const uuid = () => crypto.randomUUID();
-const counting = { create: createRoutes, countSettings: TEST_VALUES };
+const counting = { create: createRoutes, countSettings: TEST_VALUES, totalSettings: { TOTAL_MAX_AGE: 60 } };
 const LEDGER = ['ledger', 'operation_keys', 'account_counters', 'global_counter', 'month_totals'];
 
 async function twoPeople(t) {
@@ -77,10 +77,10 @@ test('counts and corrections too are taken only from the app’s own address and
   assert.deepEqual(s.logs.at(-1), { event: 'correction', status: 403, outcome: 'NOT_FROM_THE_APP' });
 });
 
-test('there are these twelve routes, and the reference of an account is in no address', async (t) => {
+test('there are these thirteen routes, and the reference of an account is in no address', async (t) => {
   const { s, p } = await twoPeople(t);
   assert.deepEqual(Object.keys(s.routes).sort(), [
-    'GET /v1/me/entries', 'GET /v1/me/totals', 'GET /v1/session', 'GET /v1/sign-in', 'GET /v1/sign-in/return', 'POST /v1/corrections', 'POST /v1/me/delete', 'POST /v1/sign-out',
+    'GET /v1/me/entries', 'GET /v1/me/totals', 'GET /v1/session', 'GET /v1/sign-in', 'GET /v1/sign-in/return', 'GET /v1/total', 'POST /v1/corrections', 'POST /v1/me/delete', 'POST /v1/sign-out',
     'POST /v1/sign-out/everywhere', 'POST /v1/sign-up', 'POST /v1/sign-up/under-18', 'POST /v1/submissions',
   ]);
   const { account } = await p.signIn(1);

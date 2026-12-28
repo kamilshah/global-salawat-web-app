@@ -1,14 +1,14 @@
 // Removes one protection at a time, in a throwaway copy, and checks that the named test fails. Local SQLite, not Cloudflare D1.
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
-const COPIED = ['package.json', 'src', 'migrations', 'tests/db', 'tests/total', 'tests/submissions', 'tests/synthetic'];
+const COPIED = ['package.json', 'src', 'migrations', 'tests/db', 'tests/total', 'tests/submissions', 'tests/signin', 'tests/synthetic'];
 const PEOPLE = 'tests/total/people.test.mjs';
 const ONCE = 'each account is counted once';
 const BATCH = 'tests/total/batch.test.mjs';
@@ -16,6 +16,7 @@ const EXACTLY = 'it publishes at exactly';
 const SLOT = 'a slot is used once';
 const BY_HAND = 'a number can’t be put in';
 const damaged = (reason) => `with something damaged nothing is published, the value stays, and the reason is told: ${reason}`;
+const READ = 'tests/total/read.test.mjs';
 const ONE = 'there is one of each number';
 const OLD = 'a database that held counts before';
 
@@ -89,12 +90,20 @@ const GROUPS = [
     ['repair of what is there', ' ON CONFLICT (id) DO UPDATE SET period_id = excluded.period_id, n = excluded.n', ' ON CONFLICT DO NOTHING', 'after the number of the period'],
     ['every value', "throw new Error(`${name} is [TBD]`)", 'continue', 'it does not start'],
   ]],
+  [READ, 'src/total/read.mjs', [
+    ['no parameter', "if (new URL(request.url).search) throw new SubmissionError('VALIDATION_FAILED');", '', 'a parameter is refused'],
+    ['only the public number', 'SELECT published_units FROM', 'SELECT exact_units AS published_units FROM', 'null before the first'],
+    ['known by the number alone', '`"${total ?? \'none\'}"`', '`"${Date.now()}-${total}"`', 'while too few took part'],
+    ['kept for a fixed time', 'max-age=${seconds}', 'max-age=${seconds - (Date.now() % 7)}', 'while too few took part'],
+    ['the time must be given', "throw new Error('TOTAL_MAX_AGE is [TBD]');", ';', 'it does not start without the time'],
+  ]],
 ];
 
 function failingTests(t, file, target, edit) {
   const dir = mkdtempSync(join(tmpdir(), 'total-mutant-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   for (const path of COPIED) cpSync(join(ROOT, path), join(dir, path), { recursive: true });
+  symlinkSync(join(ROOT, 'node_modules'), join(dir, 'node_modules'));
   if (target) writeFileSync(join(dir, target), edit(readFileSync(join(dir, target), 'utf8')));
   const { NODE_TEST_CONTEXT, TEST_MIGRATIONS_DIR, ...env } = process.env;
   return new Promise((resolve) => {
@@ -115,5 +124,5 @@ test('each protection of the public total has a test that fails without it', { c
 });
 
 test('the unchanged copy passes, so a failure above means the removal was noticed', async (t) => {
-  for (const file of [PEOPLE, BATCH, 'tests/total/history.test.mjs']) assert.deepEqual(await failingTests(t, file), []);
+  for (const file of [PEOPLE, BATCH, READ, 'tests/total/history.test.mjs']) assert.deepEqual(await failingTests(t, file), []);
 });

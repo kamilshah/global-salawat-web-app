@@ -19,6 +19,7 @@ button,.button{font:inherit;min-height:48px;min-width:48px;padding:.6rem 1.1rem;
 .primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
 .danger{color:var(--bad);border-color:var(--bad)}
 .card{background:var(--card);border:1px solid var(--line);border-top:3px solid var(--gold);border-radius:16px;padding:1rem;margin:.75rem 0}
+.shared{min-height:8rem} /* so that the button under it does not move when the number arrives */
 .big{font-size:2.5rem;font-weight:650;line-height:1.1;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .muted{color:var(--muted);font-size:.9rem}
 button[aria-disabled=true]{opacity:.55;cursor:not-allowed}

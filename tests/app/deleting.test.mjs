@@ -101,7 +101,7 @@ test('Deleting', { skip: binary ? false : 'no Chrome or Chromium on this machine
       await p.go('Delete account');
       await p.click('checkbox', /can’t be undone/);
       await p.block('*/v1/me/delete'); // it never arrives
-      for (const [status, body, words] of [[200, {}, 'can’t say'], [410, {}, 'can’t say'], [410, { code: 'OTHER' }, 'can’t say'], [500, { code: 'ACCOUNT_DELETED' }, 'can’t say'], [409, { code: 'ACCOUNT_DELETED' }, 'can’t say']]) {
+      for (const [status, body, words] of [[200, {}, 'can’t say'], [410, {}, 'can’t say'], [410, { code: 'OTHER' }, 'can’t say'], [500, { code: 'ACCOUNT_DELETED' }, 'can’t say'], [409, { code: 'ACCOUNT_DELETED' }, 'can’t say'], [404, {}, 'can’t say'], [401, {}, 'can’t say'], [404, { code: 'UNAUTHENTICATED' }, 'can’t say']]) {
         await p.meet('/v1/session', { status, body });
         await p.click('button', DELETE);
         await p.shows(words);
@@ -111,6 +111,14 @@ test('Deleting', { skip: binary ? false : 'no Chrome or Chromium on this machine
       await p.click('button', DELETE);
       await p.shows('has not been deleted');
       assert.deepEqual([s.accounts(), await p.held()], [[[PERSON.account, 'ACTIVE']], [[PERSON.account, [3]]]]);
+    }),
+
+    page('an old tab that learns of its deletion does not forget who is signed in now', async (p, s) => {
+      await s.elsewhere();
+      await p.evaluate("localStorage.setItem('global-salawat-account', 'somebody-else')"); // as another tab does when they sign in
+      await p.back();
+      await p.heading(GONE);
+      assert.deepEqual([await p.evaluate(LAST), await p.held()], ['somebody-else', []]);
     }),
 
     page('while it can’t be finished, the person is told so and the device keeps its counts; then they go', async (p, s) => {

@@ -24,7 +24,7 @@ async function twoPeople(t) {
       return db.batch(statements);
     },
   });
-  const s = await service(t, { create: createRoutes, countSettings: TEST_VALUES, wrap });
+  const s = await service(t, { create: createRoutes, countSettings: TEST_VALUES, totalSettings: { TOTAL_MAX_AGE: 60 }, wrap });
   const counted = (units) => ({ op_id: uuid(), units, source: 'TAP', claimed_occurred_at: new Date(s.clock.now).toISOString(), sent_at: new Date(s.clock.now).toISOString() });
   const person = async (n) => {
     const p = s.browser();

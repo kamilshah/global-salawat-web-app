@@ -210,6 +210,7 @@ test('the frame and Home', { skip, concurrency: 4 }, async (t) => {
     const asked = [];
     const bare = createServer((request, response) => {
       asked.push(`${request.method} ${request.url}`);
+      if (request.url === '/v1/session') return response.writeHead(401).end('{"code":"UNAUTHENTICATED"}');
       const file = files.find((f) => f.endsWith(request.url === '/' ? 'index.html' : request.url));
       if (!file) return response.writeHead(404).end();
       return response.setHeader('content-type', file.endsWith('.js') ? 'text/javascript' : file.endsWith('.css') ? 'text/css' : file.endsWith('.html') ? 'text/html' : 'image/jpeg').end(readFileSync(file));
@@ -219,7 +220,7 @@ test('the frame and Home', { skip, concurrency: 4 }, async (t) => {
     const p = await browser.open(`http://127.0.0.1:${bare.address().port}`);
     await p.find('link', 'Sign in to count');
     assert.doesNotMatch(await p.text(), /Today|lifetime/);
-    assert.deepEqual(asked.filter((a) => a.includes('/v1/')), ['GET /v1/session']);
+    assert.deepEqual(asked.filter((a) => a.includes('/v1/')), ['GET /v1/session', 'GET /v1/total']);
   });
 
   await only(t, 'if the server can’t be reached at the start, the person can try again', async (t) => {
