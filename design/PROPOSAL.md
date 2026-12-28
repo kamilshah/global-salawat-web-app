@@ -98,7 +98,7 @@ Defaults are what the prototype shows. None is approved.
 
 ## Owner change request: submit by hand (2026-12-28)
 
-Requested by the Owner in review. Shown in the prototype; **not yet recorded in the decision log**.
+Requested by the Owner in review. Shown in the prototype; recorded as G-077.
 
 - Taps stay on the device until the person presses **Submit**, so that history is not filled with small entries.
 - A typed number is submitted at once, to the group shown, and leaves the tapped count waiting (second Owner change, 2026-12-28).
@@ -119,7 +119,7 @@ It affects later work:
 
 ## Owner change request: Salawat artwork and theme (2026-12-28)
 
-The Owner supplied the artwork and asked for it to be used, with its colours, in light and dark. **Not yet recorded in the decision log.** This answers D10 for the prototype.
+The Owner supplied the artwork and asked for it to be used, with its colours, in light and dark. Recorded as G-078. This answers D10 for the prototype.
 
 - The artwork is shown as an image, cropped and resized only, so the Arabic is never retyped. Full artwork on the welcome and Home screens; the Arabic lines and translation on Count.
 - The English meaning in the artwork is repeated as the image's text description.
@@ -148,3 +148,7 @@ Before the product is built, sharing to WhatsApp needs a decision: it is an outs
 ## Owner change request: invite by WhatsApp (2026-12-28)
 
 The invitation card has **Invite by WhatsApp**, offered to those who may invite. It previews a message with the group's name and the invitation link. **Simulated: nothing is sent and the link is not real.** A forwarded message lets others join until the link is revoked, so link expiry (#42, G-052) matters more.
+
+## Decision log
+
+The Owner accepted the prototype as the design baseline on 2026-12-28: G-076 to G-079. Text above that calls items proposals still applies to anything those rows leave open.

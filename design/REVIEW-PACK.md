@@ -1,6 +1,6 @@
 # Owner review pack: first-release UX prototype
 
-Design only. Application implementation has not been authorised or started. Nothing here is approved.
+Design only. Application implementation has not been authorised or started. The Owner accepted the prototype as the design baseline (decision log G-076 to G-079, effective on merge); the walkthrough and decisions below were written before the Owner's changes, which are listed at the end of [PROPOSAL.md](PROPOSAL.md).
 
 ## Where it is
 
