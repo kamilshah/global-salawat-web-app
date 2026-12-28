@@ -95,6 +95,33 @@ const OPAQUE = [
   ['AND accepted_at = NEW.accepted_at', '', OWN_ROW],
 ];
 
+// The rules for corrections (0004): [text, replacement, start of the test that must fail].
+const NO_ORIGINAL = 'a correction needs an original';
+const KEEPS = 'a correction keeps the date';
+const ONCE = 'the same correction is stored once';
+const EITHER = 'another account may use the same op_id';
+const TOO_MUCH = 'a correction of more than is left';
+const LEFT = 'id = NEW.corrected_submission_id OR corrected_submission_id = NEW.corrected_submission_id';
+const CORRECTIONS = [
+  ['CREATE INDEX ledger_corrected ON ledger (corrected_submission_id) WHERE corrected_submission_id IS NOT NULL;', '', 'the sum of what is left'],
+  ["EXISTS (SELECT 1 FROM ledger WHERE account_id = NEW.account_id AND op_id = NEW.op_id AND kind = 'CORRECTION')", '0', ONCE],
+  ['WHERE account_id = NEW.account_id AND op_id = NEW.op_id AND kind', 'WHERE op_id = NEW.op_id AND kind', EITHER],
+  ['AND op_id = NEW.op_id AND kind', 'AND kind', 'corrections take units off'],
+  ["AND op_id = NEW.op_id AND kind = 'CORRECTION'", 'AND op_id = NEW.op_id', EITHER],
+  ['id = NEW.corrected_submission_id AND kind', 'kind', NO_ORIGINAL],
+  [" AND kind = 'ADD'", '', NO_ORIGINAL],
+  ["'ADD' AND account_id = NEW.account_id", "'ADD'", NO_ORIGINAL],
+  ['attributed_local_date = NEW.attributed_local_date AND', '', KEEPS],
+  ['AND late_attribution = NEW.late_attribution', '', KEEPS],
+  ['occurred_local_date = NEW.occurred_local_date AND', '', KEEPS],
+  ['AND effective_at = NEW.effective_at', '', KEEPS],
+  ['source = NEW.source AND', '', KEEPS],
+  ['AND group_id IS NEW.group_id', '', KEEPS],
+  [`(SELECT sum(units) FROM ledger WHERE ${LEFT}) + NEW.units < 0`, '0', TOO_MUCH],
+  [LEFT, 'id = NEW.corrected_submission_id', TOO_MUCH],
+  ['+ NEW.units < 0', '+ NEW.units <= 0', 'corrections take units off'],
+];
+
 function cut(text, from, replacement = '') {
   const parts = text.split(from);
   assert.equal(parts.length, 2, `expected exactly one: ${from}`);
@@ -122,7 +149,7 @@ function failingTests(t, file, index, sql) {
   });
 }
 
-const [tables, triggers, opaque] = MIGRATIONS.map((m) => m.sql);
+const [tables, triggers, opaque, corrections] = MIGRATIONS.map((m) => m.sql);
 const mutants = [
   ...CONSTRAINTS.map(([table, text, expected]) => [`${table}: ${text.trim()}`, './schema.test.mjs', 0, expected,
     () => change(tables, `CREATE TABLE ${table} (`, ' STRICT;', (sql) => cut(sql, text))]),
@@ -134,6 +161,8 @@ const mutants = [
     () => cut(triggers, text, replacement)]),
   ...OPAQUE.map(([text, replacement, expected]) => [`opaque id ${text}`, './opaque-id.test.mjs', 2, expected,
     () => cut(opaque, text, replacement)]),
+  ...CORRECTIONS.map(([text, replacement, expected]) => [`correction ${text}`, './corrections.test.mjs', 3, expected,
+    () => cut(corrections, text, replacement)]),
 ];
 
 test('each protection has a test that fails without it', { concurrency: 4 }, async (t) => {
@@ -144,5 +173,5 @@ test('each protection has a test that fails without it', { concurrency: 4 }, asy
 });
 
 test('the unchanged migrations pass every file, so a failure above means the removal was noticed', async (t) => {
-  for (const file of ['./schema.test.mjs', './triggers.test.mjs', './opaque-id.test.mjs']) assert.deepEqual(await failingTests(t, file, 0, tables), []);
+  for (const file of ['./schema.test.mjs', './triggers.test.mjs', './opaque-id.test.mjs', './corrections.test.mjs']) assert.deepEqual(await failingTests(t, file, 0, tables), []);
 });
