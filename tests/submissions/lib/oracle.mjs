@@ -16,11 +16,11 @@ export function snapshot(sqlite) {
   const times = new Map();
   const acceptance = (row) => { const n = (times.get(opOf(row)) ?? 0) + 1; times.set(opOf(row), n); return n; };
   return {
-    accounts: Object.fromEntries(account_counters.map((a) => [a.account_id, { id: a.account_id, lifetime: a.lifetime_units, folded: 0 }])),
+    accounts: Object.fromEntries(account_counters.map((a) => [a.account_id, { id: a.account_id, lifetime: a.lifetime_units, folded: a.folded_units }])),
     groups: {},
     global: { gross: global.gross_added_units, corrected: global.corrected_units },
     months: Object.fromEntries(month_totals.map((m) => [m.attributed_month, {
-      state: 'OPEN', accepted: m.accepted_units, live: m.live_units, aggregate: 0, pool: 0, acceptedRows: m.accepted_rows, liveRows: m.live_rows, aggregateRows: 0, poolRows: 0,
+      state: 'OPEN', accepted: m.accepted_units, live: m.live_units, aggregate: 0, pool: m.pool_units, acceptedRows: m.accepted_rows, liveRows: m.live_rows, aggregateRows: 0, poolRows: m.pool_rows,
     }])),
     ledger: ledger.map((r) => ({ id: r.id, accountId: r.account_id, opId: `${r.op_id}#${acceptance(r)}`, kind: r.kind, units: r.units, groupId: r.group_id, month: r.attributed_month, corrects: r.corrected_submission_id })),
     chunks: [], published: 0, basis: null,
@@ -33,10 +33,14 @@ export function drift(sqlite, { now, retention, prev = null }) {
   const add = (id, counter, detail) => found.push({ id, counter, detail });
   const { ledger, operation_keys: keys, account_counters, global_counter: [global], month_totals } = dump(sqlite);
 
-  // I3, gross and corrected parts, from the rows
+  // Half way through a deletion the keys and the last time are still there, but not all rows.
+  const deleting = new Set(sqlite.prepare("SELECT id FROM accounts WHERE state = 'DELETING'").all().map((a) => a.id));
+
+  // I3, gross and corrected parts, from the rows. The parts of rows that went to the pool are known only as at least 0.
   for (const m of month_totals) {
     const rows = ledger.filter((r) => r.attributed_month === m.attributed_month);
-    if (m.gross_units !== sum(rows, (r) => Math.max(r.units, 0)) || m.corrected_units !== sum(rows, (r) => Math.max(-r.units, 0))) add('I3', `month:${m.attributed_month}`, 'gross or corrected disagrees with the rows');
+    const parts = [m.gross_units - sum(rows, (r) => Math.max(r.units, 0)), m.corrected_units - sum(rows, (r) => Math.max(-r.units, 0))];
+    if (parts[0] - parts[1] !== m.pool_units || parts.some((left) => left < 0 || (left > 0 && !m.pool_rows))) add('I3', `month:${m.attributed_month}`, 'gross or corrected disagrees with the rows');
   }
   if (global.gross_added_units !== sum(month_totals, (m) => m.gross_units) || global.corrected_units !== sum(month_totals, (m) => m.corrected_units)) add('I3', 'global', 'gross or corrected disagrees with the months');
 
@@ -48,6 +52,7 @@ export function drift(sqlite, { now, retention, prev = null }) {
   }
   for (const key of keys) {
     const row = ledger.find((r) => r.id === key.submission_id);
+    if (!row && deleting.has(key.account_id)) continue;
     const same = row && ['account_id', 'op_id', 'public_id', 'accepted_at', 'attributed_local_date', 'attributed_month', 'late_attribution'].every((c) => row[c] === key[c]);
     if (!same || key.expires_at !== key.accepted_at + retention) add('I4', `key:${opOf(key)}`, 'key disagrees with its row');
   }
@@ -61,7 +66,7 @@ export function drift(sqlite, { now, retention, prev = null }) {
     if (fixes.slice(i + 1).some((r) => opOf(r) === opOf(row))) add('FIX', `row:${row.id}`, 'the same correction is stored twice');
   }
 
-  for (const a of account_counters) {
+  for (const a of account_counters.filter((a) => !deleting.has(a.account_id))) {
     const latest = ledger.filter((r) => r.account_id === a.account_id && r.kind === 'ADD').reduce((t, r) => Math.max(t ?? r.accepted_at, r.accepted_at), null);
     if (a.last_accepted_at !== latest) add('LAST', `account:${a.account_id}`, 'last accepted time disagrees with the rows');
   }

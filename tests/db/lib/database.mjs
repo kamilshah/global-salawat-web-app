@@ -5,6 +5,7 @@ import { migrate, readMigrations } from '../../../src/db/migrate.mjs';
 
 // The mutation test points this at a copy of the migrations with one protection removed.
 export const MIGRATIONS = readMigrations(process.env.TEST_MIGRATIONS_DIR ?? fileURLToPath(new URL('../../../migrations/', import.meta.url)));
+export const JOURNAL_MIGRATIONS = readMigrations(fileURLToPath(new URL('../../../migrations/journal/', import.meta.url)));
 
 export function open(migrations = MIGRATIONS) {
   const db = new DatabaseSync(':memory:');

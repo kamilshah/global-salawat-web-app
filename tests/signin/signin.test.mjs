@@ -43,7 +43,7 @@ test('only what the plan names is kept, and no log line holds more than the outc
   const { account } = await p.signIn(1);
   await s.browser().choose(2);
   const { accounts: [{ id, ...person }], sign_in_identities: ids, adult_confirmations: said, sessions } = s.rows();
-  assert.deepEqual(person, { zone: 'Europe/London', created_at: NOW, ref: account });
+  assert.deepEqual(person, { zone: 'Europe/London', created_at: NOW, ref: account, state: 'ACTIVE', deletion_reason: null, deletion_month: null, entry_stored: 0 });
   assert.deepEqual(ids, [{ sub: PEOPLE[0].sub, account_id: id }]);
   assert.deepEqual(said, [{ account_id: id, confirmed_at: NOW, terms_version: 'made-up-1' }]);
   assert.deepEqual(sessions.map(({ token_hash: h, ...rest }) => [/^[0-9a-f]{64}$/.test(h), rest]), [[true, { account_id: id, created_day: day(NOW), renewed_day: day(NOW), ends_day: day(NOW + 400 * DAY) }]]);
