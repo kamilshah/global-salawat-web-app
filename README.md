@@ -12,7 +12,7 @@ That description is the Owner's intent as recorded in the **proposed** [product 
 
 | Area | State |
 |---|---|
-| `main` branch | Project template and process guardrails only. **No application code.** |
+| `main` branch | Process guardrails, design documents, synthetic counting tests and a local database migration runner. **No usable app.** |
 | Application prototype | Exists on separate, **unmerged** branches as a closed technical test (Google sign-in, a counter, groups, invite links, an admin view, account deletion, a WhatsApp share button). **Experimental.** It was approved only as a small test with synthetic data, not for real users, and that approval (decisions G-012 and G-014) is itself recorded only on unmerged branches |
 | Production service | **Does not exist.** No public launch has been approved |
 | Licence | **Not yet decided in this repository.** AGPL-3.0 has been proposed on the unmerged branches. Until a `LICENSE` file is merged on `main` the code is **not** open source |
@@ -36,7 +36,7 @@ Everything about the application. In particular, known gaps reported in [issue 2
 
 ## Run it locally
 
-You need Node.js 22 or later (see `.nvmrc`). The guardrail scripts need no packages.
+You need Node.js 22.13 or later (see `.nvmrc`). The scripts and tests need no packages.
 
 ```bash
 git clone https://github.com/kamilshah/global-salawat-web-app
@@ -82,5 +82,6 @@ Two project rules apply to everyone:
 | `docs/open-source/` | Public project status and roadmap |
 | `.github/` | PR and issue templates, CI, Dependabot, branch ruleset file |
 | `scripts/` | Privacy scan, docs check, CI change detection, repository setup |
+| `src/db/` | Migration runner for a local SQLite database |
 
 The privacy scan's postcode and address patterns are for the UK. Change `scripts/lib/privacy-patterns.mjs` if the project needs something else.
