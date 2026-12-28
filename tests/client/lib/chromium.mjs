@@ -10,6 +10,9 @@ import { fileURLToPath } from 'node:url';
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 const NAMES = ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser', 'chrome'];
 
+// The browser looks for updates by itself. No other address than this machine can be found from it.
+const ALONE = ['--disable-background-networking', '--disable-component-update', '--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1'];
+
 /** The browser to use, or null. CHROME_BIN wins. */
 export function findBrowser() {
   const folders = (process.env.PATH ?? '').split(delimiter);
@@ -43,7 +46,7 @@ export async function browser(binary) {
 
   async function run(query) {
     // --no-sandbox: the sandbox does not start as root or in many CI machines. Only this repository's own page is opened.
-    const child = spawn(binary, ['--headless', '--no-sandbox', '--disable-gpu', '--no-first-run', `--user-data-dir=${profile}`, `${url}?${query}`], { stdio: 'ignore', detached: true });
+    const child = spawn(binary, ['--headless', '--no-sandbox', '--disable-gpu', '--no-first-run', ...ALONE, `--user-data-dir=${profile}`, `${url}?${query}`], { stdio: 'ignore', detached: true });
     const closed = new Promise((resolve) => { child.on('close', resolve); });
     let timer;
     try {

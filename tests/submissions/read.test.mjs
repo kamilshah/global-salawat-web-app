@@ -121,6 +121,20 @@ test('dates outside this month and bad parameters are refused, never adjusted, a
   }
 });
 
+test('a date that does not exist is refused, also when its month is the current one', async () => {
+  const s = service();
+  s.clock.now = Date.parse('2027-02-10T10:00:00.000Z');
+  await s.send(1);
+  for (const [ask, date, status] of [[s.totals, '?from=2027-02-28', 200], [s.totals, '?from=2027-02-30', 400], [s.totals, '?to=2027-02-30', 400], [s.entries, '2027-02-30', 400]]) assert.equal((await ask(date)).status, status, date);
+});
+
+test('a day whose entries were all corrected to nothing is still there, with 0', async () => {
+  const s = service();
+  const { body } = await s.send(1, { units: 3 });
+  await s.correct(2, body.submission_id, 3);
+  assert.deepEqual((await s.totals('')).body, { lifetime_units: 0, days: [{ local_date: TODAY, units: 0 }] });
+});
+
 test('without a known account nothing is returned, whatever is asked', async () => {
   const s = service();
   await s.send(1);

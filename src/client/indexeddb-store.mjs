@@ -45,8 +45,6 @@ export function indexedDbStore({ name = 'global-salawat', factory = globalThis.i
               return;
             }
             try {
-              // Copied now: what the caller does with the result later must not depend on when the write ends.
-              result = structuredClone(result);
               if (items.length) records.put({ account, items });
               else records.delete(account);
             } catch (error) {
