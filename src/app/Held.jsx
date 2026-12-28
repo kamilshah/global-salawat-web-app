@@ -5,6 +5,7 @@ import { dayName } from './days.mjs';
 const WHY = {
   offline: 'Offline. It’s kept on this device and sent when you’re back online.',
   signIn: 'Sign in again to send it. It’s kept on this device.',
+  locked: 'Open the page again to send it. It’s kept on this device.',
   later: 'It couldn’t be sent just now. It’s kept on this device, and the app keeps trying.',
 };
 

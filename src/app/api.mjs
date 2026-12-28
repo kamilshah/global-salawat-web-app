@@ -1,6 +1,6 @@
 // What the app asks its own server. An answer is used only if it has the right shape: a page of a public Wi-Fi or a proxy can
 // answer too.
-import { isEnding } from '../client/answer.mjs';
+import { isEnding, isLocked } from '../client/answer.mjs';
 
 const PATIENCE = 10_000;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -10,9 +10,17 @@ const isCount = (n) => Number.isSafeInteger(n) && n >= 0;
 // Each request about a person names the account that the app shows. If somebody else has signed in since, in another tab, the
 // server refuses it as signed out. In a header, never in the address, as addresses end up in logs.
 const naming = (account) => ({ 'x-account': account });
-const get = (path, headers = {}) => fetch(path, { cache: 'no-store', headers, signal: AbortSignal.timeout(PATIENCE) });
+let tellLocked = () => {};
+/** listen(locked): told with each answer whether the whole site, a test site behind a code, has locked this browser out. */
+export const onLocked = (listen) => { tellLocked = listen; };
+async function ask(path, options) {
+  const response = await fetch(path, options);
+  tellLocked(isLocked(response.status, response.status === 401 && await response.clone().json().catch(() => null)));
+  return response;
+}
+const get = (path, headers = {}) => ask(path, { cache: 'no-store', headers, signal: AbortSignal.timeout(PATIENCE) });
 
-const post = (path, body, headers = {}) => fetch(path, { method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json', ...headers }, signal: AbortSignal.timeout(SENDING) });
+const post = (path, body, headers = {}) => ask(path, { method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json', ...headers }, signal: AbortSignal.timeout(SENDING) });
 
 /** For the counter and the corrections: one attempt to send a body of an account to a path. */
 export const sendTo = (path, account) => (body) => post(path, body, naming(account));
@@ -66,9 +74,9 @@ export async function readTotals(account) {
   return { today, now: Date.parse(now), lifetime, days: days.map((d) => ({ date: d.local_date, units: d.units })) };
 }
 
-/** The number that everybody sees, or null if there is none yet. Asked for without a cookie, as the answer is the same for all. */
+/** The number that everybody sees, or null if there is none yet. It names nobody, and the server looks at no cookie for it. */
 export async function readPublicTotal() {
-  const response = await fetch('/v1/total', { cache: 'no-store', credentials: 'omit', signal: AbortSignal.timeout(PATIENCE) });
+  const response = await get('/v1/total');
   const { total } = await response.json();
   if (!response.ok || !(total === null || isCount(total))) throw new Error('not a total');
   return total;

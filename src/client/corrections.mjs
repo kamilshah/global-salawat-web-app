@@ -1,6 +1,6 @@
 // A correction is taken off once, also when its answer is lost (#106 scope 6, #96 C-1). It is kept on the device from before
 // it is sent until the server has answered, and until then its entry takes no other correction. No screen here.
-import { isEnding, isSaved } from './answer.mjs';
+import { isEnding, isLocked, isSaved } from './answer.mjs';
 
 /** The server's own refusals, all final: the same correction would be refused again, and took nothing off. */
 const REFUSED = new Set(['400 VALIDATION_FAILED', '404 NOT_FOUND', '409 OP_CONFLICT', '409 MONTH_CLOSED', '422 LIMIT_EXCEEDED']);
@@ -12,7 +12,7 @@ async function readOutcome(response) {
   const body = await response.json().catch(() => null);
   const { status } = response;
   if ((status === 200 || status === 201) && isSaved(body)) return { outcome: 'saved' };
-  if (status === 401 || isEnding(status, body)) return { outcome: 'signIn' };
+  if ((status === 401 && !isLocked(status, body)) || isEnding(status, body)) return { outcome: 'signIn' };
   if (REFUSED.has(`${status} ${body?.code}`)) return { outcome: 'refused', code: body.code };
   return { outcome: 'unknown' };
 }

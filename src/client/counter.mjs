@@ -91,7 +91,7 @@ export function createCounter({ store, account, clock, dateOf, settings, send, o
       tried.add(item.opId);
       const body = { op_id: item.opId, units: item.units, source: item.source, claimed_occurred_at: new Date(item.claimedAt).toISOString(), sent_at: new Date(clock()).toISOString() };
       const answer = await Promise.resolve(body).then(send).then(readAnswer).catch(() => ({ kind: 'later', after: 0 }));
-      if (answer.kind === 'later' || answer.kind === 'signIn') return { stopped: answer.kind, after: answer.after };
+      if (['later', 'signIn', 'locked'].includes(answer.kind)) return { stopped: answer.kind, after: answer.after };
       if (answer.kind !== 'skip') await settle(item.opId, answer);
       if (answer.kind === 'saved') { saved.push(answer.body); failures = 0; }
     }
@@ -168,7 +168,7 @@ export function createCounter({ store, account, clock, dateOf, settings, send, o
     }),
     /**
      * Sends everything waiting, oldest first, one at a time. saved: the server's answers. stopped: null when nothing is left to
-     * try, 'offline', 'signIn', or 'later' with wait: milliseconds until the next try is worthwhile.
+     * try, 'offline', 'signIn', 'locked', or 'later' with wait: milliseconds until the next try is worthwhile.
      */
     sync() {
       askedAgain = true;

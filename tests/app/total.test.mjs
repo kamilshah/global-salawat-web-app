@@ -123,7 +123,7 @@ test('The shared total', { skip: binary ? false : 'no Chrome or Chromium on this
       assert.equal(asked(), before);
       await one.click('link', 'Home');
       await until(() => asked() === before + 1, 'the total to be asked for');
-      assert.deepEqual(await one.evaluate('sentWith'), [['omit', null, 'no-store']]);
+      assert.deepEqual(await one.evaluate('sentWith'), [[null, {}, 'no-store']]);
     }),
 
     ...[['in light', {}], ['in dark', { dark: true }], ['320 pixels wide', { width: 320, height: 640 }],

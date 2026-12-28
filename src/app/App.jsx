@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import mark from '../../design/prototype/salawat-mark.jpg';
 import { Account } from './Account.jsx';
-import { EndedError, deleteAccount, readSession } from './api.mjs';
+import { EndedError, deleteAccount, onLocked, readSession } from './api.mjs';
 import { Count } from './Count.jsx';
 import { Button, Problem, focusHeading } from './controls.jsx';
 import { DeleteAccount, Ended } from './Delete.jsx';
@@ -28,6 +28,8 @@ const titleOf = ({ name, date }) => (date ? dayName(date) : SCREENS[name].title)
 export function App() {
   /** state: 'loading', 'failed', 'nobody', 'ended', or 'ready' with the person. note: what just happened. */
   const [session, setSession] = useState({ state: 'loading' });
+  const [locked, setLocked] = useState(false);
+  useEffect(() => onLocked(setLocked), []);
   /** The account is being deleted, or gone. Only then does the device lose what it has of it. */
   const end = useCallback(async (account, deleted) => {
     setSession({ state: 'loading' }); // so that nothing is counted for it any more
@@ -92,6 +94,7 @@ export function App() {
     <>
       {session.person?.test && <p className="test"><strong>Test version</strong> · made-up data · all limits are test values</p>}
       <header className="brand"><img src={mark} alt="" width="26" height="34" /><span>Global Salawat</span></header>
+      {locked && <Problem><strong>This site has locked.</strong> What you count is kept on this device. <a href="/">Open the page again</a> and enter the code.</Problem>}
       {session.state === 'ready' ? <SignedIn key={session.person.account} person={session.person} note={session.note} onSignOut={onSignOut} onDelete={onDelete} onEnded={end} />
         : session.state === 'nobody' ? <SignedOut note={session.note} onSignedIn={onSignedIn} />
         : session.state === 'ended' ? <Ended deleted={session.deleted} cleared={session.cleared} onCheck={start} onLeave={() => { pressed.current = true; setSession({ state: 'nobody' }); }} /> : (

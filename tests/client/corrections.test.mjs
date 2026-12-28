@@ -93,7 +93,7 @@ test('only the server’s own refusal ends it; everything else keeps it', async 
   }
   const saved = { submission_id: 'id', accepted_at: '2027-01-31T10:00:00.000Z', attributed_local_date: '2027-01-31', late_attribution: false };
   for (const [status, body] of [
-    [404, 'Not found'], [404, {}], [400, { code: 'NOT_FOUND' }], [409, { code: 'LIMIT_EXCEEDED' }], [422, { code: 'NEW_CODE' }], [500, { code: 'INTERNAL' }], [503, { code: 'STORAGE_TRANSIENT' }], [429, {}],
+    [404, 'Not found'], [404, {}], [400, { code: 'NOT_FOUND' }], [409, { code: 'LIMIT_EXCEEDED' }], [422, { code: 'NEW_CODE' }], [500, { code: 'INTERNAL' }], [503, { code: 'STORAGE_TRANSIENT' }], [429, {}], [401, { code: 'LOCKED' }],
     [200, '<html>Sign in to Wi-Fi</html>'], [200, {}], [202, saved], [404, { code: 'toString' }],
   ]) {
     const d = await setUp();

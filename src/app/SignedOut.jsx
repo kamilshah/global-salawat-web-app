@@ -48,6 +48,7 @@ const WHY = {
   failed: 'Signing in didn’t work. Please try again.',
   deleting: 'This account is being deleted, so it can’t be opened. Once that is finished, you can sign in again and start from nothing.',
   other: 'Somebody else has signed in on this browser since. Please sign in again to use your own account.',
+  busy: 'Too many people are signing in just now. Please wait a minute and try again.',
   unavailable: 'Signing in isn’t available just now.',
 };
 
@@ -113,7 +114,7 @@ function Confirm({ why: name = '', onSignedIn }) {
       <p className="muted">Your days start and end in this time zone. It can’t be changed later in this version.</p>
       {told('all')}
       <div className="row"><Button type="submit" className="primary wide" once>Continue</Button></div>
-      <div className="row"><Button className="wide" once onClick={() => run(async () => { await stopSignUp(name); return 'STOPPED'; })}>I am under 18</Button></div>
+      <div className="row"><Button className="wide" once onClick={() => run(async () => { return (await stopSignUp(name)) === 'LOCKED' ? 'UNREACHABLE' : 'STOPPED'; })}>I am under 18</Button></div>
     </form>
   );
 }
