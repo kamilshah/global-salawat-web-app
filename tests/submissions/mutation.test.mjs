@@ -100,6 +100,8 @@ const GROUPS = [
     ['days of the own account', 'FROM ledger WHERE account_id = ? AND', "FROM ledger WHERE ? <> '' AND", TOTALS],
     ['days in the range asked for', 'BETWEEN ? AND ?', "BETWEEN min(?, '2') AND max(?, '3')", TOTALS],
     ['days in order', '\n  ORDER BY local_date', '\n  ORDER BY local_date DESC', TOTALS],
+    ['a fully corrected day stays', 'GROUP BY attributed_local_date', 'GROUP BY attributed_local_date HAVING sum(units) <> 0', 'a day whose entries were all'],
+    ['a date must exist', ' && new Date(ms).toISOString().startsWith(date)', '', 'a date that does not exist'],
     ['one statement for both', 'const rows = await db.all(TOTALS, accountId, accountId, from, to);', 'const rows = [...(await db.all(TOTALS, accountId, accountId, from, to)).slice(0, 1), ...(await db.all(TOTALS, accountId, accountId, from, to)).slice(1)];', 'a save between any two steps'],
     ['missing counter', "if (!lifetime) throw new Error('COUNTER_MISSING');", '', 'a missing counter is an error'],
     ['entries of the own account', "entry WHERE account_id = ? AND", "entry WHERE ? <> '' AND", ENTRIES],

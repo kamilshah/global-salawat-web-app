@@ -115,10 +115,15 @@ test('each answer leads to its own state, and only a complete 200 or 201 counts 
 });
 
 test('one entry that always meets a server fault does not hold back the others; a stop holds all', async () => {
-  const { s, d, open } = pair();
-  await add(open(), 5, 6, 7);
-  const result = await open(async (body) => (body.units === 6 ? refusal(500, 'INTERNAL')() : s.sendAs()(body))).sync();
-  assert.deepEqual([result.saved.length, result.stopped, d.held().map((i) => i.units)], [2, 'later', [6]]);
+  for (const fault of [refusal(422, 'LIMIT_EXCEEDED'), refusal(500, 'INTERNAL')]) {
+    const { s, d, open } = pair();
+    await add(open(), 5, 6, 7);
+    const result = await open(async (body) => (body.units === 6 ? fault() : s.sendAs()(body))).sync();
+    assert.deepEqual([result.saved.length, result.stopped, d.held().map((i) => i.units)], [2, 'later', [6]]);
+  }
+  const { d, open } = pair();
+  await add(open(), 6);
+  await open(refusal(500, 'INTERNAL')).sync();
   await add(open(), 8);
   let tries = 0;
   await open(async () => { tries += 1; return refusal(503, 'STORAGE_TRANSIENT')(); }).sync();
@@ -232,6 +237,29 @@ test('an attempt still travelling: what was never surely refused is not offered 
   await open(offline).sync();
   answer(await refusal(422, 'OP_TOO_OLD')());
   await first;
+  assert.deepEqual(states(d), ['unknown']);
+});
+
+test('two tabs send the same entry: the second answer never touches another entry, nor what the first has settled', async () => {
+  const { s, d, open } = pair();
+  await add(open(), 5);
+  /** A tab whose first answer is held back until it is given one. After that it is offline. */
+  const held = async () => {
+    let answer;
+    const run = open(() => (answer ? offline() : new Promise((resolve) => { answer = resolve; }))).sync();
+    while (!answer) await null;
+    return async (response) => { answer(await response); await run; };
+  };
+  const late = await held();
+  await open().sync(); // saved, and gone from the device
+  await add(open(), 6);
+  await late(reply(200, saved)());
+  assert.deepEqual([d.held().map((i) => i.units), s.counted().length], [[6], 1]);
+
+  const again = await held();
+  await open(refusal(422, 'OP_TOO_OLD')).sync();
+  assert.deepEqual(states(d), ['unknown']);
+  await again(refusal(422, 'OP_TOO_OLD')());
   assert.deepEqual(states(d), ['unknown']);
 });
 

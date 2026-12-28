@@ -25,6 +25,8 @@ const TOO_OLD = 'too old: never sent is expired';
 const WAITS = 'waits grow up to a limit';
 const HOLDS = 'one entry that always meets';
 const ADDED = 'an entry added while sending';
+const RANDOM = 'random runs';
+const SAME = 'two tabs send the same entry';
 const START = 'it does not start without';
 
 // [test file, code to change, [[protection, text, replacement, start of the test that must fail], ...]]
@@ -64,6 +66,8 @@ const GROUPS = [
     ['a refusal is not offered again', " && item.reason === 'OP_INVALID_TIME'", '', ANSWERS],
     ['maybe counted after a wrong time', "['OP_TOO_OLD', 'OP_INVALID_TIME'].includes(code)", "code === 'OP_TOO_OLD'", UNKNOWN],
     ['a late save settles any state', "if (kind === 'saved') items.splice(at, 1);", "if (kind === 'saved' && item.state !== 'unknown') items.splice(at, 1);", TRAVELLING],
+    ['an entry that is gone is left alone', 'if (at < 0) return;\n    const item', 'const item', SAME],
+    ['a settled entry stays as it is', "else if (['sent', 'resent'].includes(item.state))", 'else', SAME],
     ['a fault holds back only its own entry', "if (answer.kind !== 'skip') await", "if (answer.kind === 'skip') return { stopped: 'later', after: 0 };\n      await", HOLDS],
     ['a stop holds all', "if (answer.kind === 'later' || answer.kind === 'signIn') return { stopped: answer.kind, after: answer.after };", "if (answer.kind === 'signIn') return { stopped: answer.kind }; if (answer.kind === 'later') continue;", HOLDS],
     ['no attempt while offline', 'while (online())', 'while (true)', 'what was counted offline'],
@@ -79,16 +83,28 @@ const GROUPS = [
   ['send', 'src/client/answer.mjs', [
     ['saved needs the whole body', '(status === 200 || status === 201) && isSaved(body)', 'status === 200 || status === 201', ANSWERS],
     ['saved needs 200 or 201', '(status === 200 || status === 201) && isSaved(body)', 'isSaved(body)', ANSWERS],
+    ['a limit holds back only its own entry', " || body?.code === 'LIMIT_EXCEEDED'", '', HOLDS],
     ['refused needs the server code', 'body?.code && REFUSED[status] === body.code', 'REFUSED[status]', ANSWERS],
     ['too old needs the server code', "status === 422 && body?.code === 'OP_TOO_OLD'", 'status === 422', ANSWERS],
     ['signed out', "if (status === 401) return { kind: 'signIn' };", '', ANSWERS],
     ['an unreadable answer', '.catch(() => null)', '', WAITS],
+  ]],
+  ['random', 'src/client/counter.mjs', [
+    ['the attempt is stored first', "item.state = item.state === 'waiting' ? 'sent' : 'resent';", '', RANDOM],
+    ['a second attempt is known', "item.state === 'waiting' ? 'sent' : 'resent'", "'sent'", RANDOM],
+    ['an attempted entry never expires by age', "['open', 'waiting'].includes(item.state) && tooOld", "['open', 'waiting', 'sent'].includes(item.state) && tooOld", RANDOM],
+    ['unknown is not offered again', "item.state === 'expired' || (", "item.state === 'expired' || item.state === 'unknown' || (", RANDOM],
+    ['added again replaces the old one', 'items[at] = newItem', 'items[items.length] = newItem', RANDOM],
+    ['expired is final', "const TO_SEND = ['waiting', 'sent', 'resent'];", "const TO_SEND = ['waiting', 'sent', 'resent', 'expired'];", RANDOM],
+    ['an entry that is gone is left alone', 'if (at < 0) return;\n    const item', 'const item', RANDOM],
+    ['only saved removes', "if (kind === 'saved') items.splice(at, 1);", "if (kind === 'saved' || kind === 'tooOld') items.splice(at, 1);", RANDOM],
   ]],
   ...(findBrowser() ? [['store', 'src/client/indexeddb-store.mjs', [
     ['stored means complete', 'tx.oncomplete = () => resolve(result);', "tx.oncomplete = () => {}; read.addEventListener('success', () => resolve(result));", 'browser: a write that fails at its very end'],
     ['on the disk', ", { durability: 'strict' }", '', 'browser: a write is asked to be safely on disk'],
     ['its own error is passed on', 'throw own ?? new', 'throw new', 'browser: a change that throws'],
     ['every failure is "not saved"', 'throw own ?? new NotSavedError({ cause });', 'throw cause;', 'browser: without storage'],
+    ['a failed opening is reported', 'request.onerror = () => reject(request.error);', '', 'browser: an opening that fails later'],
     ['a failed opening is tried again', 'opening.catch(() => { opening = null; });', 'opening.catch(() => {});', 'browser: after a failure'],
     ['a lost connection is opened again', 'db.onclose = () => { opening = null; };', '', 'browser: after a failure'],
     ['cleared storage is opened again', '{ opening = null; db.close(); }', '{ db.close(); }', 'browser: if the browser clears'],

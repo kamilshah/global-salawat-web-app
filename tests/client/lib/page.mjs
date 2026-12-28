@@ -26,6 +26,12 @@ const PARTS = {
       await fails(counter(indexedDbStore({ factory: null })).tap(), NotSavedError);
       await fails(counter(indexedDbStore({ factory: { open() { throw new DOMException('blocked', 'SecurityError'); } } })).tap(), NotSavedError);
     },
+    'an opening that fails later is reported as not saved': async () => {
+      (await wait(indexedDB.open('newer', 2))).close(); // the browser refuses to open it as version 1, and says so later
+      const late = new Promise((_, reject) => { setTimeout(() => reject(new Error('no report')), 3000); });
+      late.catch(() => {});
+      await fails(Promise.race([counter(indexedDbStore({ name: 'newer' })).tap(), late]), NotSavedError);
+    },
     'a write that fails at its very end is reported as not saved': async () => {
       const store = indexedDbStore({ name: 'late' });
       await spying(function abortLate(tx) {

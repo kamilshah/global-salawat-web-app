@@ -37,7 +37,7 @@ const reader = (event, { db, clock, principal, log }, read) => respond(event, lo
   return { status: 200, outcome: 'READ', body: await read(db, request, id, month) };
 });
 
-/** Takes the same services as createSubmissionHandler. A day with nothing counted is left out. */
+/** Takes the same services as createSubmissionHandler. A day with no entries is left out; a day whose entries were all corrected to nothing is there, with 0. */
 export const createTotalsHandler = (services) => reader('totals', services, async (db, request, accountId, month) => {
   const { from = `${month}-01`, to = `${month}-31` } = dates(request, ['from', 'to'], month);
   need(from <= to);
