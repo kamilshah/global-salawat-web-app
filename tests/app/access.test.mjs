@@ -25,7 +25,7 @@ test('For everybody', { skip: binary ? false : 'no Chrome or Chromium on this ma
     await p.shows('Test version');
     p.go = async (hash, words) => { await p.evaluate(`location.hash = '${hash}'`); await p.shows(words); };
     /** The attempt under way has ended without an answer, so that what is set next is met by the next one. */
-    p.unanswered = () => until(async () => (await p.tree()).some((n) => n.name === 'Check again' && !n.disabled), 'the attempt to end');
+    p.unanswered = () => until(async () => (await p.tree()).some((n) => n.role === 'button' && n.name === 'Check again' && !n.disabled), 'the attempt to end');
     p.back = async () => { await p.lookAway(); await p.lookBack(); };
     /** Presses Tab until the focus is on the control with this name. Each stop on the way must be seen. */
     p.tabTo = async (name, more = {}) => {
