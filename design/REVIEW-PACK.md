@@ -15,7 +15,7 @@ Design only. Application implementation has not been authorised or started. Noth
 |---|---|
 | Welcome, Sign in, 18+, Set up | Public total without signing in; adult tick-box; name and time zone |
 | Home | Today's total, lifetime total, shared total, route into counting |
-| Count | Tap or add a number, then Submit; optional group; not submitted, waiting and saved shown separately |
+| Count | Tap, then Submit; or type a number, which submits at once; optional group; not submitted, waiting and saved shown separately |
 | History and a day | Current-month daily totals; correct your own entry |
 | Groups | List, create, join, group page, manage, leave, report a concern |
 | Account | Display name, time zone, privacy, inactivity rules, warning email preview, sign out, delete |
@@ -48,7 +48,7 @@ Also open: nobody owns the correction screen (#31), and there is no defined sign
 
 ## Checks
 
-- `npm run check`: 164 tests pass; docs check and privacy scan pass.
+- `npm run check`: 166 tests pass; docs check and privacy scan pass.
 - Headless Chromium at 320, 360 and 1280 px: no accessibility violations reported by axe.
 - Pre-check: two rounds, both FAIL. See [CHECKER-REPORT.md](CHECKER-REPORT.md). **The round 2 fixes and the submit-by-hand and theme changes have not been independently checked.**
 - The Owner-named Checker has not run. Task for it: [CHECKER-HANDOVER.md](CHECKER-HANDOVER.md).

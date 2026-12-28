@@ -38,16 +38,24 @@ test('the public total never moves in response to a save or a correction', () =>
 
 test('a count stays on the device until the person submits it', () => {
   const s = fresh(); const before = s.lifetime, entries = s.entries.length;
-  M.tap(s); M.tap(s); M.addManual(s, '33', 'f1');
+  M.tap(s); M.tap(s);
   M.sync(s);
-  assert.equal(M.draftUnits(s), 35);
+  assert.equal(M.draftUnits(s), 2);
   assert.equal(s.lifetime, before);
   assert.equal(s.entries.length, entries);
-  assert.equal(M.submit(s), 35);
+  assert.equal(M.submit(s), 2);
   M.sync(s);
   assert.equal(M.draftUnits(s), 0);
-  assert.equal(s.lifetime, before + 35);
+  assert.equal(s.lifetime, before + 2);
   assert.equal(s.entries.length, entries + 1, 'one history entry for one submit');
+});
+
+test('an added number is submitted at once, and leaves the tapped count waiting', () => {
+  const s = fresh(); const { lifetime } = s; const total = M.groupById(s, 'g1').total;
+  M.tap(s); M.selectGroup(s, 'g1'); M.addManual(s, '33', 'f1'); M.sync(s);
+  assert.equal(s.lifetime, lifetime + 33);
+  assert.equal(M.groupById(s, 'g1').total, total + 33);
+  assert.equal(M.draftUnits(s), 1);
 });
 
 test('the group chosen at the time of submitting applies to the whole count', () => {

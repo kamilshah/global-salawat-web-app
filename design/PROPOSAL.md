@@ -100,7 +100,8 @@ Defaults are what the prototype shows. None is approved.
 
 Requested by the Owner in review. Shown in the prototype; **not yet recorded in the decision log**.
 
-- Taps and added numbers stay on the device until the person presses **Submit**, so that history is not filled with small entries.
+- Taps stay on the device until the person presses **Submit**, so that history is not filled with small entries.
+- A typed number is submitted at once, to the group shown, and leaves the tapped count waiting (second Owner change, 2026-12-28).
 - One Submit makes one history entry for each day counted, so days stay correct. The group chosen at Submit applies to all of it.
 - Only a submitted and accepted count appears in totals, the group total, or keeps an account active (G-054).
 
@@ -109,13 +110,12 @@ It affects later work:
 - #28 closes a tap batch after a time window (`COALESCE_WINDOW`). This replaces that rule.
 - A count held too long could pass `MAX_OP_AGE` (#57) and be refused. A rule or a reminder is needed (D15).
 - An unsubmitted count is lost if browser storage is cleared (D16).
-- The planned entry record has a `source` (tap or manual). Merging both into one entry drops that difference (D17).
 
 | # | Question | Proposed default |
 |---|---|---|
 | D15 | What happens to a count not submitted for a long time? | Show its age and remind the person on the Count screen before the limit |
 | D16 | Is it acceptable that clearing browser storage loses an unsubmitted count? | Yes, and say so beside the count |
-| D17 | Must tapped and added numbers stay separate entries? | No |
+| D17 | Must tapped and added numbers stay separate entries? | Answered: yes, a typed number is submitted on its own |
 
 ## Owner change request: Salawat artwork and theme (2026-12-28)
 

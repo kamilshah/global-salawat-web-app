@@ -199,3 +199,13 @@ test('a link to an unread group asks for the notice first, and a link to a group
   a.go('count.nope');
   assert.equal(selected(a), '');
 });
+
+test('adding a number submits it straight away and says where it goes', () => {
+  const a = boot(); a.go('count.g2'); a.act('tap');
+  assert.match(a.text(), /Goes to: Demo Study Group/);
+  assert.match(a.text(), />Submit this number</);
+  a.set('#units', '50'); a.main.listeners.submit({ preventDefault() {}, target: { id: 'manual' } }); a.run();
+  assert.equal(waiting(a), '1');
+  a.go('history');
+  assert.match(a.text(), /Lifetime total: <strong>4,260</);
+});

@@ -90,7 +90,7 @@
       '<p class="muted">Kept on this device until you submit it.</p><div class="row"><button data-act="untap"' + (open ? '' : ' disabled') + '>Remove one</button> ' + prop('D3') + ' ' + prop('D8') + '</div></div>' +
       '<div class="status"><div class="card"><p class="muted">Saved today</p><p class="big">' + n(M.today(s)) + '</p></div><div class="card"><p class="muted">Submitted, not saved</p><p class="big">' + n(p) + '</p><p class="muted">' + state + '</p></div></div>' +
       queueNotices() +
-      '<section class="card"><h2 id="mh">Add a number</h2><p class="muted">For Salawat you recited away from the app.</p><form id="manual" novalidate><label for="units">How many?</label><input type="text" inputmode="numeric" id="units" autocomplete="off"' + (ui.error ? ' aria-invalid="true" aria-describedby="uerr"' : '') + '>' + (ui.error ? '<p id="uerr" class="error" role="alert">' + ui.error + '</p>' : '') + '<div class="row"><button class="primary">Add to my unsubmitted count</button></div></form></section>' +
+      '<section class="card"><h2 id="mh">Submit a number</h2><p class="muted">For Salawat you recited away from the app.</p><form id="manual" novalidate><label for="units">How many?</label><input type="text" inputmode="numeric" id="units" autocomplete="off"' + (ui.error ? ' aria-invalid="true" aria-describedby="uerr"' : '') + '>' + (ui.error ? '<p id="uerr" class="error" role="alert">' + ui.error + '</p>' : '') + '<p class="muted">Goes to: ' + esc(groupName(s.selectedGroup)) + '</p><div class="row"><button class="primary">Submit this number</button></div></form></section>' +
       '<p class="muted">Counts are your own and self-reported.</p>';
   };
 
@@ -323,7 +323,7 @@
     const res = M.addManual(s, $('#units').value, 'form' + ui.formKey);
     ui.error = res.ok ? '' : res.error;
     if (res.ok) { ui.formKey += 1; $('#units').value = ''; }
-    render(); if (res.ok) say('Added. Not submitted yet.');
+    render(); if (res.ok) { say('Submitted.'); scheduleSync(); }
   });
   main.addEventListener('change', (e) => {
     if (e.target.id === 'grp') {

@@ -68,7 +68,8 @@
     if (Number(text) > MAX_PER_ENTRY) return { ok: false, error: 'That is more than one entry can hold (demo limit ' + MAX_PER_ENTRY + ').' };
     if (s.keys[formKey]) return { ok: true, duplicate: true };
     s.keys[formKey] = true;
-    draftFor(s, Number(text), 'manual');
+    // A typed number is deliberate, so it is submitted at once; only taps wait on the device.
+    newOp(s, Number(text), s.selectedGroup, 'manual', false);
     return { ok: true };
   }
 
