@@ -1,16 +1,17 @@
 // Removes one protection at a time, in a throwaway copy, and checks that the named test fails. Local SQLite, not Cloudflare D1.
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
-const COPIED = ['package.json', 'src', 'migrations', 'tests/db', 'tests/deletion', 'tests/submissions', 'tests/synthetic'];
+const COPIED = ['package.json', 'src', 'migrations', 'tests/db', 'tests/deletion', 'tests/submissions', 'tests/signin', 'tests/synthetic'];
 const DATABASE = 'tests/db/delete-account.test.mjs';
 const STEPS = 'tests/deletion/steps.test.mjs';
+const SERVER = 'tests/deletion/server.test.mjs';
 const LEAVES = 'a ledger row leaves only';
 const POOL = 'each row that leaves';
 const TAKES_NOTHING = 'an account that is being deleted';
@@ -18,6 +19,8 @@ const FINAL = 'a deletion is never taken back';
 const GOES = 'an account goes only once';
 const JOURNAL = 'the journal holds';
 const EVERYTHING = 'everything of the person goes';
+const ONLY = 'only the person who is signed in';
+const WHILE = 'while it can’t be finished';
 const STOPPED = 'stopped before or after any write';
 
 // [test file, changed file, [[what, text, replacement, start of the test that must fail]]]
@@ -66,10 +69,30 @@ const GROUPS = [
     ['corrections leave first', 'ORDER BY id DESC', 'ORDER BY id', STOPPED],
     ['every piece', 'while ((await db.all', 'if ((await db.all', EVERYTHING],
     ['a started sign-up', "      ['DELETE FROM started_sign_ups WHERE sub IN (SELECT sub FROM sign_in_identities WHERE account_id = ?)', id],\n", '', EVERYTHING],
-    ['one does not hold up another', 'await goOn(id).then(tell, stopped);', 'await goOn(id).then(tell);', 'one deletion that can’t go on'],
-    ['only fixed names in the log', '/^[A-Z_]+$/.test(reason) && ', '', 'without the journal'],
+    ['one does not hold up another', 'return outcome; }, stopped);', 'return outcome; });', 'one deletion that can’t go on'],
+    ['only fixed names in the log', '/^[A-Z_]+$/.test(error.message) && ', '', 'without the journal'],
     ['a broken database is told', '.catch((error) => { stopped(error); return []; })', '', 'a database that can’t be read'],
     ['a number of rows', "if (!Number.isSafeInteger(rows) || rows < 1) throw", 'if (false) throw', 'it does not start without'],
+  ]],
+  [SERVER, 'src/deletion/steps.mjs', [
+    ['deleted again only who is there', "      if (!(await db.all('SELECT 1 FROM accounts WHERE id = ?', id)).length) continue;\n", '', 'restored from'],
+    ['deleted again with its own month', 'await begin(id, month);', 'await begin(id);', 'restored from'],
+    ['deleted again or known', "await begin(id, month);\n      await goOn(id);", "await begin(id, month);\n      await tryToGoOn(id);", 'after a restore'],
+    ['a device goes on with it', 'if (waiting) return tryToGoOn(waiting.id);', "if (waiting) return 'STOPPED';", WHILE],
+    ['a device is told', "return gone ? 'DELETED' : null;", 'return null;', 'the other devices'],
+  ]],
+  [SERVER, 'src/signin/handler.mjs', [
+    ['from the app only', "change('delete-account', async (request) => {", "respond('delete-account', log, async (request) => {", ONLY],
+    ['only the named one', "need(session === null || names(request, session), 'UNAUTHENTICATED');", '', ONLY],
+    ['done is said only when it is', "need(await deletion.tryToGoOn(id) === 'DELETED', 'ACCOUNT_DELETING');", 'await deletion.tryToGoOn(id);', WHILE],
+    ['never into the account', "    if (known?.state === 'DELETING') {\n      await deletion.tryToGoOn(known.account_id);\n      throw new NotSignedIn('deleting');\n    }\n", '', 'signing in meanwhile'],
+    ['a deletion just started', "fault.message === 'ACCOUNT_DELETING' ? new NotSignedIn('deleting') : fault", 'fault', 'a deletion that starts between'],
+    ['every sign-in goes on with all', '    await deletion.goOnAll(); // also for everybody, and it stops nobody\'s sign-in\n', '', 'the next sign-in of anybody'],
+    ['who asks who is signed in', 'const session = await findSession(request, now) ?? await refuseSignedOut(request);', "const session = await findSession(request, now); need(session, 'UNAUTHENTICATED');", 'the other devices'],
+  ]],
+  [SERVER, 'src/submissions/accept.mjs', [
+    ['refused, and not a fault', "error?.message === 'ACCOUNT_DELETING' ? error.message : ", '', 'a count or correction'],
+    ['no reading', "  if (account.state !== 'ACTIVE') throw new SubmissionError('ACCOUNT_DELETING'); // since the request was let in\n", '', 'nothing is read'],
   ]],
 ];
 
@@ -77,6 +100,7 @@ function failingTests(t, file, target, edit) {
   const dir = mkdtempSync(join(tmpdir(), 'deletion-mutant-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   for (const path of COPIED) cpSync(join(ROOT, path), join(dir, path), { recursive: true });
+  symlinkSync(join(ROOT, 'node_modules'), join(dir, 'node_modules'));
   if (target) writeFileSync(join(dir, target), edit(readFileSync(join(dir, target), 'utf8')));
   const { NODE_TEST_CONTEXT, TEST_MIGRATIONS_DIR, ...env } = process.env;
   return new Promise((resolve) => {
@@ -97,5 +121,5 @@ test('each protection of deleting an account has a test that fails without it', 
 });
 
 test('the unchanged copy passes, so a failure above means the removal was noticed', async (t) => {
-  for (const file of [DATABASE, STEPS]) assert.deepEqual(await failingTests(t, file), []);
+  for (const file of [DATABASE, STEPS, SERVER]) assert.deepEqual(await failingTests(t, file), []);
 });

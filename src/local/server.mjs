@@ -7,10 +7,11 @@ import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { localDatabase } from '../db/local.mjs';
 import { migrate, readMigrations } from '../db/migrate.mjs';
+import { createDeletion } from '../deletion/steps.mjs';
 import { createRoutes } from '../routes.mjs';
 import { createGoogle } from '../signin/google.mjs';
 import { CLIENT, startMadeUpGoogle } from './made-up-google.mjs';
-import { ABOUT, COUNT_SETTINGS, SIGN_IN_SETTINGS } from './test-values.mjs';
+import { ABOUT, COUNT_SETTINGS, DELETE_CHUNK_ROWS, SIGN_IN_SETTINGS } from './test-values.mjs';
 
 const HERE = '127.0.0.1';
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.jpg': 'image/jpeg' };
@@ -27,11 +28,11 @@ function readFiles(dist) {
   return new Map(Object.entries({ ...served, 'GET /': served['GET /index.html'] }));
 }
 
-/** sqlite: an open node:sqlite database. dist: the folder of the built app. Gives { url, address, close }. */
-export async function startLocal({ dist, sqlite, host = HERE, port = 0, clock = Date.now, env = process.env }) {
+/** sqlite, journal: open node:sqlite databases, the second for the deletion journal only. log(entry): outcomes only. dist: the folder of the built app. Gives { url, address, close }. */
+export async function startLocal({ dist, sqlite, journal, log = () => {}, host = HERE, port = 0, clock = Date.now, env = process.env }) {
   if (host !== HERE) throw new Error(`it starts only on ${HERE}: anybody can sign in as its made-up people`);
   if (env.NODE_ENV === 'production') throw new Error('it never runs as production: anybody can sign in as its made-up people');
-  migrate(sqlite, readMigrations(fileURLToPath(new URL('../../migrations/', import.meta.url))));
+  for (const [database, folder] of [[sqlite, '../../migrations/'], [journal, '../../migrations/journal/']]) migrate(database, readMigrations(fileURLToPath(new URL(folder, import.meta.url))));
   const files = readFiles(dist);
   // Both need the address of the app, which is known only once it listens. Until then a request waits.
   let set;
@@ -62,7 +63,10 @@ export async function startLocal({ dist, sqlite, host = HERE, port = 0, clock = 
   const stop = () => new Promise((resolve) => { server.close(resolve); server.closeAllConnections(); });
   const madeUp = await startMadeUpGoogle({ redirectUri, env }).catch(async (error) => { await stop(); throw error; });
   const google = createGoogle({ ...CLIENT, redirectUri, madeUp: madeUp.url });
-  const { routes } = createRoutes({ db: localDatabase(sqlite), clock, google, origin: url, settings: SIGN_IN_SETTINGS, countSettings: COUNT_SETTINGS, about: ABOUT, log: () => {} });
+  const db = localDatabase(sqlite);
+  const deletion = createDeletion({ db, journal: localDatabase(journal), clock, log, rows: DELETE_CHUNK_ROWS });
+  await deletion.goOnAll(); // whatever was stopped with the last server
+  const { routes } = createRoutes({ db, deletion, clock, google, origin: url, settings: SIGN_IN_SETTINGS, countSettings: COUNT_SETTINGS, about: ABOUT, log });
   set(routes);
   return { url, address, google: madeUp.url, close: () => Promise.all([stop(), madeUp.close()]) };
 }

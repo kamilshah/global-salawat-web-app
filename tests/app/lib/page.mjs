@@ -62,7 +62,7 @@ const cookiesOf = new Map(); // the address of a server: the cookie that a brows
 export async function serve(dist, { signedIn = true, ...more } = {}) {
   const sqlite = new DatabaseSync(':memory:');
   const clock = { now: NOW };
-  const server = await startLocal({ dist, sqlite, port: 0, clock: () => clock.now, env: {}, ...more });
+  const server = await startLocal({ dist, sqlite, journal: new DatabaseSync(':memory:'), port: 0, clock: () => clock.now, env: {}, ...more });
   const cookie = { name: '__Host-session', value: TOKEN, url: server.url, path: '/', secure: true, httpOnly: true, sameSite: 'Lax' };
   /** Makes the session of PERSON. After it has ended, a browser that is given the cookie is signed in again. */
   const startSession = () => {
