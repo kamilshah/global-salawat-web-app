@@ -1,17 +1,13 @@
 // Local SQLite (node:sqlite), not Cloudflare D1. Synthetic data only.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ADD, CORRECTION, KEY, insert, open } from './lib/database.mjs';
+import { ADD, CONFLICTS, CORRECTION, KEY, MIGRATIONS, dump, insert, open as openWith } from './lib/database.mjs';
 
-const CONFLICTS = ['', 'OR IGNORE', 'OR REPLACE', 'OR FAIL', 'OR ROLLBACK', 'OR ABORT'];
-const TABLES = ['ledger', 'operation_keys', 'account_counters', 'global_counter', 'month_totals', 'ledger_high_water'];
+// The opaque id of 0003 has its own tests.
+const open = () => openWith(MIGRATIONS.slice(0, 2));
+
 const FEBRUARY = { occurred_local_date: '2027-02-01', attributed_local_date: '2027-02-01', attributed_month: '2027-02' };
 
-const dump = (db, bigInts = false) => Object.fromEntries(TABLES.map((t) => {
-  const all = db.prepare(`SELECT * FROM ${t}`);
-  all.setReadBigInts(bigInts);
-  return [t, all.all().map((r) => ({ ...r }))];
-}));
 const counters = (db) => {
   const { account_counters: a, global_counter: [g], month_totals: m } = dump(db);
   return {
@@ -25,9 +21,9 @@ function refused(setUp, row, reason) {
   for (const conflict of CONFLICTS) {
     const db = open();
     setUp(db);
-    const before = dump(db, true);
+    const before = dump(db);
     assert.throws(() => insert(db, 'ledger', row, conflict), reason, conflict);
-    assert.deepEqual(dump(db, true), before, conflict);
+    assert.deepEqual(dump(db), before, conflict);
   }
 }
 
@@ -87,6 +83,14 @@ test('a key whose expiry equals the accepted time is expired', () => {
   insert(db, 'operation_keys', KEY);
   insert(db, 'ledger', { ...ADD, accepted_at: KEY.expires_at });
   assert.equal(counters(db).lifetime[0], 3);
+});
+
+test('a different op from the same account is accepted while a key is live', () => {
+  const db = open();
+  insert(db, 'ledger', ADD);
+  insert(db, 'operation_keys', KEY);
+  insert(db, 'ledger', { ...ADD, op_id: 'op-3' });
+  assert.equal(counters(db).lifetime[0], 6);
 });
 
 test('the same op_id from another account is not a duplicate', () => {
