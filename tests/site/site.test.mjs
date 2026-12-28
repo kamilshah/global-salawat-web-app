@@ -7,6 +7,7 @@ import test from 'node:test';
 import { localDatabase } from '../../src/db/local.mjs';
 import { migrate } from '../../src/db/migrate.mjs';
 import { createSite } from '../../src/site/site.mjs';
+import worker from '../../src/site/worker.mjs';
 import { JOURNAL_MIGRATIONS, MIGRATIONS } from '../db/lib/database.mjs';
 
 const ORIGIN = 'https://site.example.com';
@@ -255,6 +256,18 @@ test('over a limit: the code is not even looked at, signing in is put off, and a
   assert.equal((await b.count(5)).status, 201);
   over.add('account');
   assert.deepEqual([(await b.count(5)).body.code, all(s.sqlite, 'ledger').length], ['TOO_MANY', 1]);
+});
+
+test('a limiter that fails, or that is not there at all, lets the request through', async (t) => {
+  const log = t.mock.method(console, 'log', () => {});
+  for (const [limiter, status, lines] of [
+    [undefined, 303, 1], [{ limit: async () => { throw new Error('x'); } }, 303, 1], [{ limit: async () => ({ success: true }) }, 303, 0], [{ limit: async () => ({ success: false }) }, 429, 0],
+  ]) {
+    log.mock.resetCalls();
+    const answer = await worker.fetch(new Request(`${ORIGIN}/gate`, { method: 'POST', body: new URLSearchParams({ code: CODE }) }), { SITE_CODE: CODE, OPEN: 'yes', SIGN_IN_LIMIT: limiter });
+    assert.equal(answer.status, status);
+    assert.deepEqual(log.mock.calls.map((c) => c.arguments[0]).filter((l) => l.includes('limiter')), Array(lines).fill('{"event":"limiter","outcome":"STOPPED"}'));
+  }
 });
 
 test('every answer carries the page policy, is kept by nobody in between, and asks not to be listed', async () => {

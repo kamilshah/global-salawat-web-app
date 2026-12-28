@@ -5,8 +5,15 @@ import { createSite } from './site.mjs';
 /** Only the app's own lines are written, which hold fixed names. Cloudflare's line for each request is off (wrangler.jsonc). */
 const log = (entry) => console.log(JSON.stringify(entry));
 
-/** Cloudflare's limiter is a brake and no guarantee, so a fault of it lets the request through. */
-const within = (limiter, key) => limiter.limit({ key }).then(({ success }) => success, () => { log({ event: 'limiter', outcome: 'STOPPED' }); return true; });
+/** Cloudflare's limiter is a brake and no guarantee, so a fault of it lets the request through, and so does a plan without one. */
+async function within(limiter, key) {
+  try {
+    return (await limiter.limit({ key })).success;
+  } catch {
+    log({ event: 'limiter', outcome: 'STOPPED' });
+    return true;
+  }
+}
 
 const site = (env) => createSite({
   db: d1Database(env.DB),
