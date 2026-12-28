@@ -233,6 +233,45 @@ test('Count', { skip: binary ? false : 'no Chrome or Chromium on this machine (s
       await p.shows('4 waiting to be saved.');
     }),
 
+    page('the site has locked: the count is kept, the person is told to open the page again, and then it is sent once', async (p, s) => {
+      await p.meet('/v1/*', { status: 401, body: { code: 'LOCKED', retryable: true, message: 'x' } });
+      await p.enter(4);
+      await p.shows('This site has locked.');
+      await p.shows('Open the page again to send it.');
+      await p.shows('4 waiting to be saved.');
+      assert.doesNotMatch(await p.text(), /signed out|Sign in again/);
+      await p.meet('/v1/*', null);
+      await p.click('link', 'Open the page again');
+      await until(() => s.ledger().length, 'the count to be saved');
+      await p.pass(0);
+      await p.quiet();
+      assert.deepEqual(s.ledger(), [[4, 'MANUAL']]);
+      assert.doesNotMatch(await p.text(), /has locked/);
+    }),
+
+    page('the site has locked and is opened in another tab: this one goes on by itself when it is looked at', async (p, s) => {
+      await p.meet('/v1/*', { status: 401, body: { code: 'LOCKED', retryable: true, message: 'x' } });
+      await p.enter(4);
+      await p.shows('This site has locked.');
+      await p.meet('/v1/*', null);
+      await p.pass(0);
+      await p.shows(savedToday(4));
+      await until(async () => !/has locked/.test(await p.text()), 'the notice to go');
+      assert.deepEqual(s.ledger(), [[4, 'MANUAL']]);
+    }),
+
+    page('a page of the host in place of an answer, over its limits: the count is kept and sent later, once', async (p, s) => {
+      for (const status of [429, 503]) {
+        await p.meet(SUBMISSIONS, { status, body: '<html>error code: 1027</html>' });
+        await p.enter(4);
+        await p.shows('It couldn’t be sent just now.');
+        await p.meet(SUBMISSIONS, null);
+        await p.pass(0);
+        await p.shows('Everything submitted is saved.');
+      }
+      assert.deepEqual(s.ledger(), [[4, 'MANUAL'], [4, 'MANUAL']]);
+    }),
+
     page('when the device cannot store, it says not saved and the number does not rise', async (p) => {
       await p.click('button', TAP);
       await p.shows(notSubmitted(1));

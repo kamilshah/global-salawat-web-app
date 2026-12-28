@@ -1,5 +1,5 @@
-// The routes for signing in, signing up and signing out, and who a request comes from (#112). No rate limit and no bot check
-// yet, so no route may be exposed to a network.
+// The routes for signing in, signing up and signing out, and who a request comes from (#112). No bot check yet, and limits only
+// if they are given, so without them no route may be exposed to a network.
 import { respond } from '../submissions/accept.mjs';
 import { SubmissionError } from '../submissions/errors.mjs';
 import { readText } from '../submissions/request.mjs';
@@ -12,6 +12,8 @@ const DAY = 86_400_000;
 const SESSION_DAYS = 400; // G-061
 const SETTINGS = ['SIGN_IN_LASTS', 'SIGN_UP_LASTS', 'TERMS_VERSION', 'MAX_BODY_BYTES'];
 const ZONE = /^[A-Za-z][\w+-]*(\/[\w+-]+)*$/;
+
+const NO_LIMITS = { account: async () => true, signIn: async () => true };
 
 const utcDay = (ms) => new Date(ms).toISOString().slice(0, 10);
 const need = (ok, code = 'VALIDATION_FAILED') => { if (!ok) throw new SubmissionError(code); };
@@ -39,9 +41,10 @@ function knownZone(zone) {
 /**
  * db, clock, log: as for createSubmissionHandler. google: from createGoogle, or null. origin: the app's own address, such as
  * https://example.com. about: what the app is told next to the account and its zone.
- * deletion: from createDeletion. Gives { routes, principal }. principal(request): { accountId }; it refuses if nobody is signed in or the app names another account.
+ * limits: { account(id), signIn(request) }, each true while within the limit. deletion: from createDeletion. Gives { routes, principal, changer, clean }.
+ * changer: principal, for a request that changes something. clean(): removes what has ended. principal(request): { accountId }; it refuses if nobody is signed in or the app names another account.
  */
-export function createSignIn({ db, clock, google, deletion, origin, settings, log, about = {}, newId = () => crypto.randomUUID() }) {
+export function createSignIn({ db, clock, google, deletion, origin, settings, log, about = {}, limits = NO_LIMITS, newId = () => crypto.randomUUID() }) {
   const { SIGN_IN_LASTS, SIGN_UP_LASTS, TERMS_VERSION, MAX_BODY_BYTES } = check(settings);
 
   // The 18+ screen names the sign-up that it is about, or one left open in a tab would answer for the next new person. The name
@@ -54,7 +57,7 @@ export function createSignIn({ db, clock, google, deletion, origin, settings, lo
     }
   }
 
-  // Nothing else removes what has ended, so each sign-in does it for everybody. A clean-up by the clock comes with hosting.
+  // Each sign-in does it for everybody, and so does clean() where there is a timer.
   const removeEnded = (now) => [['DELETE FROM sessions WHERE ends_day <= ?', utcDay(now)], ['DELETE FROM started_sign_ups WHERE ends_at <= ?', now]];
 
   const sessionCookie = (token) => setCookie('session', token, SESSION_DAYS * DAY / 1000);
@@ -75,6 +78,7 @@ export function createSignIn({ db, clock, google, deletion, origin, settings, lo
   async function namedSession(request) {
     const session = await findSession(request, clock());
     need(session === null || names(request, session), 'UNAUTHENTICATED');
+    if (session) need(await limits.account(session.id), 'TOO_MANY');
     return session;
   }
 
@@ -92,7 +96,7 @@ export function createSignIn({ db, clock, google, deletion, origin, settings, lo
       const error = fault.message === 'ACCOUNT_DELETING' ? new NotSignedIn('deleting') : fault; // the deletion has just started
       const why = error instanceof NotSignedIn ? error.why : 'failed';
       outcome = error instanceof NotSignedIn ? why.toUpperCase() : 'INTERNAL';
-      return [`/#signin.${why}`, why === 'unavailable' ? [] : [dropCookie('sign-in')]];
+      return [`/#signin.${why}`, ['unavailable', 'busy'].includes(why) ? [] : [dropCookie('sign-in')]];
     });
     log({ event, status: 303, outcome });
     const response = new Response(null, { status: 303, headers: { location: to, 'cache-control': 'private, no-store', 'referrer-policy': 'no-referrer' } });
@@ -105,8 +109,9 @@ export function createSignIn({ db, clock, google, deletion, origin, settings, lo
     return work(request);
   });
 
-  const start = visit('sign-in', async () => {
+  const start = visit('sign-in', async (request) => {
     if (!google) throw new NotSignedIn('unavailable');
+    if (!await limits.signIn(request)) throw new NotSignedIn('busy');
     await deletion.goOnAll(); // also for everybody, and it stops nobody's sign-in
     const now = clock();
     await db.batch(removeEnded(now));
@@ -218,7 +223,19 @@ export function createSignIn({ db, clock, google, deletion, origin, settings, lo
     return { status: 200, outcome: 'DELETED', body: {}, cookies: [dropCookie('session')] };
   });
 
+  async function principal(request) {
+    const session = await findSession(request, clock());
+    return session && names(request, session) ? { accountId: session.id } : refuseSignedOut(request);
+  }
+
   return {
+    principal,
+    async changer(request) {
+      const who = await principal(request);
+      need(await limits.account(who.accountId), 'TOO_MANY');
+      return who;
+    },
+    clean: () => db.batch(removeEnded(clock())),
     routes: {
       'GET /v1/sign-in': start,
       'GET /v1/sign-in/return': comeBack,
@@ -228,10 +245,6 @@ export function createSignIn({ db, clock, google, deletion, origin, settings, lo
       'POST /v1/sign-out': signOut,
       'POST /v1/sign-out/everywhere': signOutEverywhere,
       'POST /v1/me/delete': deleteAccount,
-    },
-    async principal(request) {
-      const session = await findSession(request, clock());
-      return session && names(request, session) ? { accountId: session.id } : refuseSignedOut(request);
     },
   };
 }

@@ -53,6 +53,8 @@ const GROUPS = [
       ['nobody signed in', "if (response.status === 401 && session.code === 'UNAUTHENTICATED') return null;", '', 'the made-up Google'],
     ]],
     ['home', 'src/app/Home.jsx', [['today is that of the server', 'd.date === today', 'd.date === new Date().toISOString().slice(0, 10)', 'a device clock that is']]],
+    ['count', 'src/app/api.mjs', [['the site has locked', 'tellLocked(isLocked(', 'tellLocked(false && isLocked(', 'the site has locked: the count']]],
+    ['count', 'src/client/answer.mjs', [['locked is not signed out', "if (isLocked(status, body)) return { kind: 'locked' };", '', 'the site has locked: the count']]],
     ['count', 'src/app/api.mjs', [['no endless wait to send', ', signal: AbortSignal.timeout(SENDING)', '', 'an answer that never comes']]],
     ['count', 'src/app/controls.jsx', [['the focus after removing is not asked for', 'keepFocus(dialog.current); return onNo();', 'return onNo();', 'if the button of the question']]],
     ['history', 'src/app/controls.jsx', [['a double press', '(once && event.detail > 1)', 'false', 'a double press or a held key makes one correction'],
@@ -213,8 +215,7 @@ const GROUPS = [
     ['total', 'src/app/api.mjs', [
       ['only a real number', ' || !(total === null || isCount(total))', '', 'an answer that does not come'],
       ['only the answer of the server', '!response.ok || !(total', '!(total', 'an answer that does not come'],
-      ['nobody is named', "credentials: 'omit', ", '', 'it is asked for without'],
-      ['no endless wait', "credentials: 'omit', signal: AbortSignal.timeout(PATIENCE)", "credentials: 'omit'", 'an answer that never comes'],
+      ['nobody is named', "get('/v1/total')", "get('/v1/total', naming(localStorage.length))", 'it is asked for without'],
     ]],
     ['deleting', 'src/app/api.mjs', [['only the server says that nobody is signed in', "response.status === 401 && session.code === 'UNAUTHENTICATED'", 'response.status === 401 || response.status === 404', 'an answer that does not come']]],
     ['deleting', 'src/app/App.jsx', [['an old tab forgets only its own', ' && lastAccount() === account', '', 'an old tab']]],

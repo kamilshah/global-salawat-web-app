@@ -124,6 +124,14 @@ test('Signing in, for everybody', { skip: binary ? false : 'no Chrome or Chromiu
     await p.signIn(TWO);
     await p.shows('Counts of another account');
     await look('Home, with counts of another account');
+    await p.meet('/v1/*', { status: 401, body: { code: 'LOCKED' } });
+    await p.lookAway();
+    await p.lookBack();
+    await p.shows('This site has locked.');
+    await look('Home, while the site has locked');
+    await p.meet('', null);
+    await p.lookAway();
+    await p.lookBack();
     await p.click('button', 'Discard them');
     await p.find('button', 'Keep them');
     await look('the question about another account');
@@ -173,7 +181,7 @@ test('Signing in, for everybody', { skip: binary ? false : 'no Chrome or Chromiu
         if (tree.filter((n) => n.role === 'heading' && n.level === 1).length !== (tree.some((n) => n.role === 'dialog') ? 0 : 1)) wrong.push(`${where}: not one main heading`);
         if (await p.evaluate("document.title === 'Global Salawat'")) wrong.push(`${where}: a title without the name of the screen`);
       });
-      assert.deepEqual([wrong, looked], [[], 25]);
+      assert.deepEqual([wrong, looked], [[], 26]);
     }, options)),
 
     page('with the keyboard alone: sign in, say 18 or over, choose a zone, count, sign out with a question, and sign in again', async (p, s) => {

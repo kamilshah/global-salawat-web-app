@@ -95,6 +95,7 @@ test('each answer leads to its own state, and only a complete 200 or 201 counts 
     [offline, ['sent'], 'later'], [async () => undefined, ['sent'], 'later'], [refusal(503, 'STORAGE_TRANSIENT'), ['sent'], 'later'], [refusal(429, 'RATE'), ['sent'], 'later'],
     [reply(403, ''), ['sent'], 'later'], [reply(404, ''), ['sent'], 'later'], [reply(413, ''), ['sent'], 'later'], [reply(302, saved), ['sent'], 'later'],
     [refusal(500, 'INTERNAL'), ['sent'], 'later'], [refusal(422, 'LIMIT_EXCEEDED'), ['sent'], 'later'],
+    [refusal(401, 'LOCKED'), ['sent'], 'locked'], [reply(401, 'Unauthorized'), ['sent'], 'signIn'], [refusal(429, 'TOO_MANY'), ['sent'], 'later'], [refusal(503, 'CLOSED'), ['sent'], 'later'],
     [refusal(401, 'UNAUTHENTICATED'), ['sent'], 'signIn'], [refusal(409, 'ACCOUNT_DELETING'), ['sent'], 'signIn'], [refusal(410, 'ACCOUNT_DELETED'), ['sent'], 'signIn'],
     [reply(410, 'Gone'), ['sent'], 'later'], [refusal(409, 'ACCOUNT_DELETED'), ['sent'], 'later'], [refusal(410, 'ACCOUNT_DELETING'), ['sent'], 'later'],
     [reply(400, 'Bad Request'), ['sent'], 'later'], [refusal(400, 'OP_CONFLICT'), ['sent'], 'later'], [refusal(422, 'NEW_CODE'), ['sent'], 'later'],

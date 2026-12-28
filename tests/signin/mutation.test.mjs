@@ -27,6 +27,7 @@ const EVERYWHERE = 'signing out on all devices';
 const OTHERS = 'a change is taken only from';
 const FIXED = 'Google’s addresses are fixed';
 
+const LIMITED = 'whatever changes something is counted';
 // [test file, code to change, [[protection, text, replacement, start of the test that must fail], ...]]
 const GROUPS = [
   ['signin', 'src/signin/handler.mjs', [
@@ -72,8 +73,13 @@ const GROUPS = [
     ['not in the address', "request.headers.get('x-account') === session.ref", "[request.headers.get('x-account'), new URL(request.url).searchParams.get('account')].includes(session.ref)", 'there are these thirteen routes'],
   ]],
   ['account', 'src/routes.mjs', [
-    ['counts only from the app', "change('submission', createSubmissionHandler(services))", 'createSubmissionHandler(services)', 'counts and corrections too'],
-    ['corrections only from the app', "change('correction', createCorrectionHandler(services))", 'createCorrectionHandler(services)', 'counts and corrections too'],
+    ['counts only from the app', "change('submission', createSubmissionHandler({ ...services, principal: changer }))", 'createSubmissionHandler({ ...services, principal: changer })', 'counts and corrections too'],
+    ['corrections only from the app', "change('correction', createCorrectionHandler({ ...services, principal: changer }))", 'createCorrectionHandler({ ...services, principal: changer })', 'counts and corrections too'],
+  ]],
+  ['limits', 'src/signin/handler.mjs', [
+    ['the limit on counting', "need(await limits.account(who.accountId), 'TOO_MANY');", '', LIMITED],
+    ['the limit on the rest', "if (session) need(await limits.account(session.id), 'TOO_MANY');", '', LIMITED],
+    ['the limit on signing in', "if (!await limits.signIn(request)) throw new NotSignedIn('busy');", '', 'starting to sign in is counted'],
   ]],
   ['signin', 'src/signin/cookies.mjs', [
     ['no script can read it', ' HttpOnly;', '', RENEWED],
@@ -126,5 +132,5 @@ test('each protection of sign-in has a test that fails without it', { concurrenc
 });
 
 test('the unchanged copy passes, so a failure above means the removal was noticed', async (t) => {
-  for (const file of ['signin', 'account', 'google', 'schema']) assert.deepEqual(await failingTests(t, file), []);
+  for (const file of ['signin', 'account', 'google', 'schema', 'limits']) assert.deepEqual(await failingTests(t, file), []);
 });

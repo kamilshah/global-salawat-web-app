@@ -48,6 +48,7 @@ const WHY = {
   failed: 'Signing in didn’t work. Please try again.',
   deleting: 'This account is being deleted, so it can’t be opened. Once that is finished, you can sign in again and start from nothing.',
   other: 'Somebody else has signed in on this browser since. Please sign in again to use your own account.',
+  busy: 'Too many people are signing in just now. Please wait a minute and try again.',
   unavailable: 'Signing in isn’t available just now.',
 };
 
