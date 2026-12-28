@@ -14,6 +14,16 @@ import { ALONE } from '../../client/lib/chromium.mjs';
 export const NOW = Date.parse('2027-01-31T10:00:00.000Z');
 const PATIENCE = Number(process.env.APP_TEST_PATIENCE ?? 10_000);
 
+/** One part of a file. The removal tests name the one that must notice, so that they need not wait for the others. */
+export const only = (t, name, run) => (name.startsWith(process.env.APP_TEST_ONLY ?? '') ? t.test(name, run) : null);
+
+/**
+ * For open({ before }): the clock of the device, starting at an instant. page.moveClock(ms) moves it later. Timers are not touched.
+ */
+export const deviceClock = (start) => `{ const Real = Date; let off = ${start} - Real.now();
+  globalThis.moveDeviceClock = (ms) => { off += ms; };
+  globalThis.Date = class extends Real { constructor(...a) { if (a.length) super(...a); else super(Real.now() + off); } static now() { return Real.now() + off; } }; }`;
+
 /** Gives the first true answer of look(), or fails with what it last gave. */
 export async function until(look, what) {
   const end = Date.now() + PATIENCE;
@@ -24,6 +34,13 @@ export async function until(look, what) {
     await sleep(20);
   }
   throw new Error(`waited too long for: ${what}`);
+}
+
+/** The same promise, but it fails if it takes too long, and says which one it was: a test must never hang without a word. */
+function within(promise, what, ms = 3 * PATIENCE) {
+  let timer;
+  const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`no answer in ${ms} ms: ${what}`)), ms); });
+  return Promise.race([promise, late]).finally(() => clearTimeout(timer));
 }
 
 export async function buildApp() {
@@ -48,7 +65,7 @@ export async function chrome(binary) {
   const file = join(profile, 'DevToolsActivePort');
   const [port, path] = await until(() => existsSync(file) && /^\d+\n\S+/.test(readFileSync(file, 'utf8')) && readFileSync(file, 'utf8').split('\n'), 'the browser to start');
   const socket = new WebSocket(`ws://127.0.0.1:${port}${path}`);
-  await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; });
+  await within(new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; }), 'the control port');
 
   let id = 0;
   const waiting = new Map();
@@ -60,10 +77,10 @@ export async function chrome(binary) {
     waiting.delete(message.id);
     return message.error ? reject(new Error(`${method}: ${message.error.message}`)) : resolve(message.result);
   };
-  const call = (method, params = {}, sessionId = undefined) => new Promise((resolve, reject) => {
+  const call = (method, params = {}, sessionId = undefined) => within(new Promise((resolve, reject) => {
     waiting.set(id += 1, { resolve, reject, method });
     socket.send(JSON.stringify({ id, method, params, sessionId }));
-  });
+  }), `${method} ${JSON.stringify(params).slice(0, 200)}`);
 
   async function open(url, { width = 390, height = 844, dark = false, before = '' } = {}) {
     const { browserContextId } = await call('Target.createBrowserContext');
@@ -77,14 +94,23 @@ export async function chrome(binary) {
     const { sessionId } = await call('Target.attachToTarget', { targetId, flatten: true });
     const send = (method, params) => call(method, params, sessionId);
     const asked = []; // every address the page asked for
+    let rule = null; // what happens to a request of the page: see page.meet
     const said = []; // everything the page logged, and every error nobody caught
     listeners.add(({ sessionId: from, method, params }) => {
       if (from !== sessionId) return;
+      if (method === 'Fetch.requestPaused') {
+        const { requestId, responseStatusCode } = params;
+        const back = responseStatusCode !== undefined;
+        const [act, more] = back && rule === 'lose the answer' ? ['Fetch.failRequest', { errorReason: 'ConnectionReset' }]
+          : back && rule ? ['Fetch.fulfillRequest', { responseCode: rule.status, body: Buffer.from(JSON.stringify(rule.body)).toString('base64') }] : ['Fetch.continueRequest', {}];
+        send(act, { requestId, ...more }).catch(() => {}); // the rule may have ended meanwhile, which lets the request go on
+      }
       if (method === 'Network.requestWillBeSent') asked.push(params.request.url);
       if (method === 'Runtime.consoleAPICalled') said.push(params.args.map((a) => a.value ?? a.description).join(' '));
+      if (method === 'Log.entryAdded') said.push(params.entry.text); // also a breach of the page policy
       if (method === 'Runtime.exceptionThrown') said.push(params.exceptionDetails.exception?.description ?? params.exceptionDetails.text);
     });
-    for (const domain of ['Page', 'Runtime', 'Network', 'DOM', 'Accessibility']) await send(`${domain}.enable`);
+    for (const domain of ['Page', 'Runtime', 'Network', 'DOM', 'Accessibility', 'Log']) await send(`${domain}.enable`);
     await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
     await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: dark ? 'dark' : 'light' }] });
     if (before) await send('Page.addScriptToEvaluateOnNewDocument', { source: before });
@@ -103,12 +129,17 @@ export async function chrome(binary) {
       asked, said, send, evaluate, text, tree, find,
       shows: (words) => until(async () => (words instanceof RegExp ? words.test(await text()) : (await text()).includes(words)), `the words "${words}"`).catch(async (error) => { throw new Error(`${error.message}; the page says: ${await text()}`); }),
       /** A real click in the middle of a control, found by its role and name. */
-      async click(role, name) {
+      async click(role, name, { times = 1, double = false } = {}) {
         const { node } = await find(role, name);
         await send('DOM.scrollIntoViewIfNeeded', { backendNodeId: node });
-        const { model: { content: q } } = await send('DOM.getBoxModel', { backendNodeId: node });
-        const at = { x: (q[0] + q[4]) / 2, y: (q[1] + q[5]) / 2, button: 'left', clickCount: 1 };
-        for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, ...at });
+        const where = async () => (await send('DOM.getBoxModel', { backendNodeId: node })).model.content;
+        let q = await where();
+        await until(async () => { const before = q; await sleep(40); /* not a frame of the page: a tab behind another one gets none */ q = await where(); return String(q) === String(before); }, `${name} to stand still`);
+        const at = { x: (q[0] + q[4]) / 2, y: (q[1] + q[5]) / 2, button: 'left' };
+        // Sent without waiting in between, as fast as the browser takes them.
+        const all = [];
+        for (let n = 1; n <= times; n += 1) for (const type of ['mousePressed', 'mouseReleased']) all.push(send('Input.dispatchMouseEvent', { type, ...at, clickCount: double ? n : 1 }));
+        await Promise.all(all);
       },
       async key(key, more = {}) {
         const code = { Tab: 9, Enter: 13, ' ': 32 }[key];
@@ -116,6 +147,16 @@ export async function chrome(binary) {
         await send('Input.dispatchKeyEvent', { type: 'keyUp', key, windowsVirtualKeyCode: code });
       },
       offline: (offline) => send('Network.emulateNetworkConditions', { offline, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }),
+      /**
+       * What the page meets when it sends to a path: 'lose the answer' (the server has it, the page never hears), { status, body }
+       * in place of the server's answer, or null for nothing special.
+       */
+      async meet(path, next) {
+        rule = next;
+        await send(next ? 'Fetch.enable' : 'Fetch.disable', next ? { patterns: [{ urlPattern: `*${path}`, requestStage: 'Response' }] } : {});
+      },
+      moveClock: (ms) => evaluate(`moveDeviceClock(${ms})`),
+      type: (text) => send('Input.insertText', { text }),
       block: (...urls) => send('Network.setBlockedURLs', { urls }),
       /** The person goes to another app and comes back. */
       async lookAway() { await evaluate(`Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange'))`); },

@@ -1,0 +1,33 @@
+import { useEffect, useRef } from 'react';
+
+export const number = (n) => n.toLocaleString('en-GB');
+
+/** For an action whose own button goes away: the focus goes to the top of the screen, not to nowhere. */
+export const focusHeading = () => document.querySelector('main h1')?.focus();
+
+/**
+ * A button. off: it does nothing now, but keeps the focus, so that a person using the keyboard is not thrown out of place.
+ * once: the second click of a double press does nothing. A held key never presses again.
+ */
+export function Button({ off = false, once = false, onClick, className, children, ...rest }) {
+  return (
+    <button type="button" className={className} aria-disabled={off || undefined}
+      onKeyDown={(event) => { if (event.repeat && event.key !== 'Tab') event.preventDefault(); }}
+      onClick={(event) => { if (off || (once && event.detail > 1)) event.preventDefault(); else onClick?.(event); }} {...rest}>
+      {children}
+    </button>
+  );
+}
+
+/** A question on top of the page. Escape and the second button both mean no. */
+export function Ask({ title, children, yes, no, onYes, onNo }) {
+  const dialog = useRef(null);
+  useEffect(() => { dialog.current.showModal(); }, []);
+  return (
+    <dialog ref={dialog} aria-labelledby="ask" onClose={onNo}>
+      <h2 id="ask">{title}</h2>
+      {children}
+      <div className="row"><Button className="primary" once onClick={onYes}>{yes}</Button><Button onClick={() => dialog.current.close()}>{no}</Button></div>
+    </dialog>
+  );
+}

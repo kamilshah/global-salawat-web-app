@@ -1,14 +1,17 @@
 import art from '../../design/prototype/salawat.jpg';
+import { Button, focusHeading, number } from './controls.jsx';
 import { dayName } from './days.mjs';
 
-const MEANING = 'O Allah, send prayers and peace upon our Master Muhammad, and upon his Family and his Companions';
-const number = (n) => n.toLocaleString('en-GB');
+export const MEANING = 'O Allah, send prayers and peace upon our Master Muhammad, and upon his Family and his Companions';
 
-export function Home({ person, totals }) {
+export function Home({ person, totals, device: { view } }) {
+  const unsaved = view ? view.waiting + view.checking + view.needsAttention : 0;
   return (
     <>
       <img className="art" src={art} width="800" height="828" alt={`The green dome and a minaret, with the Salawat in Arabic. Meaning: ${MEANING}`} />
       <a className="button primary under-art" href="#count">Count Salawat</a>
+      {view?.notSubmitted > 0 && <p className="note"><strong>{number(view.notSubmitted)} not submitted.</strong> <a href="#count">Review and submit</a></p>}
+      {unsaved > 0 && <p className="note"><strong>{number(unsaved)} submitted, not saved.</strong> <a href="#count">See why</a></p>}
       <Totals zone={person.zone} {...totals} />
     </>
   );
@@ -21,7 +24,7 @@ function Totals({ zone, state, totals, readAfresh }) {
       <section className="card">
         <h2>Your totals</h2>
         <p role="alert">Your totals can’t be loaded. Nothing has been lost.</p>
-        <button type="button" onClick={readAfresh}>Try again</button>
+        <Button onClick={() => { focusHeading(); readAfresh(); }}>Try again</Button>
       </section>
     );
   }

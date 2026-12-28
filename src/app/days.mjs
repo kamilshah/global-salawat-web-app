@@ -1,5 +1,6 @@
 // Dates as the account sees them. No function here reads the clock of the device.
-const dateIn = (zone) => {
+/** dateIn(zone)(instant): the date there, as '2027-02-01'. */
+export const dateIn = (zone) => {
   const format = new Intl.DateTimeFormat('en-US', { timeZone: zone, calendar: 'iso8601', numberingSystem: 'latn', year: 'numeric', month: '2-digit', day: '2-digit' });
   return (instant) => {
     const part = Object.fromEntries(format.formatToParts(instant).map((p) => [p.type, p.value]));

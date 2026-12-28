@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { findBrowser } from '../client/lib/chromium.mjs';
 import { ACCOUNT, ZONE } from '../../src/local/stand-in.mjs';
-import { NOW, buildApp, chrome, serve, until } from './lib/page.mjs';
+import { NOW, buildApp, chrome, deviceClock, only, serve, until } from './lib/page.mjs';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -20,8 +20,6 @@ async function count(s, units, age = 0) {
   const response = await fetch(`${s.url}/v1/submissions`, { method: 'POST', body: JSON.stringify({ op_id: crypto.randomUUID(), units, source: 'MANUAL', claimed_occurred_at: new Date(s.clock.now - age).toISOString(), sent_at: new Date(s.clock.now).toISOString() }) });
   assert.equal(response.status, 201);
 }
-/** One part of a file. The removal tests name the one that must notice, so that they need not wait for the others. */
-const only = (t, name, run) => (name.startsWith(process.env.APP_TEST_ONLY ?? '') ? t.test(name, run) : null);
 const today = (units, date) => new RegExp(`Today\\s+${units}\\s+Saved, ${date} `);
 
 test('the frame and Home', { skip, concurrency: 4 }, async (t) => {
@@ -65,6 +63,7 @@ test('the frame and Home', { skip, concurrency: 4 }, async (t) => {
       assert.doesNotMatch(await p.text(), /Today|lifetime|\b[07]\b/);
       await p.block();
       await p.click('button', 'Try again');
+      assert.equal(await p.evaluate('document.activeElement.textContent'), 'Home');
       await p.shows(today('7', '31 January 2027'));
     }),
 
@@ -104,9 +103,67 @@ test('the frame and Home', { skip, concurrency: 4 }, async (t) => {
       await p.shows(/Today\s+0\s+Saved, 1 February 2027/);
     }),
 
+    page('a page that was frozen, with its timers, reads the totals again', async (s, open) => {
+      await count(s, 7);
+      const p = await open();
+      await p.shows(today('7', '31 January 2027'));
+      s.clock.now += DAY;
+      await p.evaluate('{ const [d, n] = [Date.now, performance.now.bind(performance)]; Date.now = () => d() + 86400000; performance.now = () => n() + 86400000; }');
+      await p.shows(/Today\s+0\s+Saved, 1 February 2027/);
+    }),
+
+    page('a hidden page does not keep reading', async (s, open) => {
+      const p = await open();
+      await p.shows(/Today\s+0/);
+      await p.lookAway();
+      const reads = () => p.asked.filter((url) => url.includes('totals')).length;
+      const before = reads();
+      await p.evaluate('{ const real = Date.now; Date.now = () => real() + performance.now() * 100; }'); // looks like sleep at every look
+      await p.evaluate('new Promise((resolve) => { setTimeout(resolve, 2500); })');
+      assert.equal(reads(), before);
+      await p.lookBack();
+      await until(() => reads() > before, 'a read');
+    }),
+
+    page('the old number goes before the new one is read, and an old answer never replaces a newer one', async (s, open) => {
+      await count(s, 7);
+      // Holds back the answers to the totals until they are let go, in any order.
+      const p = await open({ before: `{ const real = fetch; globalThis.held = []; globalThis.fetch = async (url, more) => { const answer = await real(url, more); if (globalThis.holding && String(url).includes('totals')) await new Promise((go) => { held.push(go); }); return answer; }; }` });
+      await p.shows(today('7', '31 January 2027'));
+      await p.evaluate('globalThis.holding = true');
+      await p.lookAway();
+      await p.lookBack();
+      await p.shows('Loading your totals');
+      assert.doesNotMatch(await p.text(), /\b7\b/);
+      await until(() => p.evaluate('held.length === 1'), 'the first answer');
+      await count(s, 2);
+      await p.lookAway();
+      await p.lookBack();
+      await until(() => p.evaluate('held.length === 2'), 'the second answer');
+      await p.evaluate('held[1]()');
+      await p.shows(today('9', '31 January 2027'));
+      await p.evaluate('held[0](); new Promise((resolve) => { setTimeout(resolve, 100); })');
+      assert.match(await p.text(), today('9', '31 January 2027'));
+    }),
+
+    page('an answer that never comes counts as failed after a while, and is asked for again', async (s, open) => {
+      const p = await open({ before: `{ const [real, wait] = [fetch, AbortSignal.timeout.bind(AbortSignal)]; let first = true; AbortSignal.timeout = (ms) => wait(ms / 20);
+        globalThis.fetch = (url, more) => { if (!first || !String(url).includes('totals')) return real(url, more); first = false; return new Promise((_, no) => { more.signal.onabort = () => no(more.signal.reason); }); }; }` });
+      await p.shows('can’t be loaded');
+      await p.shows(/Today\s+0/); // by itself
+    }),
+
+    page('a page that the browser kept and shows again reads the totals', async (s, open) => {
+      const p = await open();
+      await p.shows(/Today\s+0/);
+      await count(s, 9);
+      await p.evaluate("dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))");
+      await p.shows(today('9', '31 January 2027'));
+    }),
+
     ...[-365, -1, 1, 365].map((days) => page(`a device clock that is ${days} days out does not change which day is today`, async (s, open) => {
       await count(s, 7);
-      const p = await open({ before: `{ const Real = Date; const off = ${NOW + days * DAY} - Real.now(); window.Date = class extends Real { constructor(...a) { if (a.length) super(...a); else super(Real.now() + off); } static now() { return Real.now() + off; } }; }` });
+      const p = await open({ before: deviceClock(NOW + days * DAY) });
       await p.shows(today('7', '31 January 2027'));
       assert.ok(Math.abs(await p.evaluate('Date.now()') - (NOW + days * DAY)) < MINUTE);
     })),
@@ -172,5 +229,6 @@ test('the frame and Home', { skip, concurrency: 4 }, async (t) => {
     await p.shows('can’t be reached');
     await p.click('button', 'Try again');
     await p.shows(/Today\s+0/);
+    assert.equal(await p.evaluate('document.activeElement.textContent'), 'Home');
   });
 });
