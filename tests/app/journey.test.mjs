@@ -72,7 +72,7 @@ test('three people, one group, from the first link to its end', { skip: binary ?
     counted.push({ who: p.who, units, group });
     await p.click('textbox', 'How many?');
     await p.type(String(units));
-    await p.click('button', 'Submit this number');
+    await p.click('button', group ? `Submit this number to ${GROUP}` : 'Submit this number');
     await until(() => s.sqlite.prepare('SELECT count(*) AS n FROM ledger WHERE units > 0').get().n === before + 1, `${p.who}'s count of ${units}`);
   }
 

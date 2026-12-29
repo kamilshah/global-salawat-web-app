@@ -1,7 +1,7 @@
 // The private test site (#129): the whole app behind one code, with made-up people only. Never the public app: everybody who has the
 // code can sign in as any of its people.
 import { createDeletion } from '../deletion/steps.mjs';
-import { ABOUT, BATCH_SETTINGS, COUNT_SETTINGS, DELETE_CHUNK_ROWS, GROUP_SETTINGS, SIGN_IN_SETTINGS, TOTAL_SETTINGS } from '../local/test-values.mjs';
+import { ABOUT, BATCH_SETTINGS, COUNT_SETTINGS, DELETE_CHUNK_ROWS, GROUP_SETTINGS, SIGN_IN_SETTINGS, SITE_PUB_INTERVAL, TOTAL_SETTINGS } from '../local/test-values.mjs';
 import { HEADERS } from '../page-policy.mjs';
 import { createRoutes } from '../routes.mjs';
 import { createOpenId } from '../signin/openid.mjs';
@@ -11,8 +11,6 @@ import { createPublicTotal } from '../total/batch.mjs';
 import { createGate } from './gate.mjs';
 import { createMadeUpGoogle } from './made-up-google.mjs';
 
-/** A test value, like all of them: how often the shared total can change. The timer in wrangler.jsonc runs as often. */
-const PUB_INTERVAL = 15 * 60_000;
 const NO_LIMITS = { account: async () => true, signIn: async () => true };
 
 const FORM = '<form method="post" action="/gate"><p><label for="code">Code</label></p><p><input id="code" name="code" autocomplete="off" autocapitalize="none" spellcheck="false" required></p><p><button>Open the test site</button></p></form><p>If you came by an invitation to a group, open its link again after that.</p>';
@@ -77,7 +75,7 @@ export function createSite({ db, journal, files, code, open, limits = NO_LIMITS,
       if (!open) return step('delete-again', async () => { await deletion.deleteAgain(); log({ event: 'delete-again', outcome: 'DONE' }); });
       await step('clean-up', createRoutes({ ...services, deletion, origin: '', google: null }).clean);
       await deletion.goOnAll();
-      return step('public-total', () => createPublicTotal({ db, clock, log, settings: { ...BATCH_SETTINGS, PUB_INTERVAL } }).run());
+      return step('public-total', () => createPublicTotal({ db, clock, log, settings: { ...BATCH_SETTINGS, PUB_INTERVAL: SITE_PUB_INTERVAL } }).run());
     },
   };
 }

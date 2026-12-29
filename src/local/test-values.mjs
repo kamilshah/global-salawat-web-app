@@ -8,6 +8,8 @@ export const COUNT_SETTINGS = { MAX_OP_AGE, CLOCK_SKEW: 2 * MINUTE, KEY_SLACK: H
 export const SIGN_IN_SETTINGS = { SIGN_IN_LASTS: 10 * MINUTE, SIGN_UP_LASTS: 15 * MINUTE, TERMS_VERSION: 'made-up-1', MAX_BODY_BYTES: 1000 };
 export const DELETE_CHUNK_ROWS = 100;
 /** Two people are enough here, so that one person with two browsers can see it change. */
+/** A test value, like all of them: how often the shared total can change on the test site. Its words say the same. */
+export const SITE_PUB_INTERVAL = 15 * 60_000;
 export const BATCH_SETTINGS = { PUB_INTERVAL: 1000, PUB_STEP: 10, PUB_MIN_DELTA: 10, PUB_MIN_CONTRIBUTORS: 2, PUB_MIN_TOTAL_CONTRIBUTORS: 2 };
 export const TOTAL_SETTINGS = { TOTAL_MAX_AGE: 60 };
 export const GROUP_SETTINGS = { MAX_GROUPS: 10, MAX_MEMBERS: 20, MAX_LINKS: 5, MAX_PUBLIC_GROUPS: 50, WORDS_VERSION: 'draft-1', MAX_BODY_BYTES: 1000, MAX_TEXT_BODY_BYTES: 5000 };
