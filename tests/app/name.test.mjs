@@ -26,7 +26,7 @@ test('The display name', { skip: binary ? false : 'no Chrome or Chromium on this
     p.value = async () => { await p.find('textbox', 'Display name'); return p.evaluate("document.querySelector('#name').value"); };
     p.write = async (text) => { await p.click('textbox', 'Display name'); await p.evaluate("document.querySelector('#name').select()"); await p.type(text); };
     /** A long name moves along inside its field, as in every browser. */
-    p.fits = async (what) => assert.deepEqual((await p.evaluate(`(${audit})()`)).filter((w) => w !== 'input "": holds more than its width'), [], what);
+    p.fits = async (what) => assert.deepEqual((await p.evaluate(`(${audit})()`)), [], what);
     await run(p, s);
   });
   const nameless = { before: (s) => s.sqlite.exec('UPDATE accounts SET display_name = NULL') };
