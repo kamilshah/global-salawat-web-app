@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import { About, EditAbout } from './About.jsx';
 import { changeGroup, readGroup } from './api.mjs';
 import { Ask, Button, Problem, focusHeading, number, takeAway } from './controls.jsx';
 import { dateIn, dayName, monthName, timeIn } from './days.mjs';
@@ -42,6 +43,7 @@ export function Group({ person, totals, id }) {
       {told.problem && <Problem>{told.problem}</Problem>}
       <section className="card">
         <h2><Name>{group.name}</Name></h2>
+        <About words={group.about} />
         <p className="muted">Group total</p>
         <p className="big">{number(group.total)}</p>
         <p className="muted">Contributions to this group only. It also holds earlier months, and those of deleted accounts, which are not listed below.</p>
@@ -116,6 +118,7 @@ export function ManageGroup({ person, totals, id }) {
       {group.mayInvite ? <Invite person={person} id={id} link={link} onLink={setLink} refresh={refresh} onWithdraw={group.owner ? () => setAsking({ about: 'links' }) : null} /> : <p>Only owners, and members they allow, can invite.</p>}
       {group.owner && (
         <>
+          <EditAbout person={person} id={id} about={group.about} refresh={refresh} />
           <section className="card">
             <h2>Members</h2>
             <ul className="list">

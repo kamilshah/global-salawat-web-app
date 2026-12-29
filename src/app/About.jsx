@@ -1,0 +1,60 @@
+// What a group is for, in its owners' words (#145, GR-7): shown as text, and the field for writing it.
+import { useState } from 'react';
+import { ABOUT_WRONG, cleanAbout } from '../groups/about.mjs';
+import { changeGroup } from './api.mjs';
+import { Button, Problem } from './controls.jsx';
+import { useAsk } from './Groups.jsx';
+import { MADE_UP } from './Name.jsx';
+
+/** Its lines as typed, in the writing direction of the words themselves. */
+export const About = ({ words }) => (words ? <p className="about" dir="auto">{words}</p> : null);
+
+export function AboutField({ value, onChange, wrong }) {
+  return (
+    <>
+      <label htmlFor="about">What is this group for? (optional)</label>
+      <textarea id="about" rows="4" dir="auto" value={value} onChange={(event) => onChange(event.target.value)} aria-invalid={wrong ? true : undefined} aria-describedby={wrong ? 'about-wrong about-help' : 'about-help'} />
+      {wrong && <p id="about-wrong" className="error" role="alert">{wrong}</p>}
+      <p id="about-help" className="muted">{MADE_UP && <strong>Write made-up text. </strong>}Everybody in the group sees it, also people who join later, and anybody who opens a working invitation link, which can be passed on. Don’t write anything private about anyone.</p>
+    </>
+  );
+}
+
+/** For owners. Another owner's words are never overwritten unseen, and what was typed stays in the field. */
+export function EditAbout({ person, id, about, refresh }) {
+  const [typed, setTyped] = useState(null); // null: not touched, so it follows what the group says
+  const [from, setFrom] = useState(''); // the words that the typing started from
+  const [told, run, setTold] = useAsk();
+  const value = typed ?? about;
+  const change = (words) => {
+    if (typed === null) setFrom(about);
+    setTyped(words);
+    setTold({});
+  };
+  const save = () => {
+    const { text, wrong } = cleanAbout(value);
+    if (wrong) { setTold({ wrong: ABOUT_WRONG[wrong] }); return undefined; }
+    return run(async () => {
+      const answer = await changeGroup(person.account, 'about', { group: id, about: text ?? '', from: typed === null ? about : from }).catch(() => null);
+      const now = await refresh();
+      if (answer?.done) { setTyped(null); return { note: 'Saved.' }; }
+      if (answer?.code === 'ABOUT_CHANGED') {
+        setFrom(now?.about ?? '');
+        return { problem: 'Another owner has changed these words. Theirs are shown above, and yours are still in the box. Save again to replace theirs.' };
+      }
+      return { problem: answer?.code === 'NOT_ALLOWED' ? 'You are not an owner any more, so nothing was changed.' : 'The app couldn’t be reached. Please try again.' };
+    });
+  };
+  return (
+    <section className="card">
+      <h2>What this group is for</h2>
+      <About words={about} />
+      <form noValidate onSubmit={(event) => { event.preventDefault(); save(); }}>
+        <AboutField value={value} onChange={change} wrong={told.wrong} />
+        {told.problem && <Problem>{told.problem}</Problem>}
+        <div role="status">{told.note && <p className="note">{told.note}</p>}</div>
+        <div className="row"><Button type="submit" once>Save</Button></div>
+      </form>
+    </section>
+  );
+}

@@ -367,6 +367,37 @@ const GROUPS = [
   ] : []),
 ];
 
+// What a group is for (#145).
+const SEEN = 'members see the words';
+const INVITED = 'who opens a working link';
+const MAKING = 'a group is made with words';
+const OTHER = 'making a group again';
+const CHANGE = 'an owner changes the words';
+const THEIRS = 'another owner';
+GROUPS.push(
+  ['about', 'src/app/api.mjs', [['the words are read', "about: typeof g.about === 'string' ? g.about : ''", "about: ''", SEEN]]],
+  ['about', 'src/app/Group.jsx', [['on the page of the group', '<About words={group.about} />', '', SEEN]]],
+  ['about', 'src/app/Groups.jsx', [
+    ['before joining', '<About words={found.about} />', '', INVITED],
+    ['the words of the answer', 'about: answer.about, group: answer.group', 'group: answer.group', INVITED],
+    ['sent when making', "about: words.text ?? '', agreed", 'agreed', MAKING],
+    ['said at once', '...(words.wrong && { about: ABOUT_WRONG[words.wrong] }), ', '', MAKING],
+    ['what was stored is told', 'other: (answer.about ?? null) !== words.text', 'other: false', OTHER],
+  ]],
+  ['about', 'src/app/About.jsx', [
+    ['its own writing direction', 'dir="auto">{words}', '>{words}', 'words in another writing direction'],
+    ['made-up text is asked for', '{MADE_UP && <strong>Write made-up text. </strong>}', '', MAKING],
+    ['who sees it is told', 'and anybody who opens a working invitation link, which can be passed on. ', '', MAKING],
+    ['checked before saving', 'if (wrong) { setTold', 'if (false) { setTold', CHANGE],
+    ['from the words the typing started from', 'from: typed === null ? about : from', 'from: about', THEIRS],
+    ['the start is noted', 'if (typed === null) setFrom(about);', '', CHANGE],
+    ['saving again replaces them', "setFrom(now?.about ?? '');", '', THEIRS],
+  ]],
+  ['about', 'src/app/app.css', [
+    ['the lines as typed', '.about{white-space:pre-wrap;', '.about{', SEEN],
+  ]],
+);
+
 function failingTests(t, file, target, edit, only = {}, more = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'app-mutant-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -396,5 +427,5 @@ test('each protection of the app and the local server has a test that fails with
 
 test('the unchanged copy passes, so a failure above means the removal was noticed', async (t) => {
   assert.deepEqual(await failingTests(t, 'server', 'src/app/app.css', (source) => source), []);
-  if (findBrowser()) for (const file of ['home', 'count', 'history', 'access', 'signin', 'leaving', 'everybody', 'deleting', 'total', 'name', 'groups']) assert.deepEqual(await failingTests(t, file, 'src/app/app.css', (source) => source), []);
+  if (findBrowser()) for (const file of ['home', 'count', 'history', 'access', 'signin', 'leaving', 'everybody', 'deleting', 'total', 'name', 'groups', 'about']) assert.deepEqual(await failingTests(t, file, 'src/app/app.css', (source) => source), []);
 });

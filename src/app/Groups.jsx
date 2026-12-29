@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { ABOUT_WRONG, cleanAbout } from '../groups/about.mjs';
 import { cleanName } from '../signin/display-name.mjs';
+import { About, AboutField } from './About.jsx';
 import { changeGroup, readGroups } from './api.mjs';
 import { Button, Problem, focusHeading, number } from './controls.jsx';
 import { awaitSignIn, dropInvitation, useInvitation } from './invitation.mjs';
@@ -62,15 +64,18 @@ function Agree({ agreed, onChange, wrong, children }) {
 
 export function CreateGroup({ person, totals }) {
   const [name, setName] = useState('');
+  const [about, setAbout] = useState('');
   const [agreed, setAgreed] = useState(false);
   const key = useRef(crypto.randomUUID()); // the same one until it is made, so that a second try after a lost answer makes no second group
   const [told, run, setTold] = useAsk();
   const go = () => {
-    const wrong = { ...(!cleanName(name) && { name: NAME_WRONG }), ...(!agreed && { agreed: 'Tick the box if you have read what members see.' }) };
+    const words = cleanAbout(about);
+    const wrong = { ...(!cleanName(name) && { name: NAME_WRONG }), ...(words.wrong && { about: ABOUT_WRONG[words.wrong] }), ...(!agreed && { agreed: 'Tick the box if you have read what members see.' }) };
     if (Object.keys(wrong).length) { setTold({ wrong }); return undefined; }
     return run(async () => {
-      const answer = await changeGroup(person.account, 'create', { key: key.current, name, agreed: true }).catch(() => null);
-      if (answer?.done && answer.name) return { done: answer };
+      const answer = await changeGroup(person.account, 'create', { key: key.current, name, about: words.text ?? '', agreed: true }).catch(() => null);
+      // A group made by an earlier try keeps the words it got then.
+      if (answer?.done && answer.name) return { done: { ...answer, other: (answer.about ?? null) !== words.text } };
       if (answer?.code === 'GROUP_LIMIT') return { problem: TOO_MANY };
       totals.read(); // it tells whether the person is signed out
       if (answer?.code === 'UNAUTHENTICATED') return { problem: 'Your group was not made, as you are signed out here.' };
@@ -82,6 +87,12 @@ export function CreateGroup({ person, totals }) {
     return (
       <>
         <p className="note" role="status"><strong><Name>{told.done.name}</Name></strong> is ready. You are its owner.</p>
+        {told.done.other && (
+          <>
+            <p role="alert">The group was made already, with these words{told.done.about ? ':' : ': none.'} <a href={`#manage.${told.done.group}`}>Change them</a></p>
+            <About words={told.done.about} />
+          </>
+        )}
         <div className="row"><a className="button primary" href={`#manage.${told.done.group}`}>Invite people</a><a className="button" href="#groups">See your groups</a></div>
       </>
     );
@@ -94,7 +105,8 @@ export function CreateGroup({ person, totals }) {
         <label htmlFor="name">Group name</label>
         <input id="name" type="text" autoComplete="off" value={name} onChange={(event) => setName(event.target.value)} aria-invalid={wrong.name ? true : undefined} aria-describedby={wrong.name ? 'name-wrong name-help' : 'name-help'} />
         {wrong.name && <p id="name-wrong" className="error" role="alert">{wrong.name}</p>}
-        <p id="name-help" className="muted">{MADE_UP && <strong>Use a made-up name. Don’t enter a real one. </strong>}Private. There is no directory, description or profile. You become its owner.</p>
+        <p id="name-help" className="muted">{MADE_UP && <strong>Use a made-up name. Don’t enter a real one. </strong>}Private. There is no directory or profile. You become its owner.</p>
+        <AboutField value={about} onChange={setAbout} wrong={wrong.about} />
         <p className="note"><strong>What members see</strong><br />Members see each other’s display names and what each contributes to this group (number and date). They don’t see lifetime totals or other groups. <Draft /></p>
         <Agree agreed={agreed} onChange={setAgreed} wrong={wrong.agreed}>I understand what members see.</Agree>
         {told.problem && <p className="error" role="alert">{told.problem}</p>}
@@ -118,7 +130,7 @@ function Invitation({ token, account, onFail }) {
   const look = useCallback(() => {
     setFound({ state: 'loading' });
     return changeGroup(account, 'look', { token }).then((answer) => {
-      if (answer.done && answer.name) { setFound({ state: answer.group ? 'member' : 'invited', name: answer.name, group: answer.group }); if (answer.group) dropInvitation(); }
+      if (answer.done && answer.name) { setFound({ state: answer.group ? 'member' : 'invited', name: answer.name, about: answer.about, group: answer.group }); if (answer.group) dropInvitation(); }
       else if (answer.code === 'INVITATION_ENDED') { setFound({ state: 'ended' }); dropInvitation(); }
       else throw new Error('not an answer about it');
     }).catch(() => { setFound({ state: 'failed' }); onFail(); });
@@ -146,6 +158,7 @@ function Invitation({ token, account, onFail }) {
   return (
     <form noValidate onSubmit={(event) => { event.preventDefault(); go(); }}>
       <p>You’ve been invited to <strong><Name>{found.name}</Name></strong>.</p>
+      <About words={found.about} />
       <p className="note"><strong>What members see</strong><br />Your display name and what you contribute to this group (number and date). Not your lifetime total or other groups. Nothing about you is public. <Draft /></p>
       <Agree agreed={agreed} onChange={setAgreed} wrong={told.wrong}>I understand what members will see.</Agree>
       {told.problem && <p className="error" role="alert">{told.problem}</p>}
