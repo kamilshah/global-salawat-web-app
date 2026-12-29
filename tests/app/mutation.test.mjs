@@ -345,7 +345,7 @@ const GROUPS = [
       ['a failed list is told', "state === 'failed' && <>", 'false && <>', 'a list that can’t be read'],
     ]],
     ['groups', 'src/app/useGroups.mjs', [['read again when looked at', "if (document.visibilityState === 'visible') look();", '', 'the list shows each group']]],
-    ['groups', 'src/app/app.css', [['a long name breaks', '.entry>span,.item>span,label.check span,bdi{min-width:0;overflow-wrap:anywhere}\n', '', 'the list shows each group']]],
+    ['group', 'src/app/app.css', [['a long name breaks', '.entry>span,label.check span,bdi{min-width:0;overflow-wrap:anywhere}\n', '', 'the page and the tools']]],
     ['signin', 'src/app/api.mjs', [['sign out names the account', "'/v1/sign-out', {}, naming(account)", "'/v1/sign-out', {}", NEW]]],
   ] : []),
 ];
