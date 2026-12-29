@@ -302,8 +302,8 @@ const GROUPS = [
       ['the only owner is told', '{group.onlyOwner && <p', '{false && <p', 'the only owner is told'],
       ['the only owner has no button', '!group.onlyOwner && <Button', '<Button', 'the only owner is told'],
       ['why it was refused', "answer?.code === 'GROUP_NEEDS_OWNER' ?", 'false ?', 'the only owner is told'],
-      ['only who may invite', '{group.mayInvite && <a', '{<a', 'a member who may not invite'],
-      ['no form for who may not', '{group.mayInvite ? <Invite', '{true ? <Invite', 'a member who may not invite'],
+      ['only who may invite', '{(group.mayInvite || group.owner) && <a', '{<a', 'a member who may not invite'],
+      ['no form for who may not', ': group.mayInvite ? <Invite', ': true ? <Invite', 'a member who may not invite'],
       ['the tools are for owners', '{group.owner && (', '{group.mayInvite && (', 'a member who may not invite'],
       ['withdrawing is for owners', "onWithdraw={group.owner ?", 'onWithdraw={group.mayInvite ?', 'a member who may not invite'],
       ['seven days', "useState('7')", "useState('30')", 'a link is made for seven'],
@@ -397,7 +397,7 @@ GROUPS.push(
   ['about', 'src/app/About.jsx', [
     ['its own writing direction', 'dir="auto">{words}', '>{words}', 'words in another writing direction'],
     ['made-up text is asked for', '{MADE_UP && <strong>Write made-up text. </strong>}', '', MAKING],
-    ['who sees it is told', 'and anybody who opens a working invitation link, which can be passed on. ', '', MAKING],
+    ['who sees it is told', ', and anybody who opens a working invitation link, which can be passed on.', '.', MAKING],
     ['the whole field comes into view', " onFocus={(event) => event.target.scrollIntoView({ block: 'nearest' })}", '', 'with the keyboard the whole field'],
     ['checked before saving', 'if (wrong) { setTold', 'if (false) { setTold', CHANGE],
     ['from the words the typing started from', 'send(typed === null ? about : from)', 'send(about)', THEIRS],
@@ -410,6 +410,41 @@ GROUPS.push(
   ]],
   ['about', 'src/app/app.css', [
     ['the lines as typed', '.about{white-space:pre-wrap;', '.about{', SEEN],
+  ]],
+);
+
+// Public groups on the screens (#151).
+const PUB_MADE = 'a public group is made';
+const PUB_RETRY = 'choosing private after a lost public try';
+const PUB_JOIN = 'a public group is found';
+const PUB_MEMBER = 'a member sees the owners';
+const PUB_LIST = 'the list of a member';
+const PUB_OWNER = 'who is made an owner';
+const PUB_MANAGE = 'an owner of a public group';
+const PUB_BUTTON = 'an owner gets to Manage group';
+GROUPS.push(
+  ['public-groups', 'src/app/api.mjs', [['no total for who may not be told', '|| (g.public === true && g.owner !== true && g.total_units === undefined)', '', PUB_LIST]]],
+  ['public-groups', 'src/app/Groups.jsx', [
+    ['the kind is sent', '...(open && { public: true })', '', PUB_MADE],
+    ['another kind than chosen is told', "otherKind: (answer.public === true) !== open", 'otherKind: false', PUB_RETRY],
+    ['asked again for another kind', 'setKind(event.target.value); setAgreed(false);', 'setKind(event.target.value);', PUB_RETRY],
+    ['the owner’s name is told of', 'Anybody you make an owner has their name shown in the same way. ', '', PUB_MADE],
+  ]],
+  ['public-groups', 'src/app/About.jsx', [['who sees the words', "{open ? 'Everybody signed in sees it, also before joining.'", "{false ? ''", PUB_MADE]]],
+  ['public-groups', 'src/app/PublicGroups.jsx', [
+    ['the tick', 'if (!agreed) {', 'if (false) {', PUB_JOIN],
+    ['said before joining that an owner’s name is public', 'If an owner later makes you an owner, your name is shown to everybody signed in. ', '', PUB_JOIN],
+  ]],
+  ['public-groups', 'src/app/Group.jsx', [
+    ['no total for a member', 'const limited = group.public && !group.owner;', 'const limited = false;', PUB_MEMBER],
+    ['the new owner is told', '{group.public && group.owner && <p', '{false && <p', PUB_OWNER],
+    ['how to come back', "{group.public ? 'You can join again from the list.' : 'To come back you need a new invitation.'}", 'To come back you need a new invitation.', PUB_MEMBER],
+    ['no links', '{group.public ? <p>Anyone', '{false ? <p>Anyone', PUB_MANAGE],
+    ['told before making an owner', '{group.public && !member.owner && <p>', '{false && <p>', PUB_MANAGE],
+    ['owners have the button', '{(group.mayInvite || group.owner) && <a', '{group.mayInvite && <a', PUB_BUTTON],
+    ['no word of inviting', "group.public ? 'is not an owner any more.' : ", '', 'who stops being an owner'],
+    ['for owners', '{group.public && !group.owner && <p>', '{false && <p>', 'a member who opens Manage group'],
+    ['no right to invite to give', '...(!group.public && !member.owner', '...(!member.owner', PUB_MANAGE],
   ]],
 );
 

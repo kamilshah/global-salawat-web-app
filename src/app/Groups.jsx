@@ -17,7 +17,7 @@ export function Groups({ person, totals }) {
   const { state, data, readAgain } = useFresh(useCallback(() => readGroups(person.account), [person.account]), totals.read);
   return (
     <>
-      <p>Private groups, joined by invitation.</p>
+      <p>Private groups are joined by invitation. Anyone signed in can join a public one. <Draft /></p>
       {state === 'loading' && <p>Loading your groups…</p>}
       {state === 'failed' && <><p role="alert">Your groups can’t be loaded. Nothing has been lost.</p><Button onClick={() => { focusHeading(); readAgain(); }}>Try again</Button></>}
       {state === 'ready' && !data.length && <p>You’re not in a group. Counting works without one.</p>}
@@ -25,13 +25,13 @@ export function Groups({ person, totals }) {
         <ul className="list">
           {data.map((g) => (
             <li key={g.id}><a className="item" href={`#group.${g.id}`}>
-              <span><strong><Name>{g.name}</Name></strong><br /><span className="muted">{g.owner ? 'You are an owner' : 'Member'}</span></span>
-              <span><strong className="units">{number(g.total)}</strong> <span className="muted">in total</span></span>
+              <span><strong><Name>{g.name}</Name></strong><br /><span className="muted">{g.public && 'Public · '}{g.owner ? 'You are an owner' : 'Member'}</span></span>
+              {g.total !== undefined && <span><strong className="units">{number(g.total)}</strong> <span className="muted">in total</span></span>}
             </a></li>
           ))}
         </ul>
       )}
-      <div className="row"><a className="button primary" href="#create">Create a group</a><a className="button" href="#join">Join with an invitation</a></div>
+      <div className="row"><a className="button primary" href="#create">Create a group</a><a className="button" href="#find">Find a public group</a><a className="button" href="#join">Join with an invitation</a></div>
     </>
   );
 }
@@ -53,7 +53,7 @@ export function useAsk() {
 }
 
 /** The tick that a person has read what members see, which the server asks for too. */
-function Agree({ agreed, onChange, wrong, children }) {
+export function Agree({ agreed, onChange, wrong, children }) {
   return (
     <>
       <label className="check"><input type="checkbox" checked={agreed} onChange={(event) => onChange(event.target.checked)} {...(wrong && { 'aria-invalid': true, 'aria-describedby': 'agree-wrong' })} /><span>{children}</span></label>
@@ -66,6 +66,8 @@ export function CreateGroup({ person, totals }) {
   const [name, setName] = useState('');
   const [about, setAbout] = useState('');
   const [agreed, setAgreed] = useState(false);
+  const [kind, setKind] = useState('private');
+  const open = kind === 'public';
   const key = useRef(crypto.randomUUID()); // the same one until it is made, so that a second try after a lost answer makes no second group
   const [told, run, setTold] = useAsk();
   const go = () => {
@@ -73,9 +75,10 @@ export function CreateGroup({ person, totals }) {
     const wrong = { ...(!cleanName(name) && { name: NAME_WRONG }), ...(words.wrong && { about: ABOUT_WRONG[words.wrong] }), ...(!agreed && { agreed: 'Tick the box if you have read what members see.' }) };
     if (Object.keys(wrong).length) { setTold({ wrong }); return undefined; }
     return run(async () => {
-      const answer = await changeGroup(person.account, 'create', { key: key.current, name, about: words.text ?? '', agreed: true }).catch(() => null);
-      // A group made by an earlier try keeps the words it got then.
-      if (answer?.done && answer.name) return { done: { ...answer, other: (answer.about ?? null) !== words.text } };
+      const answer = await changeGroup(person.account, 'create', { key: key.current, name, about: words.text ?? '', agreed: true, ...(open && { public: true }) }).catch(() => null);
+      // A group made by an earlier try keeps the words and the kind it got then.
+      if (answer?.done && answer.name) return { done: { ...answer, other: (answer.about ?? null) !== words.text, otherKind: (answer.public === true) !== open } };
+      if (answer?.code === 'PUBLIC_GROUPS_FULL') return { problem: 'There are as many public groups as there can be. A private group can still be made.' };
       if (answer?.code === 'GROUP_LIMIT') return { problem: TOO_MANY };
       totals.read(); // it tells whether the person is signed out
       if (answer?.code === 'UNAUTHENTICATED') return { problem: 'Your group was not made, as you are signed out here.' };
@@ -87,13 +90,15 @@ export function CreateGroup({ person, totals }) {
     return (
       <>
         <p className="note" role="status"><strong><Name>{told.done.name}</Name></strong> is ready. You are its owner.</p>
+        {told.done.otherKind && <p role="alert">The group was made already, as a {told.done.public ? 'public' : 'private'} group. That can’t be changed. You can delete it under Manage group.</p>}
+        {told.done.public && <p>Anyone signed in can join it from the list of public groups.</p>}
         {told.done.other && (
           <>
             <p role="alert">The group was made already, with these words{told.done.about ? ':' : ': none.'} <a href={`#manage.${told.done.group}`}>Change them</a></p>
             <About words={told.done.about} />
           </>
         )}
-        <div className="row"><a className="button primary" href={`#manage.${told.done.group}`}>Invite people</a><a className="button" href="#groups">See your groups</a></div>
+        <div className="row"><a className="button primary" href={`#${told.done.public ? 'group' : 'manage'}.${told.done.group}`}>{told.done.public ? 'Open the group' : 'Invite people'}</a><a className="button" href="#groups">See your groups</a></div>
       </>
     );
   }
@@ -105,10 +110,18 @@ export function CreateGroup({ person, totals }) {
         <label htmlFor="name">Group name</label>
         <input id="name" type="text" autoComplete="off" value={name} onChange={(event) => setName(event.target.value)} aria-invalid={wrong.name ? true : undefined} aria-describedby={wrong.name ? 'name-wrong name-help' : 'name-help'} />
         {wrong.name && <p id="name-wrong" className="error" role="alert">{wrong.name}</p>}
-        <p id="name-help" className="muted">{MADE_UP && <strong>Use a made-up name. Don’t enter a real one. </strong>}Private. There is no directory or profile. You become its owner.</p>
-        <AboutField value={about} onChange={setAbout} wrong={wrong.about} />
-        <p className="note"><strong>What members see</strong><br />Members see each other’s display names and what each contributes to this group (number and date). They don’t see lifetime totals or other groups. <Draft /></p>
-        <Agree agreed={agreed} onChange={setAgreed} wrong={wrong.agreed}>I understand what members see.</Agree>
+        <p id="name-help" className="muted">{MADE_UP && <strong>Use a made-up name. Don’t enter a real one. </strong>}You become its owner.</p>
+        <label htmlFor="kind">Who can join</label>
+        <select id="kind" value={kind} onChange={(event) => { setKind(event.target.value); setAgreed(false); }}>
+          <option value="private">Private: only with your invitation</option>
+          <option value="public">Public: anyone signed in</option>
+        </select>
+        <p className="muted">This can’t be changed later.</p>
+        <AboutField value={about} onChange={setAbout} wrong={wrong.about} open={open} />
+        {open ? (
+          <p className="note"><strong>Who sees what</strong><br />Anyone signed in sees the name, what it is for and your display name, as soon as you make it. Nobody checks them first. Anybody you make an owner has their name shown in the same way. Owners see each member’s display name and what they contribute to this group (number and date). Other members see only the owners’ names and their own contributions. <Draft /></p>
+        ) : <p className="note"><strong>What members see</strong><br />Members see each other’s display names and what each contributes to this group (number and date). They don’t see lifetime totals or other groups. <Draft /></p>}
+        <Agree agreed={agreed} onChange={setAgreed} wrong={wrong.agreed}>{open ? 'I understand who sees what.' : 'I understand what members see.'}</Agree>
         {told.problem && <p className="error" role="alert">{told.problem}</p>}
         <div className="row"><Button type="submit" className="primary wide" once>Create group</Button></div>
       </form>

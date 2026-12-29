@@ -65,32 +65,44 @@ export async function changeName(account, name) {
   return body.name;
 }
 
-/** The groups that the person is in, A to Z: [{ id, name, owner, onlyOwner, mayInvite, total }]. */
+/** In a public group only an owner is told the total. */
+const hasTotal = (g) => isCount(g.total_units) || (g.public === true && g.owner !== true && g.total_units === undefined);
+
+/** The groups that the person is in, A to Z: [{ id, name, public, owner, onlyOwner, mayInvite, total }]. total: none if they may not be told it. */
 export async function readGroups(account) {
   const response = await get('/v1/groups', naming(account));
   const { groups } = await response.json();
-  const right = response.ok && groups.every((g) => typeof g.group === 'string' && typeof g.name === 'string' && isCount(g.total_units));
+  const right = response.ok && groups.every((g) => typeof g.group === 'string' && typeof g.name === 'string' && hasTotal(g));
   if (!right) throw new Error('not groups');
   const order = new Intl.Collator('en', { sensitivity: 'base' });
-  return groups.map((g) => ({ id: g.group, name: g.name, owner: g.owner === true, onlyOwner: g.only_owner === true, mayInvite: g.may_invite === true, total: g.total_units })).sort((a, b) => order.compare(a.name, b.name));
+  return groups.map((g) => ({ id: g.group, name: g.name, public: g.public === true, owner: g.owner === true, onlyOwner: g.only_owner === true, mayInvite: g.may_invite === true, total: g.total_units })).sort((a, b) => order.compare(a.name, b.name));
 }
 
 /**
  * One group, as its members see it, or null if the person is not in it or it has gone: { name, owner, onlyOwner, mayInvite, total, members,
- * month, lines }. members, A to Z: [{ ref, name, you, owner, mayInvite }]; lines, newest first: [{ date, ref, units }], ref null for all who left.
+ * month, lines }. In a public group, who is not an owner gets no total, and only the owners and themselves as members. members, A to Z: [{ ref, name, you, owner, mayInvite }]; lines, newest first: [{ date, ref, units }], ref null for all who left.
  */
 export async function readGroup(account, id) {
   const response = await get('/v1/group', { ...naming(account), 'x-group': id });
   const g = await response.json();
   if (response.status === 404 && g.code === 'GROUP_NOT_FOUND') return null;
-  const right = response.ok && typeof g.name === 'string' && isCount(g.total_units) && DATE.test(`${g.month}-01`)
-    && g.members.every((m) => typeof m.member === 'string' && typeof m.name === 'string') && g.contributions.every((l) => DATE.test(l.date) && isCount(l.units));
+  const right = response.ok && typeof g.name === 'string' && hasTotal(g) && DATE.test(`${g.month}-01`)
+    && g.members.every((m) => (typeof m.member === 'string' || (g.public === true && m.you !== true)) && typeof m.name === 'string') && g.contributions.every((l) => DATE.test(l.date) && isCount(l.units));
   if (!right) throw new Error('not a group');
   return {
-    name: g.name, about: typeof g.about === 'string' ? g.about : '', owner: g.owner === true, onlyOwner: g.only_owner === true, mayInvite: g.may_invite === true, total: g.total_units, month: g.month,
+    name: g.name, public: g.public === true, about: typeof g.about === 'string' ? g.about : '', owner: g.owner === true, onlyOwner: g.only_owner === true, mayInvite: g.may_invite === true, total: g.total_units, month: g.month,
     members: g.members.map((m) => ({ ref: m.member, name: m.name, you: m.you === true, owner: m.owner === true, mayInvite: m.may_invite === true })),
     lines: g.contributions.map((l) => ({ date: l.date, ref: l.member, units: l.units })),
   };
+}
+
+/** Every public group, A to Z: [{ id, name, about, owners: [names], member }]. */
+export async function readPublicGroups(account) {
+  const response = await get('/v1/groups/public', naming(account));
+  const { groups } = await response.json();
+  const right = response.ok && groups.every((g) => typeof g.group === 'string' && typeof g.name === 'string' && g.owners.every((name) => typeof name === 'string'));
+  if (!right) throw new Error('not groups');
+  return groups.map((g) => ({ id: g.group, name: g.name, about: g.about ?? '', owners: g.owners, member: g.member === true }));
 }
 
 /** One change of a group (src/groups/handler.mjs): the answer with done: true, or { code } if the server refused for good. Anything else throws. */

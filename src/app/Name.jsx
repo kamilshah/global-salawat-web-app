@@ -16,7 +16,7 @@ export function NameField({ value, onChange, wrong }) {
       <input id="name" type="text" autoComplete="off" value={value} onChange={(event) => onChange(event.target.value)} aria-invalid={wrong ? true : undefined} aria-describedby={wrong ? 'name-wrong name-help' : 'name-help'} />
       {wrong && <p id="name-wrong" className="error" role="alert">{wrong}</p>}
       <p id="name-help" className="muted">
-        {MADE_UP ? <strong>Use a made-up name. Don’t enter a real one.</strong> : 'It doesn’t have to be your real name.'} Only members of groups you join see it. You can change it later.
+        {MADE_UP ? <strong>Use a made-up name. Don’t enter a real one.</strong> : 'It doesn’t have to be your real name.'} Members of private groups you join see it, and so do the owners of public ones. If you own a public group, everybody signed in sees it. You can change it later.
       </p>
     </>
   );

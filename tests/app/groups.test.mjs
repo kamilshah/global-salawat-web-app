@@ -303,7 +303,7 @@ test('Groups: the list, making one and joining', { skip: binary ? false : 'no Ch
 
     ...LAYOUTS.map(([name, options, script]) => page(`every new screen ${name}: contrast, sizes and names, and nothing cut off`, async (p, s) => {
       s.sqlite.prepare('UPDATE groups SET name = ?').run(LONG);
-      await p.shows('Private groups, joined by invitation.');
+      await p.shows('Private groups are joined by invitation.');
       await p.fits('an empty list');
       await p.click('link', 'Create a group');
       await p.click('button', 'Create group');
