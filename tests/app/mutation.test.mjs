@@ -130,7 +130,7 @@ const GROUPS = [
       ['an edge can be seen', '--edge:#8c7a67', '--edge:#c9b9a6', 'every screen in light'],
       ['small links are big enough', '.note a{color:inherit;display:inline-flex;align-items:center;min-height:44px}', '', 'every screen in light'],
       ['buttons go on the next line', '.row{display:flex;gap:.6rem;flex-wrap:wrap;', '.row{display:flex;gap:.6rem;', 'every screen at 200%'],
-      ['the end is not covered', 'padding:1rem 1rem 7rem', 'padding:1rem', 'every screen in light'],
+      ['the end is not covered', 'padding:1rem min(1rem,5vw) 7rem', 'padding:1rem', 'every screen in light'],
       ['the focus can be seen', ':focus-visible{outline:3px solid var(--accent);outline-offset:3px}', ':focus-visible{outline:none}', 'with the keyboard alone'],
       ['the focus is not under the navigation', 'html{scroll-padding-bottom:6rem}', '', 'with the keyboard alone'],
       ['less motion', '@media (prefers-reduced-motion:reduce){.tap:active{transform:none}}', '', 'a person who asks for less motion'],

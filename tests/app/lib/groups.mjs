@@ -19,6 +19,7 @@ export const LAYOUTS = [
   ['in dark', { dark: true }, ''],
   ['at 200% text size, 320 pixels wide', { width: 320 }, 'addEventListener("DOMContentLoaded", () => { document.documentElement.style.fontSize = "200%"; });'],
   ['at 200% text size with wide letters', {}, 'addEventListener("DOMContentLoaded", () => { document.documentElement.style.fontSize = "200%"; document.documentElement.style.letterSpacing = "0.05em"; });'],
+  ['at 200% text size, 320 pixels wide, with wide letters', { width: 320 }, 'addEventListener("DOMContentLoaded", () => { document.documentElement.style.fontSize = "200%"; document.documentElement.style.letterSpacing = "0.05em"; });'],
   ['on a wide screen', { width: 1200, height: 800 }, ''],
 ];
 
