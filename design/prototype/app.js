@@ -19,6 +19,7 @@
   const groupName = (id) => { const g = id && M.groupById(s, id); return g ? g.name : 'Personal only'; };
   const route = () => (location.hash.slice(1) || 'home').split('.');
   const draft = '<span class="tag">draft copy for Owner review</span>';
+  const plan = '<span class="tag">proposal: public groups</span>';
   const prop = (id) => '<span class="tag">proposal ' + id + '</span>';
   const PUBLIC = () => ui.data === 'loading' ? '<div class="skeleton" aria-hidden="true"></div><p>Loading…</p>'
     : ui.data === 'error' ? '<p>The public total can’t be loaded just now.</p><button data-act="retry">Try again</button>'
@@ -53,7 +54,7 @@
     if (!s.online) h += '<div class="note warn"><strong>Offline.</strong> Your count is kept on this device. What you submit is sent when you reconnect, and is not in your totals until then.</div>';
     for (const o of s.queue) {
       if (o.status === 'waiting') h += '<div class="note warn"><strong>' + n(o.units) + ' waiting.</strong> A limit was reached. We will keep trying; it is not counted yet. <span class="tag">limit value [TBD]</span></div>';
-      if (o.status === 'rejected') h += '<div class="note bad"><strong>' + n(o.units) + ' not counted for ' + esc(groupName(o.groupId)) + '.</strong> ' + (o.reason === 'deleted' ? 'The group has been deleted.' : 'You are no longer a member.') + '<div class="row"><button data-act="resubmit" data-id="' + o.id + '">Count as personal only</button><button data-act="discard" data-id="' + o.id + '">Discard</button></div></div>';
+      if (o.status === 'rejected') h += '<div class="note bad"><strong>' + n(o.units) + ' not counted for ' + esc(groupName(o.groupId)) + '.</strong> ' + (o.reason === 'deleted' ? 'The group has been deleted.' : o.reason === 'daily' ? 'It would go over the daily limit of ' + n(s.dailyMax || M.DAILY_MAX) + ' for this public group.' : 'You are no longer a member.') + '<div class="row"><button data-act="resubmit" data-id="' + o.id + '">Count as personal only</button><button data-act="discard" data-id="' + o.id + '">Discard</button></div></div>';
     }
     return h;
   }
@@ -83,17 +84,19 @@
     const options = '<option value="">Personal only</option>' + s.groups.filter((g) => g.member).map((g) => '<option value="' + g.id + '"' + (s.selectedGroup === g.id ? ' selected' : '') + '>' + esc(g.name) + '</option>').join('');
     const rej = M.rejectedUnits(s);
     const state = !p && rej ? 'Not counted: see below' : !p ? 'All saved' : !s.online ? 'Kept on this device' : ui.sending ? 'Sending…' : s.queue.some((o) => o.status === 'waiting') ? 'Waiting to retry' : 'Waiting to send';
-    return '<h1 class="sr">Count</h1>' + 
+    const chosen = s.selectedGroup ? esc(groupName(s.selectedGroup)) : '';
+    const to = chosen ? ' to ' + chosen : '';
+    return '<h1 class="sr">Count</h1>' +
+      '<section class="card one"><div class="draft"><label for="grp">Everything you count goes into</label><select id="grp">' + options + '</select><p class="muted">Tapped and typed numbers both go to <strong>' + (chosen || 'your own total only') + '</strong>' + (chosen ? ' and your own total.' : '.') + '</p></div>' +
       '<div class="counter"><button id="tap" class="primary" data-act="tap"><span>Tap to count one</span></button></div>' +
       art('salawat-text.jpg', 760, 552, 'The Salawat in Arabic. Meaning: ' + MEANING) +
-      '<div class="card draft"><p class="tally"><span class="muted">Not submitted</span> <span class="big">' + n(draftN) + '</span></p>' +
-      '<label for="grp">Also count towards a group (optional)</label><select id="grp">' + options + '</select>' +
-      '<button class="primary wide" data-act="submit"' + (draftN ? '>Submit ' + n(draftN) : ' disabled>Submit') + '</button>' +
+      '<div class="draft"><p class="tally"><span class="muted">Not submitted</span> <span class="big">' + n(draftN) + '</span></p>' +
+      '<button class="primary wide" data-act="submit"' + (draftN ? '>Submit ' + n(draftN) + to : ' disabled>Submit') + '</button>' +
       '<button class="wide whatsapp" data-act="whatsapp"' + (M.today(s) ? '' : ' disabled') + '>Share my count by WhatsApp</button>' +
       '<p class="muted">Kept on this device until you submit it.</p><div class="row"><button data-act="untap"' + (open ? '' : ' disabled') + '>Remove one</button> ' + prop('D3') + ' ' + prop('D8') + '</div></div>' +
+      '<hr><h2 id="mh">Or type a number</h2><p class="muted">For Salawat you recited away from the app.</p><form id="manual" novalidate><label for="units">How many?</label><input type="text" inputmode="numeric" id="units" autocomplete="off"' + (ui.error ? ' aria-invalid="true" aria-describedby="uerr"' : '') + '>' + (ui.error ? '<p id="uerr" class="error" role="alert">' + ui.error + '</p>' : '') + '<p class="muted">Goes to: ' + esc(groupName(s.selectedGroup)) + '</p><div class="row"><button class="primary">Submit this number' + to + '</button></div></form></section>' +
       '<div class="status"><div class="card"><p class="muted">Saved today</p><p class="big">' + n(M.today(s)) + '</p></div><div class="card"><p class="muted">Submitted, not saved</p><p class="big">' + n(p) + '</p><p class="muted">' + state + '</p></div></div>' +
       queueNotices() +
-      '<section class="card"><h2 id="mh">Submit a number</h2><p class="muted">For Salawat you recited away from the app.</p><form id="manual" novalidate><label for="units">How many?</label><input type="text" inputmode="numeric" id="units" autocomplete="off"' + (ui.error ? ' aria-invalid="true" aria-describedby="uerr"' : '') + '>' + (ui.error ? '<p id="uerr" class="error" role="alert">' + ui.error + '</p>' : '') + '<p class="muted">Goes to: ' + esc(groupName(s.selectedGroup)) + '</p><div class="row"><button class="primary">Submit this number</button></div></form></section>' +
       '<p class="muted">Counts are your own and self-reported.</p>';
   };
 
@@ -110,13 +113,39 @@
     if (ui.data === 'loading') return '<h1>Groups</h1><p>Loading…</p>';
     if (ui.data === 'error') return '<h1>Groups</h1><p>Groups can’t be loaded.</p><button data-act="retry">Try again</button>';
     const mine = s.groups.filter((g) => g.member);
-    return '<h1>Groups</h1><p>Private groups, joined by invitation.</p>' + (mine.length && ui.data !== 'empty' ? '<ul class="list">' + mine.map((g) => '<li><a class="item" href="#group.' + g.id + '"><span>' + esc(g.name) + '<br><span class="muted">' + (g.role === 'owner' ? 'You are an owner' : 'Member') + '</span></span><strong>' + n(g.total) + '</strong></a></li>').join('') + '</ul>' : '<p>You’re not in a group. Counting works without one.</p>') + '<div class="row"><a class="btn primary" href="#create">Create a group</a><a class="btn" href="#join">Join with an invitation</a></div>';
+    return '<h1>Groups</h1><p>Private groups are joined by invitation. Public groups can be joined by anyone signed in. ' + plan + '</p>' + (mine.length && ui.data !== 'empty' ? '<ul class="list">' + mine.map((g) => '<li><a class="item" href="#group.' + g.id + '"><span>' + esc(g.name) + '<br><span class="muted">' + (g.role === 'owner' ? 'You are an owner' : 'Member') + (g.public ? ' · Public · Yours: ' + n(yours(g.id)) : '') + '</span></span><strong>' + shown(g) + '</strong></a></li>').join('') + '</ul>' : '<p>You’re not in a group. Counting works without one.</p>') + '<div class="row"><a class="btn primary" href="#create">Create a group</a><a class="btn" href="#find">Find a public group</a><a class="btn" href="#join">Join with an invitation</a></div>';
+  };
+  // Public groups, as the plan proposes them. A to Z, never ordered by size.
+  const yours = (id) => s.entries.filter((e) => e.groupId === id).reduce((sum, e) => sum + e.units, 0);
+  const shown = (g) => (!g.public || g.role === 'owner' ? n(g.total) : M.figure(g) === null ? '<span class="muted">No figure yet</span>' : n(M.figure(g)));
+  const total = (g) => (M.figure(g) === null ? '<p>No figure yet. It appears once enough people have joined. <span class="tag">number [TBD]</span></p>' : '<p class="big">' + n(M.figure(g)) + '</p><p class="muted">Rounded and updated in steps.</p>');
+  const owners = (g) => '<p>Run by ' + g.members.filter((m) => m.endsWith('(owner)')).map((m) => esc(m.replace(' (owner)', ''))).join(', ') + '.</p>';
+  const ownerSees = 'Owners see your display name and each of your counts in this group. Other members don’t. They don’t see your lifetime total or other groups. ';
+  views.find = () => '<p><a href="#groups">‹ Groups</a></p><h1>Public groups</h1><p>Anyone signed in can join these. Each was approved before being listed. ' + plan + '</p><ul class="list">' +
+    (M.listed(s).map((g) => '<li><a class="item" href="#public.' + g.id + '"><span>' + esc(g.name) + '<br><span class="muted">' + esc(g.about) + '</span></span></a></li>').join('') || '<li>There are none to join.</li>') + '</ul>';
+  views.public = (id) => {
+    const g = M.groupById(s, id);
+    if (!g || !M.listed(s).includes(g)) return views.find();
+    return '<p><a href="#find">‹ Public groups</a></p><h1>' + esc(g.name) + '</h1><p>' + esc(g.about) + '</p>' + owners(g) + '<section class="card"><h2>Group total</h2>' + total(g) + '</section>' +
+      '<div class="note"><strong>What is seen</strong><br>' + ownerSees + 'A limit of ' + n(M.DAILY_MAX) + ' a day applies here. ' + draft + '</div><label class="check"><input type="checkbox" id="ackp"><span>I understand what the owners will see.</span></label>' +
+      (ui.error ? '<p class="error" role="alert">' + ui.error + '</p>' : '') + '<button class="primary wide" data-act="joinpublic" data-id="' + id + '">Join group</button>';
+  };
+  const publicPage = (id, g) => {
+    const head = '<p><a href="#groups">‹ Groups</a></p><h1>' + esc(g.name) + '</h1><p>' + esc(g.about) + '</p><p class="muted">Public group. ' + plan + '</p>';
+    if (!g.approved) return head + '<div class="note warn">Waiting for approval. It isn’t listed until somebody has read its name and description.</div>';
+    const mine = s.entries.filter((e) => e.groupId === id && e.units).map((e) => ({ day: e.day, units: e.units }));
+    const added = g.anonymous.reduce((sum, a) => sum + a.units, 0);
+    return head + owners(g) + '<section class="card"><h2>Your count this month</h2><p class="big">' + n(yours(id)) + '</p></section><section class="card"><h2>Group total</h2>' + (g.role === 'owner' ? '<p class="big">' + n(g.total) + '</p><p class="muted">Exact for owners. Others see it rounded.</p>' : total(g)) + (added ? '<p class="muted">Added by an owner, under no name: ' + n(added) + '</p>' : '') + '</section>' +
+      '<div class="note">' + (g.role === 'owner' ? 'You see what each member counts, under “Manage group”. There is no daily limit for you.' : ownerSees + 'Today: ' + n(M.countedOn(s, id, s.todayDay)) + ' of ' + n(s.dailyMax || M.DAILY_MAX) + '.') + ' ' + draft + '</div>' +
+      '<a class="btn primary wide" href="#count.' + id + '">Count for this group</a><h2>Your counts</h2><ul class="list">' + (mine.length ? mine.map((r) => '<li><span>' + day(r.day) + '</span><strong>' + n(r.units) + '</strong></li>').join('') : '<li>None yet this month.</li>') + '</ul>' +
+      '<div class="row">' + (g.role === 'owner' ? '<a class="btn" href="#manage.' + id + '">Manage group</a>' : '') + '<a class="btn" href="#report.' + id + '">Report a concern</a><button class="danger" data-act="leave" data-id="' + id + '">Leave group</button></div>';
   };
   views.group = (id) => {
     const g = M.groupById(s, id);
     if (!g || !g.member) return '<h1>Group not available</h1><a class="btn" href="#groups">Back to groups</a>';
     if (ui.data === 'loading') return '<h1>Group</h1><p>Loading…</p>';
     if (ui.data === 'error') return '<h1>Group</h1><p>This group can’t be loaded.</p><button data-act="retry">Try again</button>';
+    if (g.public) return publicPage(id, g);
     const unread = g.noticeAcknowledged ? '' : '<div class="note warn">Read what members can see before you count here.<div class="row"><button data-act="readnotice" data-id="' + id + '">Read and accept</button></div></div>';
     const rows = g.others.concat(s.entries.filter((e) => e.groupId === id && e.units).map((e) => ({ who: 'You', day: e.day, units: e.units }))).sort((a, b) => b.day - a.day);
     return '<p><a href="#groups">‹ Groups</a></p><h1>' + esc(g.name) + '</h1>' + unread + '<section class="card"><h2>Group total</h2><p class="big">' + n(g.total) + '</p><p class="muted">Contributions to this group only. Your personal total is separate.</p></section>' +
@@ -128,9 +157,19 @@
       '<div class="row">' + (g.canInvite ? '<a class="btn" href="#manage.' + id + '">' + (g.role === 'owner' ? 'Manage group' : 'Invite') + '</a>' : '') + '<a class="btn" href="#report.' + id + '">Report a concern</a><button class="danger" data-act="leave" data-id="' + id + '">Leave group</button></div>';
   };
   const label = (g, m) => m + ((g.coOwners || []).includes(m) ? ' (owner)' : '') + ((g.inviters || []).includes(m) ? ' (can invite)' : '');
+  // A to Z, each with what they counted this month. Never ordered by amount.
+  const managePublic = (id, g) => {
+    const counted = (m) => g.others.filter((o) => o.who === m.replace(' (owner)', '')).reduce((sum, o) => sum + o.units, 0);
+    return '<p><a href="#group.' + id + '">‹ ' + esc(g.name) + '</a></p><h1>Manage group</h1><section class="card"><h2>Members this month</h2><ul class="list">' +
+      g.members.filter((m) => !m.startsWith('You')).sort().map((m) => '<li><span>' + esc(label(g, m)) + '<br><span class="muted">' + n(counted(m)) + '</span></span><button data-act="member" data-id="' + id + '" data-m="' + esc(m) + '">Options<span class="sr"> for ' + esc(m) + '</span></button></li>').join('') +
+      '</ul><p class="muted">Removing somebody stops them adding more. What they counted stays, as owners can’t change anyone’s counts.</p></section>' +
+      '<section class="card"><h2>Add an anonymous count</h2><p>It goes into the group’s total and the shared total, under nobody’s name.</p><label for="anon">How many?</label><input type="text" inputmode="numeric" id="anon">' + (ui.error ? '<p class="error" role="alert">' + ui.error + '</p>' : '') + '<div class="row"><button class="primary" data-act="addanon" data-id="' + id + '">Add</button></div>' +
+      '<ul class="list">' + g.anonymous.map((a, i) => '<li><span>' + n(a.units) + '<br><span class="muted">' + day(a.day) + '</span></span><button data-act="takeanon" data-id="' + id + '" data-m="' + i + '">Take off<span class="sr"> ' + n(a.units) + '</span></button></li>').join('') + '</ul></section>';
+  };
   views.manage = (id) => {
     const g = M.groupById(s, id);
     if (!g || !g.member || !(g.role === 'owner' || g.canInvite)) return views.groups();
+    if (g.public) return managePublic(id, g);
     const invite = '<section class="card"><h2>Invitation link</h2><label for="exp">Expires</label><select id="exp"><option>No expiry</option><option>After a period you choose [TBD]</option></select><div class="row"><button class="primary" data-act="invite">Create invitation link</button><button data-act="whatsappinvite" data-id="' + id + '">Invite by WhatsApp</button><button data-act="revoke">Revoke links</button></div><p class="muted">Anyone with a working link who signs in can join.</p></section>';
     if (g.role !== 'owner') return '<p><a href="#group.' + id + '">‹ ' + esc(g.name) + '</a></p><h1>Invite</h1>' + invite;
     return '<p><a href="#group.' + id + '">‹ ' + esc(g.name) + '</a></p><h1>Manage group</h1>' + invite +
@@ -138,7 +177,7 @@
       '<section class="card"><h2>Delete group</h2><p>This can’t be undone. Members keep their personal totals and the shared total doesn’t change.</p><button class="danger" data-act="delgroup" data-id="' + id + '">Delete group…</button></section>';
   };
   views.report = (id) => '<p><a href="#group.' + id + '">‹ Group</a></p><h1>Report a concern</h1><p>Reports go to the platform safety contact.</p><label for="what">What is it about?</label><select id="what"><option>A member</option><option>Group content, such as its name</option><option>A safety concern</option></select><label for="more">Details</label><textarea id="more" rows="4"></textarea><div class="row"><button class="primary" data-act="report">Send report</button></div>';
-  views.create = () => '<p><a href="#groups">‹ Groups</a></p><h1>Create a group</h1><label for="gn">Group name</label><input type="text" id="gn"><p class="muted">Private. There is no directory, description or profile. You become its owner.</p>' + (ui.error ? '<p class="error" role="alert">' + ui.error + '</p>' : '') + '<button class="primary wide" data-act="create">Create group</button>';
+  views.create = () => '<p><a href="#groups">‹ Groups</a></p><h1>Create a group</h1><label for="gn">Group name</label><input type="text" id="gn"><label for="gkind">Who can join</label><select id="gkind"><option value="private">Private: only with your invitation</option><option value="public">Public: anyone signed in, after approval</option></select><label for="gabout">What is this group for? (optional)</label><textarea id="gabout" rows="3"></textarea><p class="muted">A public group’s name and description are read by somebody before it is listed, and your display name is shown as its owner. The kind can’t be changed later. You become its owner. ' + plan + '</p>' + (ui.error ? '<p class="error" role="alert">' + ui.error + '</p>' : '') + '<button class="primary wide" data-act="create">Create group</button>';
   views.join = () => '<h1>Join a group</h1><p>You’ve been invited to <strong>Demo Neighbours</strong>. ' + prop('D6') + '</p><div class="note"><strong>What members see</strong><br>Your display name and what you contribute to this group (number and date). Not your lifetime total or other groups. Nothing about you is public. ' + draft + '</div><label class="check"><input type="checkbox" id="ack"><span>I understand what members will see.</span></label>' + (ui.error ? '<p class="error" role="alert">' + ui.error + '</p>' : '') + (ui.signedIn ? '<button class="primary wide" data-act="join">Join group</button>' : '<button class="primary wide" data-act="signintojoin">Sign in to join</button>') + '<p><a href="#invalid">Try an expired link</a></p>';
   views.invalid = () => '<h1>This invitation doesn’t work</h1><p>Ask the person who sent it for a new one.</p><a class="btn" href="#home">Go home</a>';
 
@@ -147,7 +186,7 @@
     '<section class="card"><ul class="list"><li><a class="item" href="#timezone"><span>Time zone</span><span>' + ui.tz + '</span></a></li><li><a class="item" href="#privacy"><span>Privacy and your data</span><span>›</span></a></li><li><a class="item" href="#inactivity"><span>Inactive accounts</span><span>›</span></a></li><li><a class="item" href="#groups"><span>Groups and leaving them</span><span>›</span></a></li></ul></section>' +
     '<div class="row"><button data-act="signout">Sign out</button><a class="btn danger" href="#delete">Delete account</a></div>';
   views.timezone = () => '<p><a href="#account">‹ Account</a></p><h1>Time zone</h1>' + zoneSelect() + '<p>A change applies from now on. Days already recorded stay as they are. It can’t be changed too often <span class="tag">limit [TBD]</span>.</p><button class="primary" data-act="zone">Save time zone</button>';
-  views.privacy = () => '<p><a href="#account">‹ Account</a></p><h1>Privacy and your data</h1><h2>Who sees what</h2><ul><li>Your totals and history: you.</li><li>Group contributions: that group’s members.</li><li>The public: one rounded total, never anything about one person.</li></ul><h2>What is kept</h2><ul><li>Daily detail: the current month.</li><li>Lifetime total: while your account exists.</li><li>A short record used to stop a late retry counting twice, until it expires.</li><li>Your sign-in details, which may include an email address.</li><li>Backups may hold deleted data until they expire.</li></ul><div class="placeholder">Privacy notice: not yet written. A privacy assessment has not been done.</div>';
+  views.privacy = () => '<p><a href="#account">‹ Account</a></p><h1>Privacy and your data</h1><h2>Who sees what</h2><ul><li>Your totals and history: you.</li><li>Group contributions: that group’s members. In a public group, only its owners.</li><li>The public: one rounded total, never anything about one person.</li></ul><h2>What is kept</h2><ul><li>Daily detail: the current month.</li><li>Lifetime total: while your account exists.</li><li>A short record used to stop a late retry counting twice, until it expires.</li><li>Your sign-in details, which may include an email address.</li><li>Backups may hold deleted data until they expire.</li></ul><div class="placeholder">Privacy notice: not yet written. A privacy assessment has not been done.</div>';
   views.inactivity = () => '<p><a href="#account">‹ Account</a></p><h1>Inactive accounts</h1><p>Only a saved Salawat count keeps an account active. Signing in or looking around does not.</p><ul><li>After five months without one, we send one final warning by email.</li><li>After at least six months, the account is permanently deleted. It can’t be restored.</li><li>A count saved before deletion cancels it and starts the clock again.</li></ul><p>Groups follow the same rule, and their owners get the warning.</p><p>Deletion never lowers the shared total.</p><p><a href="#email">Preview the warning email</a></p>';
   views.email = () => '<p><a href="#inactivity">‹ Inactive accounts</a></p><h1>Warning email preview</h1><p>' + draft + ' No email is sent, and no email service has been approved.</p><section class="card"><p><strong>Subject:</strong> Your Global Salawat account will be deleted</p><p>No Salawat has been saved on your account for five months.</p><p>To keep it, save a count before [deletion date]. Signing in alone is not enough.</p><p>If you do nothing, the account is permanently deleted and can’t be restored.</p></section><h2>Group owners</h2><section class="card"><p><strong>Subject:</strong> Your Global Salawat group will be deleted</p><p>No Salawat has been saved to [group name] for five months. A saved count in the group before [deletion date] keeps it.</p></section>';
   views.delete = () => {
@@ -174,7 +213,7 @@
   ].map(([h, t]) => '<section class="card"><h2>' + h + '</h2><p>' + t + '</p></section>').join('');
 
   const TABS = [['home', 'Home'], ['count', 'Count'], ['groups', 'Groups'], ['history', 'History'], ['account', 'Account']];
-  const SECTION = { day: 'history', group: 'groups', manage: 'groups', report: 'groups', create: 'groups', join: 'groups', timezone: 'account', privacy: 'account', inactivity: 'account', email: 'account', delete: 'account' };
+  const SECTION = { day: 'history', group: 'groups', manage: 'groups', report: 'groups', create: 'groups', join: 'groups', find: 'groups', public: 'groups', timezone: 'account', privacy: 'account', inactivity: 'account', email: 'account', delete: 'account' };
   const PUBLIC_ROUTES = ['welcome', 'signin', 'confirm', 'under18', 'profile', 'join', 'invalid', 'states'];
 
   const keyOf = (e) => !e || e === document.body ? null : e.id ? '#' + e.id : e.tagName === 'H1' ? 'h1' : e.tagName === 'A' ? 'a[href="' + e.getAttribute('href') + '"]' : e.dataset && e.dataset.act ? '[data-act="' + e.dataset.act + '"]' + (e.dataset.id ? '[data-id="' + e.dataset.id + '"]' : '') + (e.dataset.m ? '[data-m="' + e.dataset.m + '"]' : '') : null;
@@ -271,7 +310,7 @@
       if (!online()) return;
       const g = M.groupById(s, b.dataset.id);
       if (M.deletionBlockers(s).includes(g)) return info('You’re the only owner', 'Appoint another owner or delete the group first.');
-      dialog('Leave ' + esc(g.name) + '?', '<p>Your past contributions stay in the group total. Your personal total doesn’t change. You can rejoin only with a new invitation.</p>', [{ label: 'Stay' }, { label: 'Leave group', cls: 'danger', run: () => { M.leaveGroup(s, g.id); go('groups'); } }]);
+      dialog('Leave ' + esc(g.name) + '?', '<p>Your past contributions stay in the group total. Your personal total doesn’t change. ' + (g.public ? 'You can join again from the list.' : 'You can rejoin only with a new invitation.') + '</p>', [{ label: 'Stay' }, { label: 'Leave group', cls: 'danger', run: () => { M.leaveGroup(s, g.id); go('groups'); } }]);
     },
     member(b) {
       if (!online()) return;
@@ -287,8 +326,12 @@
     revoke() { if (online()) info('Links revoked', 'Earlier invitation links no longer work. People already in the group stay.'); },
     delgroup(b) { if (!online()) return; const g = M.groupById(s, b.dataset.id); dialog('Delete ' + esc(g.name) + '?', '<p>This can’t be undone.</p><label class="check"><input type="checkbox" id="gsure"><span>Yes, permanently delete this group.</span></label>', [{ label: 'Cancel' }, { label: 'Delete group', cls: 'danger', run: () => { if (!online()) return false; if (!$('#gsure').checked) return false; M.deleteGroup(s, g.id); go('groups'); } }]); },
     report() { if (online()) info('Report noted', 'In this prototype nothing is sent.'); },
-    create() { if (!online()) return; const v = $('#gn').value.trim(); if (!v) { ui.error = 'Enter a group name.'; render(); return; } const id = 'c' + (s.groups.length + 1); s.groups.push({ id, name: v, role: 'owner', member: true, canInvite: true, owners: 1, total: 0, noticeAcknowledged: false, members: ['You (owner)'], others: [] });
-      go('group.' + id); setTimeout(() => notice(id)); },
+    create() { if (!online()) return; const v = $('#gn').value.trim(); if (!v) { ui.error = 'Enter a group name.'; render(); return; } const id = 'c' + (s.made = (s.made || s.groups.filter((x) => !x.public).length) + 1), isPublic = $('#gkind').value === 'public', about = $('#gabout').value.trim();
+      s.groups.push({ id, name: v, about, role: 'owner', member: true, canInvite: true, owners: 1, total: 0, noticeAcknowledged: isPublic, members: ['You (owner)'], others: [], ...(isPublic && { public: true, approved: false, people: 1, anonymous: [] }) });
+      go('group.' + id); if (!isPublic) setTimeout(() => notice(id)); },
+    joinpublic(b) { if (!online()) return; if (!$('#ackp').checked) { ui.error = 'Tick the box to join.'; render(); return; } if (M.joinPublic(s, b.dataset.id)) go('group.' + b.dataset.id); },
+    addanon(b) { if (!online()) return; ui.error = M.addAnonymous(s, b.dataset.id, $('#anon').value) ? '' : 'Enter a whole number from 1 to ' + n(M.MAX_PER_ENTRY) + '.'; if (!ui.error) { $('#anon').value = ''; say('Added.'); } render(); },
+    takeanon(b) { if (online() && M.takeAnonymous(s, b.dataset.id, Number(b.dataset.m))) { render(); say('Taken off.'); } },
     readnotice(b) { notice(b.dataset.id, () => render()); },
     join() { if (!online()) return; if (!$('#ack').checked) { ui.error = 'Tick the box to join.'; render(); return; } let g = M.groupById(s, 'gj'); if (!g || g.deleted) { s.groups = s.groups.filter((x) => x.id !== 'gj'); g = { id: 'gj', name: 'Demo Neighbours', role: 'member', canInvite: false, owners: 1, total: 900, members: ['Demo Member E (owner)', 'You'], others: [] }; s.groups.push(g); } g.member = true; g.noticeAcknowledged = true; ui.invite = false; go('group.gj'); },
     signout() {
@@ -314,13 +357,14 @@
     dialog('Demo controls', '<p class="muted">Not part of the product.</p>' +
       radio('Connection', 'd-net', [['on', 'Online'], ['off', 'Offline']], s.online ? 'on' : 'off') +
       radio('Pretend server', 'd-srv', [['accept', 'Accepts counts'], ['limit', 'Limit reached']], s.serverMode) +
+      radio('Daily limit in public groups', 'd-lim', [['real', '10,000'], ['low', '100, to try it']], s.dailyMax ? 'low' : 'real') +
       radio('Screen data', 'd-data', [['normal', 'Normal'], ['loading', 'Loading'], ['empty', 'Empty (new person)'], ['error', 'Load error']], ui.data) +
       radio('Device time zone', 'd-tz', [['same', 'Same as account'], ['away', 'Different (travelling)']], ui.travel ? 'away' : 'same') +
       radio('Membership of Demo Family Circle', 'd-mem', [['in', 'Member'], ['out', 'Removed by the owner']], s.groups[0] && !s.groups[0].member ? 'out' : 'in') +
       '<p><a href="#welcome" data-jump="out">Signed-out view</a> · <a href="#states" data-jump>Other messages</a> · <a href="#email" data-jump>Warning email</a></p>',
       [{ label: 'Restart demo', run: () => { location.hash = 'home'; location.reload(); } }, { label: 'Apply', cls: 'primary', run: () => {
         const was = s.online;
-        s.online = $('#d-net').value === 'on'; s.serverMode = $('#d-srv').value; ui.data = $('#d-data').value; ui.travel = $('#d-tz').value === 'away'; const g = s.groups.find((x) => x.id === 'g1');
+        s.online = $('#d-net').value === 'on'; s.dailyMax = $('#d-lim').value === 'low' ? 100 : 0; s.serverMode = $('#d-srv').value; ui.data = $('#d-data').value; ui.travel = $('#d-tz').value === 'away'; const g = s.groups.find((x) => x.id === 'g1');
         if (g && !g.deleted) {
           if ($('#d-mem').value === 'out' && g.member) { M.loseMembership(s, 'g1'); ui.notice = 'You are no longer in ' + g.name + '. New counts are personal only.'; }
           else if ($('#d-mem').value === 'in') { g.member = true; ui.notice = ''; }

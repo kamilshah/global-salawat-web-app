@@ -3,6 +3,39 @@
 (function (root) {
   'use strict';
   const MAX_PER_ENTRY = 1000; // synthetic placeholder; the real limit is [TBD]
+  // Public groups are a proposal. The Owner set the daily maximum; how many people a total needs, and its steps, are placeholders [TBD].
+  const DAILY_MAX = 10000, FEWEST_PEOPLE = 5, STEP = 100;
+
+  function publicGroup(id, name, about, people, total, members, others) {
+    return { id, name, about, people, total, members, others, public: true, approved: true, role: 'member', member: false, canInvite: false, owners: 1, noticeAcknowledged: true, anonymous: [] };
+  }
+  /** What anybody signed in sees of a public group's total: nothing until enough people, then rounded down to a step. */
+  const figure = (g) => (g.people < FEWEST_PEOPLE ? null : Math.floor(g.total / STEP) * STEP);
+  const listed = (s) => s.groups.filter((g) => g.public && g.approved && !g.member && !g.deleted).sort((a, b) => a.name.localeCompare(b.name));
+  function joinPublic(s, id) {
+    const g = groupById(s, id);
+    if (!g || !g.public || !g.approved || g.member || g.deleted) return false;
+    Object.assign(g, { member: true, role: 'member', noticeAcknowledged: true });
+    g.people += 1;
+    return true;
+  }
+  const countedOn = (s, id, day) => s.entries.filter((e) => e.groupId === id && e.day === day).reduce((n, e) => n + e.units, 0);
+  /** Only in a public group, and not for its owners. */
+  const overDailyMax = (s, g, op) => g.public && g.role !== 'owner' && countedOn(s, g.id, op.day) + op.units > (s.dailyMax || DAILY_MAX);
+  function addAnonymous(s, id, value) {
+    const g = groupById(s, id), text = String(value).trim();
+    if (!g || !g.public || g.role !== 'owner' || !/^\d+$/.test(text) || Number(text) < 1 || Number(text) > MAX_PER_ENTRY) return false;
+    g.anonymous.push({ day: s.todayDay, units: Number(text) });
+    g.total += Number(text);
+    return true;
+  }
+  function takeAnonymous(s, id, index) {
+    const g = groupById(s, id), line = g && g.anonymous && g.anonymous[index];
+    if (!line || g.role !== 'owner') return false;
+    g.anonymous.splice(index, 1);
+    g.total -= line.units;
+    return true;
+  }
 
   function createState(overrides) {
     const entry = (id, day, time, units, groupId) => ({ id, day, time, units, groupId: groupId || null, late: false });
@@ -25,7 +58,11 @@
         { id: 'g1', name: 'Demo Family Circle', role: 'member', member: true, canInvite: false, owners: 1, total: 12400, noticeAcknowledged: true,
           members: ['Demo Member A (owner)', 'Demo Member B', 'You'], others: [{ who: 'Demo Member A', day: 16, units: 500 }, { who: 'Demo Member B', day: 15, units: 100 }] },
         { id: 'g2', name: 'Demo Study Group', role: 'owner', member: true, canInvite: true, owners: 1, total: 2300, noticeAcknowledged: true,
-          members: ['Demo Member C', 'Demo Member D', 'You (owner)'], others: [{ who: 'Demo Member C', day: 13, units: 250 }] }
+          members: ['Demo Member C', 'Demo Member D', 'You (owner)'], others: [{ who: 'Demo Member C', day: 13, units: 250 }] },
+        publicGroup('g3', 'Demo Open Recitation', 'A made-up group that anyone signed in can join.', 38, 45250, ['Demo Member F (owner)', 'Demo Member G'], [{ who: 'Demo Member G', day: 16, units: 300 }]),
+        publicGroup('g4', 'Demo Small Circle', 'A made-up group with very few people.', 2, 70, ['Demo Member F (owner)', 'Demo Member K'], []),
+        Object.assign(publicGroup('g5', 'Demo Community Reading', 'A made-up group that you own.', 6, 14250, ['Demo Member H', 'Demo Member J', 'You (owner)'],
+          [{ who: 'Demo Member J', day: 16, units: 9000 }, { who: 'Demo Member H', day: 15, units: 250 }]), { role: 'owner', member: true, canInvite: true, owners: 2, coOwners: ['Demo Member H'] })
       ]
     }, overrides || {});
   }
@@ -82,6 +119,7 @@
       if (s.serverMode === 'limit') { op.status = 'waiting'; continue; }
       const g = op.groupId ? groupById(s, op.groupId) : null;
       if (op.groupId && !(g && g.member)) { op.status = 'rejected'; op.reason = g && g.deleted ? 'deleted' : 'membership'; continue; }
+      if (g && overDailyMax(s, g, op)) { op.status = 'rejected'; op.reason = 'daily'; continue; }
       s.queue.splice(s.queue.indexOf(op), 1);
       s.entries.unshift({ id: op.id, day: op.day, time: 'just now', units: op.units, groupId: op.groupId, late: false });
       s.lifetime += op.units;
@@ -156,5 +194,5 @@
   }
   const deletionBlockers = (s) => s.groups.filter(soleOwner);
 
-  root.Model = { MAX_PER_ENTRY, createState, emptyState, rejectedUnits, loseMembership, deleteGroup, makeOwner, revokeOwner, removeMember, today, pendingUnits, groupById, openBatch, draftUnits, tap, removeTap, submit, addManual, sync, correct, selectGroup, resubmitPersonal, discard, leaveGroup, deletionBlockers };
+  root.Model = { DAILY_MAX, figure, listed, joinPublic, countedOn, addAnonymous, takeAnonymous, MAX_PER_ENTRY, createState, emptyState, rejectedUnits, loseMembership, deleteGroup, makeOwner, revokeOwner, removeMember, today, pendingUnits, groupById, openBatch, draftUnits, tap, removeTap, submit, addManual, sync, correct, selectGroup, resubmitPersonal, discard, leaveGroup, deletionBlockers };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
