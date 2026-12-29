@@ -110,6 +110,7 @@ test('Public groups on the screens', { skip: binary ? false : 'no Chrome or Chro
     page('the list of a member’s groups holds no total of a public one', async (p) => {
       await p.shows('Open Harbour');
       await p.shows('Public · Member');
+      await p.shows('No total yet');
       assert.ok(!(await p.text()).includes('in total'));
     }, { role: 'member' }),
 
@@ -152,6 +153,34 @@ test('Public groups on the screens', { skip: binary ? false : 'no Chrome or Chro
       await p.shows('Only owners can manage a public group.');
       assert.ok(!(await p.text()).includes('Delete'));
     }, { role: 'member', at: 'manage.*' }),
+
+    page('before a public group is made, its owner is told what a first total can show', async (p) => {
+      await p.select('#kind', 'public');
+      await p.shows('Its total, rounded down to 100, is shown to everybody signed in once 5 people are in it. The first one can be roughly what one or two people counted, and your name is beside it.');
+    }, { at: 'create' }),
+
+    page('a member of a public group is shown its rounded total, and is told so where there is none yet', async (p, s) => {
+      await p.shows('No total yet. It appears once 5 people are in the group and it has reached 100.');
+      s.sqlite.prepare('UPDATE group_figures SET published_units = 1200 WHERE group_id = ?').run(s.group);
+      await p.again();
+      await p.shows('1,200');
+      await p.shows('Rounded down to 100, and updated at most every 15 minutes.');
+    }, { role: 'member', at: 'group.*' }),
+
+    page('the total is shown in the list of one’s groups, of public groups and before joining', async (p, s) => {
+      await p.shows('Run by Quiet River 9');
+      s.sqlite.prepare('UPDATE group_figures SET published_units = 1200 WHERE group_id = ?').run(s.group);
+      await p.again();
+      await p.shows('Total: 1,200');
+      await p.click('link', /Open Harbour/);
+      await p.shows('1,200');
+      await p.shows('Rounded down to 100');
+      await p.click('checkbox', /who sees what/);
+      await p.click('button', 'Join group');
+      await p.shows('You are in Open Harbour now.');
+      await p.click('link', 'See your groups');
+      await p.shows(/1,200\s+in total/);
+    }, { at: 'find' }),
 
     ...LAYOUTS.map(([how, options, before]) => page(`the new screens fit ${how}`, async (p, s) => {
       await p.shows('Run by Quiet River 9');

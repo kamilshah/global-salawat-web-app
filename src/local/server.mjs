@@ -66,7 +66,7 @@ export async function startLocal({ dist, sqlite, journal, log = () => {}, host =
   const deletion = createDeletion({ db, journal: localDatabase(journal), clock, log, rows: DELETE_CHUNK_ROWS });
   await deletion.goOnAll(); // whatever was stopped with the last server
   const publicTotal = createPublicTotal({ db, clock, log, settings: BATCH_SETTINGS });
-  const figures = createGroupFigures({ db, clock, log, settings: { ...GROUP_FIGURE_SETTINGS, PUB_INTERVAL: BATCH_SETTINGS.PUB_INTERVAL } });
+  const figures = createGroupFigures({ db, clock, log: () => {}, settings: { ...GROUP_FIGURE_SETTINGS, PUB_INTERVAL: BATCH_SETTINGS.PUB_INTERVAL } });
   const stopped = (event) => () => { log({ event, outcome: 'STOPPED' }); return 'STOPPED'; };
   /** Gives what came of the shared total. */
   const batch = async () => { await figures.run().catch(stopped('group-totals')); return publicTotal.run().catch(stopped('public-total')); };

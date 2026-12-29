@@ -2,11 +2,19 @@
 import { useCallback, useState } from 'react';
 import { About } from './About.jsx';
 import { changeGroup, readPublicGroups } from './api.mjs';
-import { Button, Problem, focusHeading } from './controls.jsx';
+import { Button, Problem, focusHeading, number } from './controls.jsx';
 import { Agree, Draft, Name, useAsk } from './Groups.jsx';
 import { useFresh } from './useGroups.mjs';
 
 export const Owners = ({ names }) => names.map((name, i) => <span key={i}>{i > 0 && ', '}<Name>{name}</Name></span>);
+/** All that anybody but an owner is told of what a public group has counted. units: none until there is one to show. */
+export const Published = ({ units }) => (units ? (
+  <>
+    <p className="muted">Published total</p>
+    <p className="big">{number(units)}</p>
+    <p className="muted">Self-reported. Rounded down to 100, and updated at most every 15 minutes.</p>
+  </>
+) : <p className="muted">No total yet. It appears once 5 people are in the group and it has reached 100.</p>);
 const BackToList = () => <p><a className="back" href="#find">Back to Public groups</a></p>;
 
 /** other: what to show while there is no list. */
@@ -28,7 +36,7 @@ export function FindGroups({ person, totals }) {
         <ul className="list">
           {groups.map((g) => (
             <li key={g.id}><a className="item" href={g.member ? `#group.${g.id}` : `#public.${g.id}`}>
-              <span><strong><Name>{g.name}</Name></strong>{g.member && <> <span className="tag">you are in it</span></>}<br /><span className="muted">Run by <Owners names={g.owners} /></span></span>
+              <span><strong><Name>{g.name}</Name></strong>{g.member && <> <span className="tag">you are in it</span></>}<br /><span className="muted">Run by <Owners names={g.owners} /></span>{g.shown && <><br /><span>Total: {number(g.shown)}</span></>}</span>
             </a><About words={g.about} /></li>
           ))}
         </ul>
@@ -65,6 +73,7 @@ export function PublicGroup({ person, totals, id }) {
       <h2><Name>{group.name}</Name></h2>
       <About words={group.about} />
       <p>Run by <Owners names={group.owners} /></p>
+      <Published units={group.shown} />
       <p className="note"><strong>Who sees what</strong><br />Owners see your display name and what you contribute to this group (number and date). Other members don’t. Not your lifetime total or other groups. If an owner later makes you an owner, your name is shown to everybody signed in. You can add at most 10,000 a day to a public group, unless you are one of its owners. <Draft /></p>
       <Agree agreed={agreed} onChange={setAgreed} wrong={told.wrong}>I understand who sees what.</Agree>
       {told.problem && <Problem>{told.problem}</Problem>}

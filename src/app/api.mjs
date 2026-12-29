@@ -75,7 +75,7 @@ export async function readGroups(account) {
   const right = response.ok && groups.every((g) => typeof g.group === 'string' && typeof g.name === 'string' && hasTotal(g));
   if (!right) throw new Error('not groups');
   const order = new Intl.Collator('en', { sensitivity: 'base' });
-  return groups.map((g) => ({ id: g.group, name: g.name, public: g.public === true, owner: g.owner === true, onlyOwner: g.only_owner === true, mayInvite: g.may_invite === true, total: g.total_units })).sort((a, b) => order.compare(a.name, b.name));
+  return groups.map((g) => ({ id: g.group, name: g.name, public: g.public === true, owner: g.owner === true, onlyOwner: g.only_owner === true, mayInvite: g.may_invite === true, total: g.total_units, shown: g.shown_units })).sort((a, b) => order.compare(a.name, b.name));
 }
 
 /**
@@ -90,7 +90,7 @@ export async function readGroup(account, id) {
     && g.members.every((m) => (typeof m.member === 'string' || (g.public === true && m.you !== true)) && typeof m.name === 'string') && g.contributions.every((l) => DATE.test(l.date) && isCount(l.units));
   if (!right) throw new Error('not a group');
   return {
-    name: g.name, public: g.public === true, about: typeof g.about === 'string' ? g.about : '', owner: g.owner === true, onlyOwner: g.only_owner === true, mayInvite: g.may_invite === true, total: g.total_units, month: g.month,
+    name: g.name, public: g.public === true, about: typeof g.about === 'string' ? g.about : '', owner: g.owner === true, onlyOwner: g.only_owner === true, mayInvite: g.may_invite === true, total: g.total_units, shown: g.shown_units, month: g.month,
     members: g.members.map((m) => ({ ref: m.member, name: m.name, you: m.you === true, owner: m.owner === true, mayInvite: m.may_invite === true })),
     lines: g.contributions.map((l) => ({ date: l.date, ref: l.member, units: l.units })),
   };
@@ -102,7 +102,7 @@ export async function readPublicGroups(account) {
   const { groups } = await response.json();
   const right = response.ok && groups.every((g) => typeof g.group === 'string' && typeof g.name === 'string' && g.owners.every((name) => typeof name === 'string'));
   if (!right) throw new Error('not groups');
-  return groups.map((g) => ({ id: g.group, name: g.name, about: g.about ?? '', owners: g.owners, member: g.member === true }));
+  return groups.map((g) => ({ id: g.group, name: g.name, about: g.about ?? '', owners: g.owners, member: g.member === true, shown: g.shown_units }));
 }
 
 /** One change of a group (src/groups/handler.mjs): the answer with done: true, or { code } if the server refused for good. Anything else throws. */
