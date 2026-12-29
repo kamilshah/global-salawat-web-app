@@ -4,7 +4,7 @@ import test from 'node:test';
 import { findBrowser } from '../client/lib/chromium.mjs';
 import { focus } from './lib/audit.mjs';
 import { LAYOUTS, acting, another, handy, rowsOf } from './lib/groups.mjs';
-import { buildApp, chrome, only, serve } from './lib/page.mjs';
+import { buildApp, chrome, only, serve, until } from './lib/page.mjs';
 
 const binary = findBrowser();
 const WIDE = 'W'.repeat(500);
@@ -28,6 +28,7 @@ test('What a group is for', { skip: binary ? false : 'no Chrome or Chromium on t
     if (!mine && at !== 'join') await s.me.join(s.token);
     const p = handy(await browser.open(`${s.url}/${at === 'join' ? `#join.${s.token}` : at.startsWith('#') ? at : `#${at}.${s.group}`}`, options));
     p.words = () => p.evaluate("document.querySelector('main .about')?.innerText ?? null");
+    p.typed = () => p.evaluate("document.querySelector('textarea')?.value");
     await run(p, s);
     assert.deepEqual(p.said.filter((line) => !line.startsWith('Failed to load resource')), []);
   });
@@ -117,6 +118,82 @@ test('What a group is for', { skip: binary ? false : 'no Chrome or Chromium on t
       await p.shows('Saved.');
       assert.equal(s.about(), 'Mine');
     }, { at: 'manage' }),
+
+    page('with no connection, Save keeps what was typed, which is saved once it is back', async (p, s) => {
+      await p.write(FIELD, 'Mine');
+      await p.offline(true);
+      await p.click('button', 'Save');
+      await p.shows('The app couldn’t be reached. Please try again.');
+      await p.shows('This group couldn’t be read again');
+      assert.equal(await p.typed(), 'Mine');
+      await p.fits('no connection');
+      await p.offline(false);
+      await p.click('button', 'Save');
+      await p.shows('Saved.');
+      assert.equal(s.about(), 'Mine');
+    }, { at: 'manage' }),
+
+    page('coming back to the app with no connection keeps what was typed', async (p) => {
+      await p.write(FIELD, 'Mine');
+      await p.offline(true);
+      await p.again();
+      await p.shows('This group couldn’t be read again');
+      assert.equal(await p.typed(), 'Mine');
+      await p.offline(false); // being back online reads the group again
+      await until(async () => !(await p.text()).includes('couldn’t be read again'), 'the group to be read');
+      assert.equal(await p.typed(), 'Mine');
+    }, { at: 'manage' }),
+
+    page('words that changed meanwhile and can’t be read are not said to be shown', async (p, s) => {
+      await p.write(FIELD, 'Mine');
+      s.sqlite.prepare('UPDATE groups SET about = ? WHERE id = ?').run('Theirs', s.group);
+      await p.meet('/v1/group', { status: 500, body: {} }); // the save is answered, and only the reading after it fails
+      await p.click('button', 'Save');
+      await p.shows('The app couldn’t be reached. Please try again.');
+      assert.equal(await p.words(), 'Read on Fridays.\nBring a chair.');
+      await p.meet('', null);
+      await p.click('button', 'Save');
+      await p.shows('Another owner has changed these words');
+      assert.equal(await p.words(), 'Theirs');
+      assert.equal(s.about(), 'Theirs');
+    }, { at: 'manage' }),
+
+    page('an owner’s own earlier try, whose answer was lost, is not called another owner’s', async (p, s) => {
+      await p.write(FIELD, 'First');
+      await p.meet('/v1/groups/about', 'lose the answer');
+      await p.click('button', 'Save');
+      await p.shows('The app couldn’t be reached.');
+      await p.meet('', null);
+      await p.write(FIELD, 'Second');
+      await p.click('button', 'Save');
+      await p.shows('Saved.');
+      assert.equal(s.about(), 'Second');
+    }, { at: 'manage' }),
+
+    page('what is typed while saving goes on stays, and can be saved next', async (p, s) => {
+      await p.write(FIELD, 'First part');
+      await p.evaluate("((send) => { window.fetch = (...a) => (String(a[0]).includes('/groups/about') ? new Promise((done) => { window.go = () => { window.fetch = send; done(send(...a)); }; }) : send(...a)); })(window.fetch.bind(window))");
+      await p.click('button', 'Save');
+      await p.click('textbox', FIELD);
+      await p.evaluate('document.activeElement.setSelectionRange(10, 10)');
+      await p.type(' and more');
+      await p.evaluate('go()');
+      await p.shows('Saved.');
+      assert.equal(await p.typed(), 'First part and more');
+      await p.click('button', 'Save');
+      await until(() => s.about() === 'First part and more', 'the rest to be saved');
+    }, { at: 'manage' }),
+
+    page('who has stopped being an owner meanwhile is told that nothing was changed', async (p, s) => {
+      const [{ ref }] = s.rows(`SELECT ref FROM group_members WHERE group_id = '${s.group}' AND account_id != 'made-up-account-9'`);
+      await s.other.change('member', { group: s.group, member: ref, owner: true, may_invite: null });
+      await p.again();
+      await p.write(FIELD, 'Mine');
+      await s.other.change('member', { group: s.group, member: ref, owner: false, may_invite: false });
+      await p.click('button', 'Save');
+      await p.shows('You are not an owner any more, so nothing was changed.');
+      assert.equal(s.about(), 'Read on Fridays.\nBring a chair.');
+    }, { at: 'manage', mine: false }),
 
     ...LAYOUTS.map(([layout, options, script]) => page(`500 wide letters stay on the screen ${layout}`, async (p, s) => {
       await p.shows('Group total');
