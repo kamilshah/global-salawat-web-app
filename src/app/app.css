@@ -15,7 +15,7 @@ a{color:var(--accent)}
 .brand img{border-radius:6px}
 .brand span{font:700 1.15rem/1.2 Georgia,"Times New Roman",serif;letter-spacing:.02em;color:var(--accent)}
 main{max-width:34rem;margin:0 auto;padding:1rem 1rem 7rem}
-button,.button{font:inherit;min-height:48px;min-width:48px;padding:.6rem 1.1rem;border-radius:12px;border:1px solid var(--edge);background:var(--card);color:var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;text-align:center}
+button,.button{overflow-wrap:anywhere;font:inherit;min-height:48px;min-width:48px;padding:.6rem 1.1rem;border-radius:12px;border:1px solid var(--edge);background:var(--card);color:var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;text-align:center}
 .primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
 .danger{color:var(--bad);border-color:var(--bad)}
 .card{background:var(--card);border:1px solid var(--line);border-top:3px solid var(--gold);border-radius:16px;padding:1rem;margin:.75rem 0}
@@ -35,7 +35,7 @@ button[aria-disabled=true]{opacity:.55;cursor:not-allowed}
 .item{color:var(--ink);text-decoration:none;border-top:1px solid var(--line);padding:.5rem 0}
 .item strong,.units{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .item span{text-decoration:underline}
-.entry>span,.item>span,label.check span,bdi{min-width:0;overflow-wrap:anywhere}
+.entry>span,label.check span,bdi{min-width:0;overflow-wrap:anywhere}
 .units{font-size:1.4rem;margin-right:.4rem}
 .link{overflow-wrap:anywhere;user-select:all;border:1px solid var(--edge);border-radius:12px;padding:.6rem .75rem}
 .back{display:inline-flex;align-items:center;min-height:48px}
