@@ -11,6 +11,8 @@ import { SignedOut } from './SignedOut.jsx';
 import { dayName } from './days.mjs';
 import { clearDevice, keepLast, lastAccount } from './device.mjs';
 import { NameForm } from './Name.jsx';
+import { CreateGroup, Groups, JoinGroup } from './Groups.jsx';
+import { dropInvitation, invitationWaited } from './invitation.mjs';
 import { useCorrections } from './useCorrections.mjs';
 import { useCounter } from './useCounter.mjs';
 import { useScreen } from './useScreen.mjs';
@@ -19,9 +21,12 @@ import { useTotals } from './useTotals.mjs';
 const SCREENS = {
   home: { title: 'Home', Screen: Home },
   count: { title: 'Count', Screen: Count },
+  groups: { title: 'Groups', Screen: Groups },
   history: { title: 'History', Screen: History },
   account: { title: 'Account', Screen: Account },
-  delete: { title: 'Delete account', Screen: DeleteAccount, under: 'account' }, // no place of its own in the navigation
+  create: { title: 'Create a group', Screen: CreateGroup, under: 'groups' },
+  join: { title: 'Join a group', Screen: JoinGroup, under: 'groups' },
+  delete: { title: 'Delete account', Screen: DeleteAccount, under: 'account' }, // under: no place of its own in the navigation
 };
 /** The days are under History: they have a date in their address and no place of their own in the navigation. */
 const titleOf = ({ name, date }) => (date ? dayName(date) : SCREENS[name].title);
@@ -43,6 +48,7 @@ export function App() {
     const last = lastAccount();
     readSession(last).then((person) => {
       if (person) keepLast(person.account);
+      if (person && ['', '#home'].includes(location.hash) && invitationWaited()) history.replaceState(null, '', '#join'); // back from signing in
       setSession({ state: person ? 'ready' : 'nobody', person });
     }, (error) => (error instanceof EndedError ? end(last, error.deleted) : setSession({ state: 'failed' })));
   }, [end]);
@@ -53,7 +59,8 @@ export function App() {
   const enter = (person, note) => {
     pressed.current = true;
     keepLast(person?.account);
-    history.replaceState(null, '', person ? '#home' : '#welcome');
+    if (!person) dropInvitation(); // it was for whoever has just left
+    history.replaceState(null, '', !person ? '#welcome' : invitationWaited() ? '#join' : '#home');
     setSession({ state: person ? 'ready' : 'nobody', person, note });
     return true;
   };
@@ -81,10 +88,10 @@ export function App() {
   /** Gives why the account is still there, or nothing once another screen is shown. */
   const onDelete = async () => {
     const { account } = session.person;
-    await deleteAccount(account).catch(() => {});
+    const needed = await deleteAccount(account).catch(() => false);
     try {
       const now = await readSession(account);
-      if (now?.account === account) return 'Your account has not been deleted. Please try again.';
+      if (now?.account === account) return needed ? 'Your account has not been deleted, as a group would be left without an owner.' : 'Your account has not been deleted. Please try again.';
       enter(now, now ? 'Somebody else has signed in on this browser since. Your account was not deleted.' : 'You were signed out before, so your account was not deleted. Sign in again to delete it.');
     } catch (error) {
       if (!(error instanceof EndedError)) return 'The app can’t be reached, so it can’t say whether your account is deleted. What is on this device is still there. Please try again.';
@@ -112,10 +119,10 @@ export function App() {
 }
 
 /** For who signed up before names were asked for. They are asked once, and can still sign out or delete their account. */
-const NameFirst = ({ person, onNamed }) => (
+const NameFirst = ({ person, totals, onNamed }) => (
   <>
     <p>From now on everybody has a display name, for private groups. Please choose yours to go on.</p>
-    <NameForm person={person} words="Continue" onNamed={(name) => takeAway(() => onNamed(name))} />
+    <NameForm person={person} onFail={totals.read} words="Continue" onNamed={(name) => takeAway(() => onNamed(name))} />
   </>
 );
 

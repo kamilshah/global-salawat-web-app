@@ -15,7 +15,7 @@ import { createMadeUpGoogle } from './made-up-google.mjs';
 const PUB_INTERVAL = 15 * 60_000;
 const NO_LIMITS = { account: async () => true, signIn: async () => true };
 
-const FORM = '<form method="post" action="/gate"><p><label for="code">Code</label></p><p><input id="code" name="code" autocomplete="off" autocapitalize="none" spellcheck="false" required></p><p><button>Open the test site</button></p></form>';
+const FORM = '<form method="post" action="/gate"><p><label for="code">Code</label></p><p><input id="code" name="code" autocomplete="off" autocapitalize="none" spellcheck="false" required></p><p><button>Open the test site</button></p></form><p>If you came by an invitation to a group, open its link again after that.</p>';
 const html = (status, body, headers = {}) => new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="light dark"><title>Global Salawat test site</title>${body}</html>`,
   { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'private, no-store', ...headers } });
 const askForCode = (status, why = '') => html(status, `<h1>Global Salawat test site</h1><p>This is a private test with made-up people and counts. Enter the code that you were given.</p>${why && `<p role="alert">${why}</p>`}${FORM}`,

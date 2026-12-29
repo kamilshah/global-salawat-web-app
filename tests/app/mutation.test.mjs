@@ -22,6 +22,8 @@ const CHANGED = 'a number changed while';
 const FAILS = 'when the device fails while sending';
 const TRIED = 'it is tried again when';
 const NEW = 'a new person signs in';
+const LINK = 'a link shows the group’s name';
+const MADE = 'a group is made with a made-up name';
 const RENAMES = 'a person changes their name';
 // test file, source file, then: what is protected, the text to replace (exactly one), the replacement, the test that must notice
 const GROUPS = [
@@ -202,7 +204,9 @@ const GROUPS = [
     ]],
     ['name', 'src/app/Name.jsx', [
       ['a name that is one', 'if (!cleanName(name)) { setTold({ wrong: NAME_WRONG }); return; }', '', RENAMES],
-      ['not saved is told', "if (kept === null) { setTold({ problem: 'Your name was not saved. Please try again.' }); return; }", 'if (kept === null) return;', RENAMES],
+      ['not saved is told', "'Your name was not saved. Please try again.'", "''", RENAMES],
+      ['signed out is told', "kept instanceof SignedOutError ? 'Your name", "false ? 'Your name", 'who is signed out'],
+      ['the app looks who is signed in', '      onFail();\n', '', 'who is signed out'],
       ['the name as it is kept', 'setName(kept);', '', RENAMES],
       ['the words for a made-up one', '<strong>Use a made-up name. Don’t enter a real one.</strong>', "''", 'sign-up asks for'],
       ['filled in', "MADE_UP ? madeUpName() : ''", "''", 'sign-up asks for'],
@@ -238,7 +242,10 @@ const GROUPS = [
     ['deleting', 'src/app/Delete.jsx', [
       ['the tick', "if (!sure) return setWrong('Tick the box if you want to delete your account.');", '', 'the screen says'],
       ['the tick starts empty', 'useState(false);\n  const [wrong', 'useState(true);\n  const [wrong', 'the screen says'],
-      ['only online', 'off={busy || offline}', 'off={busy}', 'offline it'],
+      ['only online', 'off={busy || offline ||', 'off={busy ||', 'offline it'],
+      ['not by an only owner', ' || owned.length > 0}', '}', 'the only owner of a group'],
+      ['only the groups without another owner', 'filter((g) => g.onlyOwner)', 'filter(() => true)', 'the only owner of a group'],
+      ['the groups are read again', 'if (why) groups.readAgain();', '', 'who becomes the only owner'],
     ]],
     ['deleting', 'src/app/App.jsx', [
       ['counts go only once it is deleted', 'const cleared = deleted && await', 'const cleared = await', 'while it can’t be finished'],
@@ -248,9 +255,41 @@ const GROUPS = [
       ['signing out forgets it', 'keepLast(person?.account);', '', 'counts kept at signing out'],
       ['told while it is open', "useEffect(() => { if (ended) onEnded(person.account, ended === 'deleted'); }, [ended, onEnded, person.account]);", '', 'another device is told'],
       ['only what the server says', "if (!(error instanceof EndedError)) return", 'if (false) return', 'an answer that does not come'],
-      ['still there is told', "if (now?.account === account) return 'Your account has not been deleted. Please try again.';", '', 'an answer that does not come'],
+      ['still there is told', "if (now?.account === account) return needed ? 'Your account has not been deleted, as a group would be left without an owner.' : 'Your account has not been deleted. Please try again.';", '', 'an answer that does not come'],
     ]],
+    ['deleting', 'src/app/api.mjs', [['why the server refused', ".code === 'GROUP_NEEDS_OWNER'", '.code === 0', 'who becomes the only owner']]],
     ['deleting', 'src/client/answer.mjs', [['the code of the server', " && body?.code === 'ACCOUNT_DELETED'", '', 'an answer that does not come']]],
+    ['groups', 'src/app/invitation.mjs', [
+      ['out of the address bar', "history.replaceState(null, '', '#join');", '', LINK],
+      ['kept while signing in', "sessionStorage.setItem(KEY, JSON.stringify(next))", 'null', 'who comes with a link while signed out'],
+      ['forgotten', 'else sessionStorage.removeItem(KEY);', '', LINK],
+      ['a new one is told', 'for (const listen of listeners) listen(token);', '', 'a link that has ended'],
+      ['another one in an open app', "addEventListener('hashchange', take);", '', 'a link that has ended'],
+      ['only once', 'if (waiting) keep({ ...held, waiting: false });', '', 'somebody who has an account'],
+    ]],
+    ['groups', 'src/app/App.jsx', [
+      ['to the invitation after signing up', "invitationWaited() ? '#join' : '#home'", "'#home'", 'who comes with a link while signed out'],
+      ['to the invitation after signing in', "      if (person && ['', '#home'].includes(location.hash) && invitationWaited()) history.replaceState(null, '', '#join'); // back from signing in\n", '', 'somebody who has an account'],
+      ['not for the next person', 'if (!person) dropInvitation();', '', 'signing out forgets'],
+    ]],
+    ['groups', 'src/app/Groups.jsx', [
+      ['one group after a lost answer', 'key: key.current', 'key: crypto.randomUUID()', MADE],
+      ['a name that is one', '!cleanName(name) && { name: NAME_WRONG }', 'false', MADE],
+      ['a tick before making one', "!agreed && { agreed: 'Tick the box if you have read what members see.' }", 'false', MADE],
+      ['a tick before joining', "if (!agreed) { setTold({ wrong: 'Tick the box if you want to join.' }); return undefined; }", '', LINK],
+      ['the words for a made-up one', '<strong>Use a made-up name. Don’t enter a real one. </strong>', "''", MADE],
+      ['the limit is told', "if (answer?.code === 'GROUP_LIMIT') return { problem: TOO_MANY };", '', 'nobody can make more'],
+      ['the focus is not lost', 'if (next.done) focusHeading();', '', LINK],
+      ['forgotten once joined', 'if (answer?.done && answer.name) { dropInvitation();', 'if (answer?.done && answer.name) {', LINK],
+      ['forgotten once turned down', "onClick={() => { dropInvitation(); location.hash", 'onClick={() => { location.hash', 'who is in the group already'],
+      ['forgotten if already in it', 'if (answer.group) dropInvitation();', '', 'who is in the group already'],
+      ['forgotten once ended', "setFound({ state: 'ended' }); dropInvitation(); }\n      else throw", "setFound({ state: 'ended' }); }\n      else throw", 'a link that has ended'],
+      ['a failure is no end', "catch(() => setFound({ state: 'failed' }))", "catch(() => setFound({ state: 'ended' }))", 'a link that can’t be looked at'],
+      ['waits for the sign-in', 'if (token) awaitSignIn();', '', 'who comes with a link while signed out'],
+      ['a failed list is told', "state === 'failed' && <>", 'false && <>', 'a list that can’t be read'],
+    ]],
+    ['groups', 'src/app/useGroups.mjs', [['read again when looked at', "if (document.visibilityState === 'visible') look();", '', 'the list shows each group']]],
+    ['groups', 'src/app/app.css', [['a long name breaks', '.entry>span,label.check span,bdi{min-width:0;overflow-wrap:anywhere}\n', '', 'the list shows each group']]],
     ['signin', 'src/app/api.mjs', [['sign out names the account', "'/v1/sign-out', {}, naming(account)", "'/v1/sign-out', {}", NEW]]],
   ] : []),
 ];
@@ -284,5 +323,5 @@ test('each protection of the app and the local server has a test that fails with
 
 test('the unchanged copy passes, so a failure above means the removal was noticed', async (t) => {
   assert.deepEqual(await failingTests(t, 'server', 'src/app/app.css', (source) => source), []);
-  if (findBrowser()) for (const file of ['home', 'count', 'history', 'access', 'signin', 'leaving', 'everybody', 'deleting', 'total', 'name']) assert.deepEqual(await failingTests(t, file, 'src/app/app.css', (source) => source), []);
+  if (findBrowser()) for (const file of ['home', 'count', 'history', 'access', 'signin', 'leaving', 'everybody', 'deleting', 'total', 'name', 'groups']) assert.deepEqual(await failingTests(t, file, 'src/app/app.css', (source) => source), []);
 });

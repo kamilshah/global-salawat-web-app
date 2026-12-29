@@ -4,12 +4,12 @@ import { signOut } from './api.mjs';
 import { NameForm } from './Name.jsx';
 import { Ask, Button, Problem, number, takeAway } from './controls.jsx';
 
-export function Account({ person, device, corrections, onSignOut, onNamed }) {
+export function Account({ person, totals, device, corrections, onSignOut, onNamed }) {
   return (
     <>
       <section className="card">
         <h2>Your name</h2>
-        <NameForm person={person} onNamed={onNamed} />
+        <NameForm person={person} onFail={totals.read} onNamed={onNamed} />
       </section>
       <section className="card">
         <h2>Sign-in</h2>

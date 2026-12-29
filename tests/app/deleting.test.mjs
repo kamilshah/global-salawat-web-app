@@ -4,6 +4,8 @@ import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { dump } from '../db/lib/database.mjs';
 import { findBrowser } from '../client/lib/chromium.mjs';
+import { acting, another } from './lib/groups.mjs';
+import { audit } from './lib/audit.mjs';
 import { NOW, PERSON, buildApp, chrome, deviceClock, only, serve, until } from './lib/page.mjs';
 
 const TAP = 'Tap to count one';
@@ -74,6 +76,36 @@ test('Deleting', { skip: binary ? false : 'no Chrome or Chromium on this machine
       await p.heading('Welcome to Global Salawat');
       await p.reload();
       await p.heading('Welcome to Global Salawat');
+    }),
+
+    page('the only owner of a group is told which, and can delete their account once somebody else is an owner', async (p, s) => {
+      const [me, other] = [acting(s, s.headers), another(s, 9)];
+      const [group] = [await me.create('W'.repeat(40)), await other.join(await other.link(await other.create('Harbour Walk')))];
+      await other.join(await me.link(group));
+      await p.go('Account');
+      await p.go('Delete account');
+      await p.shows(/You are the only owner of a group:\s+W{40}/);
+      assert.ok(!(await p.text()).includes('Harbour'));
+      assert.deepEqual(await p.evaluate(`(${audit})()`), []);
+      await p.click('checkbox', /can’t be undone/);
+      assert.equal((await p.find('button', DELETE)).disabled, true);
+      s.sqlite.exec(`UPDATE group_members SET role = 'OWNER' WHERE group_id = '${group}'`);
+      await p.back();
+      await until(async () => !(await p.text()).includes('the only owner'), 'the groups to be read again');
+      await p.click('button', DELETE);
+      await p.heading(GONE);
+    }),
+
+    page('who becomes the only owner just before is told why the account is still there', async (p, s) => {
+      await p.go('Account');
+      await p.go('Delete account');
+      await p.find('button', DELETE);
+      await acting(s, s.headers).create('Harbour Walk');
+      await p.click('checkbox', /can’t be undone/);
+      await p.click('button', DELETE);
+      await p.shows('Your account has not been deleted, as a group would be left without an owner.');
+      await p.shows(/You are the only owner of a group:\s+Harbour Walk/);
+      assert.deepEqual(s.accounts(), [[PERSON.account, 'ACTIVE']]);
     }),
 
     page('offline it can’t be asked for', async (p, s) => {

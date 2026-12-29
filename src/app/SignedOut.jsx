@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import art from '../../design/prototype/salawat.jpg';
 import { accountOf } from '../signin/name.mjs';
 import { cleanName } from '../signin/display-name.mjs';
+import { JoinFirst } from './Groups.jsx';
 import { signUp, stopSignUp } from './api.mjs';
 import { Button, Problem } from './controls.jsx';
 import { MEANING } from './Home.jsx';
@@ -13,6 +14,7 @@ const SCREENS = {
   welcome: { title: 'Welcome', heading: 'Welcome to Global Salawat', Screen: Welcome },
   signin: { title: 'Sign in', Screen: SignIn },
   confirm: { title: 'Before you start', Screen: Confirm },
+  join: { title: 'Join a group', Screen: JoinFirst },
   under18: { title: 'You can’t sign up', Screen: UnderAge },
 };
 const titleOf = ({ name }) => SCREENS[name].title;
@@ -38,6 +40,7 @@ function Welcome() {
       <img className="art" src={art} width="800" height="828" alt={`The green dome and a minaret, with the Salawat in Arabic. Meaning: ${MEANING}`} />
       <PublicTotal />
       <a className="button primary wide" href="#signin">Sign in to count</a>
+      <p><a className="back" href="#join">I have a group invitation</a></p>
     </>
   );
 }
@@ -92,7 +95,7 @@ function Confirm({ why: started = '', onSignedIn }) {
     if (answer === 'STOPPED') location.hash = 'under18';
     else if (now === 'other') location.hash = 'signin.other';
     else if (answer === 'SIGN_UP_ENDED') location.hash = 'signin.late';
-    else setWrong(answer === 'VALIDATION_FAILED' ? { zone: 'Choose another time zone. The app doesn’t know this one.' } : { all: UNREACHABLE });
+    else setWrong(answer === 'VALIDATION_FAILED' ? { zone: 'Choose another time zone. If that doesn’t help, choose another name.' } : { all: UNREACHABLE });
   };
   const go = () => {
     const missing = { adult: !adult && 'Tick the box if you are 18 or over.', name: !cleanName(name) && NAME_WRONG, zone: !zone && 'Choose your time zone.' };
