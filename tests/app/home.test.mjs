@@ -220,6 +220,7 @@ test('the frame and Home', { skip, concurrency: 4 }, async (t) => {
     const p = await browser.open(`http://127.0.0.1:${bare.address().port}`);
     await p.find('link', 'Sign in to count');
     assert.doesNotMatch(await p.text(), /Today|lifetime/);
+    await until(() => asked.includes('GET /v1/total'), 'the total to be asked for'); // the words can be there a moment earlier
     assert.deepEqual(asked.filter((a) => a.includes('/v1/')), ['GET /v1/session', 'GET /v1/total']);
   });
 
