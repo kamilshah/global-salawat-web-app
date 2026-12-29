@@ -37,7 +37,8 @@ export function audit() {
     }
     const box = e.getBoundingClientRect();
     if (box.left < -0.5 || box.right > document.documentElement.clientWidth + 0.5) say(e, `is cut off at the side: ${Math.round(box.left)} to ${Math.round(box.right)}`);
-    if (e.scrollWidth > e.clientWidth + 1 && style.display !== 'inline') say(e, 'holds more than its width');
+    // A long name scrolls inside its field, as in any text field. Its reason and label may not.
+    if (e.scrollWidth > e.clientWidth + 1 && !e.matches('input#name') && style.display !== 'inline') say(e, 'holds more than its width');
     if (!e.matches('a, button, input, select')) continue;
     // A tick-box is as large as its label, which ticks it too, and the browser draws its edge.
     const tick = e.matches('[type=checkbox]');
