@@ -1,13 +1,16 @@
 // The rules for a CORRECTION row (0004). Local SQLite (node:sqlite), not Cloudflare D1. Synthetic data only.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ADD, CONFLICTS, CORRECTION, dump, insert, open } from './lib/database.mjs';
+import { ADD, CONFLICTS, CORRECTION, dump, group, insert, open } from './lib/database.mjs';
 
 const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const LATE = { occurred_local_date: '2027-01-31', attributed_local_date: '2027-02-01', attributed_month: '2027-02', late_attribution: 1 };
 const add = (n, change = {}) => ({ ...ADD, op_id: `add-${n}`, units: 5, public_id: id(n), ...change });
 const correct = (n, change = {}) => ({ ...CORRECTION, op_id: `fix-${n}`, public_id: id(n), ...change });
-const ledgerAnd = (...rows) => (db) => { for (const row of rows) insert(db, 'ledger', row); };
+const ledgerAnd = (...rows) => (db) => {
+  if (rows.some((row) => row.group_id)) group(db, 'g-1');
+  for (const row of rows) insert(db, 'ledger', row);
+};
 
 /** The insert is refused for the given reason and changes nothing, with every conflict clause. */
 function refused(setUp, row, reason) {

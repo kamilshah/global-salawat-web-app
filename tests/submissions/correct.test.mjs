@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { createCorrectionHandler } from '../../src/submissions/correct.mjs';
-import { dump, insert } from '../db/lib/database.mjs';
+import { dump, group, insert } from '../db/lib/database.mjs';
 import { TEST_VALUES } from './lib/config.mjs';
 import { MINUTE, NOW, op, openDatabase, service } from './lib/service.mjs';
 
@@ -146,6 +146,7 @@ test("the month that must be open is the original's, not today's", async () => {
 test('the correction carries the group of its original, although no route sets one yet (#42)', async () => {
   const s = await withFive();
   const { id, ...row } = dump(s.sqlite).ledger[0];
+  group(s.sqlite, 'g-1');
   insert(s.sqlite, 'ledger', { ...row, op_id: op(8), public_id: op(8), group_id: 'g-1' });
   assert.equal((await s.correct(2, op(8), 1)).status, 201);
   assert.equal(dump(s.sqlite).ledger.at(-1).group_id, 'g-1');

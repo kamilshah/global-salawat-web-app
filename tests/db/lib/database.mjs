@@ -19,6 +19,14 @@ export function insert(db, table, row, conflict = '') {
   return db.prepare(`INSERT ${conflict} INTO ${table} (${names}) VALUES (${names.map(() => '?')})`).run(...Object.values(row));
 }
 
+/** A group in use with every account in it, for a test that needs one but isn't about groups. */
+export function group(db, id) {
+  db.exec("UPDATE accounts SET display_name = 'Name' WHERE display_name IS NULL");
+  insert(db, 'groups', { id, name: 'Test group', created_day: '2027-01-01' });
+  db.prepare("INSERT INTO group_members (group_id, account_id, ref, role, may_invite, joined_day, words_version) SELECT ?, id, lower(hex(randomblob(16))), 'OWNER', 0, '2027-01-01', 'v1' FROM accounts").run(id);
+  db.prepare("UPDATE groups SET state = 'ACTIVE' WHERE id = ?").run(id);
+}
+
 export const ADD = {
   account_id: 'acct-1', op_id: 'op-1', salawat_type_id: 1, kind: 'ADD', units: 3, source: 'TAP', group_id: null,
   accepted_at: 1000, effective_at: 900, occurred_local_date: '2027-01-31', attributed_local_date: '2027-01-31',
