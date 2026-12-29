@@ -279,3 +279,13 @@ test('another owner keeps the group as it is, and nobody else becomes one', asyn
   assert.equal(await deletion.deleteAgain(), 1);
   assert.deepEqual(rowsOf(restored, "SELECT account_id FROM group_members WHERE group_id = ? AND role = 'OWNER'", s.group), [{ account_id: s.three.id }]);
 });
+
+test('restored from before, what a deleted group was for is nowhere after the deletions are done again', async (t) => {
+  const s = await garden(t);
+  await s.one.post('about', { group: s.group, about: 'Made-up purpose words', from: '' });
+  const restore = backup(t, s);
+  await s.one.post('delete', { group: s.group, agreed: true });
+  const { restored, deletion } = restore();
+  await deletion.deleteAgain();
+  assert.ok(!JSON.stringify(rowsOf(restored, 'SELECT * FROM groups')).includes('Made-up purpose'));
+});
