@@ -21,7 +21,10 @@ async function group(t, n, more) {
 }
 
 test('members see each other’s names from A to Z, who is an owner and who may invite, and nothing else of anybody', async (t) => {
-  const { everybody: [p, q, r], id, page, refOf, all } = await group(t, 3);
+  const { everybody: [p, q, r], id, page, refOf, all, sqlite } = await group(t, 3);
+  // The references are random, so that they would now and then be in the order of the names. Here they never are.
+  sqlite.exec('DROP TRIGGER group_members_fixed');
+  for (const [who, first] of [[r, 'a'], [p, 'b'], [q, 'c']]) sqlite.exec(`UPDATE group_members SET ref = '${first}' || substr(ref, 2) WHERE account_id = '${who.id}'`);
   const { status, body, text } = await page(q);
   assert.equal(status, 200);
   assert.deepEqual(body.members, [
