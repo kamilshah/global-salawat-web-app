@@ -24,7 +24,7 @@
   const PUBLIC = () => ui.data === 'loading' ? '<div class="skeleton" aria-hidden="true"></div><p>Loading…</p>'
     : ui.data === 'error' ? '<p>The public total can’t be loaded just now.</p><button data-act="retry">Try again</button>'
     : ui.data === 'empty' ? '<p>No public figure yet. It appears once enough people have contributed.</p>'
-    : '<p class="big">' + n(s.publicTotal) + '</p><p class="muted">Self-reported. Rounded and updated in batches. ' + draft + '</p>';
+    : '<p class="big">' + n(s.publicTotal) + '</p><p class="muted">Self-reported. Rounded, and updated at most every 15 minutes. ' + draft + '</p>';
   const MEANING = 'O Allah, send prayers and peace upon our Master Muhammad, and upon his Family and his Companions';
   // The Owner's artwork, shown as supplied so the Arabic is never retyped.
   const art = (file, w, h, alt) => '<img class="art"' + (file === 'salawat-text.jpg' ? ' id="count-art"' : ' id="full-art"') + ' src="' + file + '" width="' + w + '" height="' + h + '" alt="' + alt + '">';
