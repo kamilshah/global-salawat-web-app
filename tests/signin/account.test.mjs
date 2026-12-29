@@ -21,7 +21,7 @@ async function twoPeople(t) {
   return { s, p, submission, as, send, lifetime, ledger };
 }
 
-test('a request that names another account, or none, is refused on all four routes and saves nothing', async (t) => {
+test('a request that names another account, or none, is refused on every route about a person and saves nothing', async (t) => {
   const { s, p, submission, as, send, ledger } = await twoPeople(t);
   const { account: first } = await p.signIn(1);
   const { body: { submission_id: id, attributed_local_date: date } } = await send(first, submission(5));
@@ -31,7 +31,7 @@ test('a request that names another account, or none, is refused on all four rout
   for (const wrong of [first, undefined, '', id2, second.toUpperCase(), `${second}, ${first}`]) {
     for (const [route, more] of [
       ['POST /v1/submissions', { body: submission(1) }], ['POST /v1/corrections', 'POST /v1/groups/create', 'POST /v1/groups/invite', 'POST /v1/groups/join', 'POST /v1/groups/leave', 'POST /v1/groups/look', { body: { op_id: uuid(), submission_id: id, units: 1 } }],
-      ['GET /v1/me/totals', {}], ['GET /v1/groups', 'GET /v1/me/entries', { query: `?date=${date}` }],
+      ['GET /v1/me/totals', {}], ['GET /v1/groups', {}], ['GET /v1/me/entries', { query: `?date=${date}` }],
     ]) {
       const { status, body } = await p.ask(route, { ...as(wrong), ...more });
       assert.deepEqual([status, body.code], [401, 'UNAUTHENTICATED'], `${route} ${wrong}`);
