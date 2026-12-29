@@ -1,5 +1,5 @@
 // The answers a submission or correction can be refused with. OP_* names, MONTH_CLOSED and LIMIT_EXCEEDED are on the ADR-002 interface sheet.
-// Proposed, sheet bump pending: VALIDATION_FAILED, UNAUTHENTICATED, SIGN_UP_ENDED, NOT_FROM_THE_APP, NOT_FOUND, ACCOUNT_DELETING, ACCOUNT_DELETED, STORAGE_TRANSIENT, INTERNAL, TOO_MANY, and every status except 409, 401 and 500.
+// Proposed, sheet bump pending: VALIDATION_FAILED, UNAUTHENTICATED, SIGN_UP_ENDED, NOT_FROM_THE_APP, NOT_FOUND, ACCOUNT_DELETING, ACCOUNT_DELETED, STORAGE_TRANSIENT, INTERNAL, TOO_MANY, GROUP_NOT_FOUND, NOT_ALLOWED, INVITATION_ENDED, GROUP_NEEDS_OWNER, GROUP_LIMIT, and every status except 409, 401 and 500.
 export const ERRORS = Object.freeze({
   VALIDATION_FAILED: { status: 400, retryable: false, message: 'The request is not valid.' },
   UNAUTHENTICATED: { status: 401, retryable: false, message: 'Sign in first.' },
@@ -14,6 +14,12 @@ export const ERRORS = Object.freeze({
   LIMIT_EXCEEDED: { status: 422, retryable: false, message: 'This is more than is left.' },
   OP_TOO_OLD: { status: 422, retryable: false, message: 'This submission is too old to accept.' },
   OP_INVALID_TIME: { status: 422, retryable: false, message: 'The times in this submission do not agree.' },
+  // Private groups (#134). The first is also the answer about a group that the person isn't in.
+  GROUP_NOT_FOUND: { status: 404, retryable: false, message: 'There is no such group.' },
+  NOT_ALLOWED: { status: 403, retryable: false, message: 'You can’t do this in this group.' },
+  INVITATION_ENDED: { status: 410, retryable: false, message: 'This invitation doesn’t work.' },
+  GROUP_NEEDS_OWNER: { status: 409, retryable: false, message: 'A group needs an owner. Make somebody else an owner first, or delete the group.' },
+  GROUP_LIMIT: { status: 422, retryable: false, message: 'No more fit.' },
   // Retryable, so a client never drops a count because of a server fault. Sending the same op again cannot count it twice while its key is live.
   INTERNAL: { status: 500, retryable: true, message: 'Something went wrong. Please try again.' },
   // Only the private test site: it is behind a code, and can be closed.

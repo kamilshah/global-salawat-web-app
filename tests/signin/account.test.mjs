@@ -30,8 +30,8 @@ test('a request that names another account, or none, is refused on all four rout
   const id2 = s.rows().accounts.find((a) => a.ref === second).id;
   for (const wrong of [first, undefined, '', id2, second.toUpperCase(), `${second}, ${first}`]) {
     for (const [route, more] of [
-      ['POST /v1/submissions', { body: submission(1) }], ['POST /v1/corrections', { body: { op_id: uuid(), submission_id: id, units: 1 } }],
-      ['GET /v1/me/totals', {}], ['GET /v1/me/entries', { query: `?date=${date}` }],
+      ['POST /v1/submissions', { body: submission(1) }], ['POST /v1/corrections', 'POST /v1/groups/create', 'POST /v1/groups/invite', 'POST /v1/groups/join', 'POST /v1/groups/leave', 'POST /v1/groups/look', { body: { op_id: uuid(), submission_id: id, units: 1 } }],
+      ['GET /v1/me/totals', {}], ['GET /v1/groups', 'GET /v1/me/entries', { query: `?date=${date}` }],
     ]) {
       const { status, body } = await p.ask(route, { ...as(wrong), ...more });
       assert.deepEqual([status, body.code], [401, 'UNAUTHENTICATED'], `${route} ${wrong}`);
@@ -68,7 +68,7 @@ test('counts and corrections too are taken only from the app’s own address and
   const { account } = await p.signIn(1);
   const before = ledger();
   for (const wrong of [{ origin: 'https://evil.example' }, { origin: null }, { 'content-type': 'text/plain' }]) {
-    for (const [route, body] of [['POST /v1/submissions', submission(1)], ['POST /v1/corrections', { op_id: uuid(), submission_id: uuid(), units: 1 }]]) {
+    for (const [route, body] of [['POST /v1/submissions', submission(1)], ['POST /v1/corrections', 'POST /v1/groups/create', 'POST /v1/groups/invite', 'POST /v1/groups/join', 'POST /v1/groups/leave', 'POST /v1/groups/look', { op_id: uuid(), submission_id: uuid(), units: 1 }]]) {
       const { status, body: said } = await p.ask(route, { body, headers: { 'x-account': account, ...wrong } });
       assert.deepEqual([status, said.code], [403, 'NOT_FROM_THE_APP'], `${route} ${JSON.stringify(wrong)}`);
     }
@@ -77,14 +77,14 @@ test('counts and corrections too are taken only from the app’s own address and
   assert.deepEqual(s.logs.at(-1), { event: 'correction', status: 403, outcome: 'NOT_FROM_THE_APP' });
 });
 
-test('there are these fourteen routes, and the reference of an account is in no address', async (t) => {
+test('there are these twenty routes, and the reference of an account is in no address', async (t) => {
   const { s, p } = await twoPeople(t);
   assert.deepEqual(Object.keys(s.routes).sort(), [
-    'GET /v1/me/entries', 'GET /v1/me/totals', 'GET /v1/session', 'GET /v1/sign-in', 'GET /v1/sign-in/return', 'GET /v1/total', 'POST /v1/corrections', 'POST /v1/me/delete', 'POST /v1/me/name', 'POST /v1/sign-out',
+    'GET /v1/groups', 'GET /v1/me/entries', 'GET /v1/me/totals', 'GET /v1/session', 'GET /v1/sign-in', 'GET /v1/sign-in/return', 'GET /v1/total', 'POST /v1/corrections', 'POST /v1/groups/create', 'POST /v1/groups/invite', 'POST /v1/groups/join', 'POST /v1/groups/leave', 'POST /v1/groups/look', 'POST /v1/me/delete', 'POST /v1/me/name', 'POST /v1/sign-out',
     'POST /v1/sign-out/everywhere', 'POST /v1/sign-up', 'POST /v1/sign-up/under-18', 'POST /v1/submissions',
   ]);
   const { account } = await p.signIn(1);
-  for (const route of ['GET /v1/me/totals', 'GET /v1/me/entries', 'POST /v1/sign-out']) {
+  for (const route of ['GET /v1/me/totals', 'GET /v1/groups', 'GET /v1/me/entries', 'POST /v1/sign-out']) {
     const { status } = await p.ask(route, { query: `?account=${account}&x-account=${account}` });
     assert.equal(status, 401, `${route} does not take it from the address`);
   }

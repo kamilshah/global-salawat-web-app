@@ -48,7 +48,7 @@ export const save = (db, { accountId, op, now, config, publicId }, insert) => db
 
 function refuse(error) {
   const code = error instanceof SubmissionError ? error.code : error instanceof StorageBusyError ? 'STORAGE_TRANSIENT'
-    : error?.message === 'ACCOUNT_DELETING' ? error.message : 'INTERNAL'; // the database refuses it, if the deletion has just started
+    : ['ACCOUNT_DELETING', 'GROUP_NEEDS_OWNER'].includes(error?.message) ? error.message : 'INTERNAL'; // refused by the database itself
   const { status, retryable, message } = ERRORS[code];
   // Only the fixed names raised by the database triggers are logged. Any other error text could hold details.
   const reason = code === 'INTERNAL' && /^[A-Z_]+$/.test(error?.message) ? { reason: error.message } : {};

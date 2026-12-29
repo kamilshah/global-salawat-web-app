@@ -92,7 +92,7 @@ const GROUPS = [
     ['who asks who is signed in', 'const session = await findSession(request, now) ?? await refuseSignedOut(request);', "const session = await findSession(request, now); need(session, 'UNAUTHENTICATED');", 'the other devices'],
   ]],
   [SERVER, 'src/submissions/accept.mjs', [
-    ['refused, and not a fault', "error?.message === 'ACCOUNT_DELETING' ? error.message : ", '', 'a count or correction'],
+    ['refused, and not a fault', "['ACCOUNT_DELETING', 'GROUP_NEEDS_OWNER'].includes(error?.message) ? error.message : ", '', 'a count or correction'],
     ['no reading', "  if (account.state !== 'ACTIVE') throw new SubmissionError('ACCOUNT_DELETING'); // since the request was let in\n", '', 'nothing is read'],
   ]],
 ];

@@ -1,0 +1,82 @@
+// Removes one protection of private groups at a time, in a throwaway copy, and checks that the named test fails. Synthetic data only.
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = fileURLToPath(new URL('../../', import.meta.url));
+const COPIED = ['package.json', 'src', 'migrations', 'tests/db/lib', 'tests/submissions/lib', 'tests/signin/lib', 'tests/groups'];
+const HANDLER = 'src/groups/handler.mjs';
+
+const WHOLE = 'a person makes a group';
+const RIGHT = 'without the tick';
+const AGAIN = 'a create that is sent again';
+const ENDS = 'a link works until it ends';
+const SAME_LINK = 'an ended, wrong';
+const SAME_GROUP = 'to somebody who is not a member';
+const BETWEEN = 'what changes between';
+const LIMITS = 'no more groups, members';
+const NOTHING = 'who has no name';
+
+// [test file, code to change, [[protection, text, replacement, start of the test that must fail], ...]]
+const GROUPS = [
+  ['joining', HANDLER, [
+    ['the tick', 'const ticked = (value) => value === true;', 'const ticked = () => true;', RIGHT],
+    ['nothing else in the body', 'Object.keys(body).length === Object.keys(fields).length && ', '', RIGHT],
+    ['a name that is one', 'name: cleanName, agreed', 'name: isText, agreed', RIGHT],
+    ['the name as it is kept', 'group, cleanName(name), today', 'group, name, today', WHOLE],
+    ['only these days', 'LINK_DAYS.includes(days)', 'days > 0', RIGHT],
+    ['the key belongs to the person', 'group of ${accountId} ${key}', 'group of ${key}', AGAIN],
+    ['a repeat is no fault', "if (error.message !== 'GROUP_EXISTS') throw error;", 'throw error;', AGAIN],
+    ['nobody comes back by a repeat', "need(await membership(group, id), 'GROUP_NOT_FOUND');", '', AGAIN],
+    ['only the hash is kept', 'const hash = await hashToken(token);\n    // The', 'const hash = token.padEnd(64);\n    // The', WHOLE],
+    ['the account stays on the server', "body: { group, name: made.name }", 'body: { group, name: made.name, by: id }', WHOLE],
+    ['a member learns nothing from an ended link', 'WHERE i.token_hash = ? AND i.ends_at > ? AND g.state = \'ACTIVE\'`;', "WHERE i.token_hash = ? AND ? > 0 AND g.state = 'ACTIVE'`;", ENDS],
+    ['ended links are removed', 'await db.batch([removeEnded(now), [', 'await db.batch([[', ENDS],
+    ['one answer for a link', "need(found, 'INVITATION_ENDED');", "need(found, token.length === 43 ? 'INVITATION_ENDED' : 'VALIDATION_FAILED');", SAME_LINK],
+    ['one answer for a group', "need(member, 'GROUP_NOT_FOUND');\n    return", "need(member, (await db.all('SELECT 1 FROM groups WHERE id = ?', body.group)).length ? 'NOT_ALLOWED' : 'GROUP_NOT_FOUND');\n    return", SAME_GROUP],
+    ['the right to invite', "need(member.role === 'OWNER' || member.may_invite, 'NOT_ALLOWED');", '', 'only an owner, or a member who may'],
+    ['the right to invite, when it is stored', " AND (role = 'OWNER' OR may_invite = 1) AND", ' AND', BETWEEN],
+    ['the link, when it is used', 'WHERE i.token_hash = ? AND i.ends_at > ? AND g.state = \'ACTIVE\' AND NOT', 'WHERE i.token_hash = ? AND i.ends_at > ? + 1e12 AND g.state = \'ACTIVE\' AND NOT', WHOLE],
+    ['how many groups a person has', "SELECT ?, ?, ? WHERE ${ROOM_FOR_ONE_MORE}`, group, cleanName(name), today, id, MAX_GROUPS]", 'VALUES (?, ?, ?)`, group, cleanName(name), today]', LIMITS],
+    ['how many a person joins', ' AND ${ROOM_FOR_ONE_MORE}`,\n      id, newRef(), utcDay(now), WORDS_VERSION, await hashToken(token), now, id, MAX_MEMBERS, id, MAX_GROUPS]', '`,\n      id, newRef(), utcDay(now), WORDS_VERSION, await hashToken(token), now, id, MAX_MEMBERS]', LIMITS],
+    ['how many are in a group', 'WHERE group_id = g.id) < ? AND', 'WHERE group_id = g.id) < 1000 + ? AND', LIMITS],
+    ['how many links work', "WHERE group_id = ?) < ?`, hash", "WHERE group_id = ?) < 1000 + ?`, hash", LIMITS],
+    ['joining twice at once', ' AND NOT EXISTS (SELECT 1 FROM group_members WHERE group_id = g.id AND account_id = ?)\n', ' AND ? IS NOT NULL\n', BETWEEN],
+    ['a name first', 'const needName = async (id) => need(', 'const needName = async (id) => Boolean(', NOTHING],
+    ['a change is limited', 'signedIn(db, changer, request)', 'signedIn(db, principal, request)', NOTHING],
+  ]],
+  ['joining', 'src/routes.mjs', [['only from the app', 'change(`group-${name}`, handle)', 'handle', NOTHING]]],
+  ['joining', 'src/submissions/accept.mjs', [['the only owner is told why', "['ACCOUNT_DELETING', 'GROUP_NEEDS_OWNER'].includes(error?.message)", "error?.message === 'ACCOUNT_DELETING'", 'the only owner can’t leave']]],
+];
+
+function failingTests(t, file, target, edit) {
+  const dir = mkdtempSync(join(tmpdir(), 'groups-mutant-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  for (const path of COPIED) cpSync(join(ROOT, path), join(dir, path), { recursive: true, filter: (from) => !from.includes('.wrangler') });
+  symlinkSync(join(ROOT, 'node_modules'), join(dir, 'node_modules'));
+  writeFileSync(join(dir, target), edit(readFileSync(join(dir, target), 'utf8')));
+  const { NODE_TEST_CONTEXT, ...env } = process.env;
+  return new Promise((resolve) => {
+    execFile(process.execPath, ['--no-warnings', '--test', '--test-reporter=tap', `tests/groups/${file}.test.mjs`], { cwd: dir, env, timeout: 60_000 }, (_error, stdout) => {
+      resolve([...stdout.matchAll(/^\s*not ok \d+ - (.*)$/gm)].map((m) => m[1]));
+    });
+  });
+}
+
+test('each protection of groups has a test that fails without it', { concurrency: 4 }, async (t) => {
+  await Promise.all(GROUPS.flatMap(([file, target, list]) => list.map(([name, text, replacement, expected]) => t.test(`${expected} | ${name}`, async (t) => {
+    const failed = await failingTests(t, file, target, (source) => {
+      assert.equal(source.split(text).length, 2, `expected exactly one: ${text}`);
+      return source.replace(text, () => replacement);
+    });
+    assert.ok(failed.some((title) => title.startsWith(expected)), `"${expected}" still passes; failed: ${failed.join('; ') || 'none'}`);
+  }))));
+});
+
+test('the unchanged copy passes, so a failure above means the removal was noticed', async (t) => {
+  for (const file of new Set(GROUPS.map(([name]) => name))) assert.deepEqual(await failingTests(t, file, HANDLER, (source) => source), []);
+});

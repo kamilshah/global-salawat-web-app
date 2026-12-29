@@ -1,7 +1,7 @@
 // The private test site (#129): the whole app behind one code, with made-up people only. Never the public app: everybody who has the
 // code can sign in as any of its people.
 import { createDeletion } from '../deletion/steps.mjs';
-import { ABOUT, BATCH_SETTINGS, COUNT_SETTINGS, DELETE_CHUNK_ROWS, SIGN_IN_SETTINGS, TOTAL_SETTINGS } from '../local/test-values.mjs';
+import { ABOUT, BATCH_SETTINGS, COUNT_SETTINGS, DELETE_CHUNK_ROWS, GROUP_SETTINGS, SIGN_IN_SETTINGS, TOTAL_SETTINGS } from '../local/test-values.mjs';
 import { HEADERS } from '../page-policy.mjs';
 import { createRoutes } from '../routes.mjs';
 import { createOpenId } from '../signin/openid.mjs';
@@ -58,7 +58,7 @@ export function createSite({ db, journal, files, code, open, limits = NO_LIMITS,
     const { routes } = createRoutes({ ...services, deletion, limits, origin, google: createOpenId(madeUp.openId) });
     return Object.hasOwn(routes, key) ? routes[key](request) : refuse('NOT_FOUND')(request);
   }
-  const services = { db, clock, log, settings: SIGN_IN_SETTINGS, countSettings: COUNT_SETTINGS, totalSettings: TOTAL_SETTINGS, about: ABOUT };
+  const services = { db, clock, log, settings: SIGN_IN_SETTINGS, countSettings: COUNT_SETTINGS, totalSettings: TOTAL_SETTINGS, groupSettings: GROUP_SETTINGS, about: ABOUT };
 
   return {
     async fetch(request) {

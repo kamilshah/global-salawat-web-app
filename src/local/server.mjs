@@ -13,7 +13,7 @@ import { HEADERS } from '../page-policy.mjs';
 import { createGoogle } from '../signin/google.mjs';
 import { CLIENT, startMadeUpGoogle } from './made-up-google.mjs';
 import { createPublicTotal } from '../total/batch.mjs';
-import { ABOUT, BATCH_SETTINGS, COUNT_SETTINGS, DELETE_CHUNK_ROWS, SIGN_IN_SETTINGS, TOTAL_SETTINGS } from './test-values.mjs';
+import { ABOUT, BATCH_SETTINGS, COUNT_SETTINGS, DELETE_CHUNK_ROWS, GROUP_SETTINGS, SIGN_IN_SETTINGS, TOTAL_SETTINGS } from './test-values.mjs';
 
 const HERE = '127.0.0.1';
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.jpg': 'image/jpeg' };
@@ -67,7 +67,7 @@ export async function startLocal({ dist, sqlite, journal, log = () => {}, host =
   const publicTotal = createPublicTotal({ db, clock, log, settings: BATCH_SETTINGS });
   const batch = () => publicTotal.run().catch(() => { log({ event: 'public-total', outcome: 'STOPPED' }); return 'STOPPED'; });
   await batch();
-  const { routes } = createRoutes({ db, deletion, clock, google, origin: url, settings: SIGN_IN_SETTINGS, countSettings: COUNT_SETTINGS, totalSettings: TOTAL_SETTINGS, about: ABOUT, log });
+  const { routes } = createRoutes({ db, deletion, clock, google, origin: url, settings: SIGN_IN_SETTINGS, countSettings: COUNT_SETTINGS, totalSettings: TOTAL_SETTINGS, groupSettings: GROUP_SETTINGS, about: ABOUT, log });
   set(routes);
   return { url, address, google: madeUp.url, batch, close: () => Promise.all([stop(), madeUp.close()]) };
 }
