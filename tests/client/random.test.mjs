@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { randomRun } from './lib/random-run.mjs';
 
-const RUNS = 300;
+const RUNS = 450;
 const STEPS = 60;
 
 test('random runs: after every step everything counted is on the device or in the ledger, once', async () => {
@@ -14,7 +14,7 @@ test('random runs: after every step everything counted is on the device or in th
     for (const [name, n] of Object.entries(events)) seen[name] = (seen[name] ?? 0) + n;
   }
   // Runs that never reach the hard cases would prove nothing.
-  for (const name of ['saved', 'expired', 'unknown', 'refused', 'added again', 'removed', 'cleared', 'answer lost', 'request lost', 'server fault', 'closed while sending', 'saved after closing', 'storage failed', 'accepted second count']) {
+  for (const name of ['saved', 'expired', 'unknown', 'refused', 'added again', 'removed', 'cleared', 'answer lost', 'request lost', 'server fault', 'closed while sending', 'saved after closing', 'storage failed', 'accepted second count', 'left the group', 'added for the person alone']) {
     assert.ok(seen[name] > 0, `no run had: ${name} (${JSON.stringify(seen)})`);
   }
 });

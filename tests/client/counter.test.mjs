@@ -21,7 +21,7 @@ test('taps add to one count that stays on the device until Submit, also when the
   assert.deepEqual([view.notSubmitted, view.waiting, view.needsAttention], [1, 0, 0]);
   d.clock += MINUTE;
   await tap(d.open(), 2);
-  assert.deepEqual(d.held(), [{ opId: d.held()[0].opId, units: 3, source: 'TAP', claimedAt: NOW, localDate: '2027-01-31', state: 'open', reason: null }]);
+  assert.deepEqual(d.held(), [{ opId: d.held()[0].opId, units: 3, source: 'TAP', claimedAt: NOW, localDate: '2027-01-31', state: 'open', reason: null, groupId: null }]);
   const submitted = await d.open().submit();
   assert.deepEqual([submitted.notSubmitted, submitted.waiting], [0, 3]);
   assert.deepEqual(brief(d.held()), [['waiting', 3, 'TAP', '2027-01-31']]);
@@ -221,11 +221,36 @@ test('when the device cannot store, nothing is reported as counted', async () =>
   assert.equal((await app.view()).notSubmitted, 1);
 });
 
+test('the group chosen at Submit applies to all of it, and stays with it', async () => {
+  const d = device({ settings: { MAX_UNITS_PER_OP: 2 } });
+  const app = d.open();
+  await tap(app, 3);
+  assert.deepEqual(d.held().map((i) => i.groupId), [null, null]);
+  await app.submit('g-1');
+  await tap(app, 1);
+  await app.submit('g-2');
+  await tap(app, 1);
+  await app.submit();
+  assert.deepEqual(d.held().map((i) => [i.units, i.groupId]), [[2, 'g-1'], [1, 'g-1'], [1, 'g-2'], [1, null]]);
+  await app.submit('g-3');
+  assert.deepEqual(d.held().map((i) => i.groupId), ['g-1', 'g-1', 'g-2', null]);
+});
+
+test('a typed number has the group of its form, and the same form never makes a second one for another group', async () => {
+  const d = device();
+  const form = d.open().form();
+  await form.add('5', 'g-1');
+  await form.add('5', 'g-1');
+  await assert.rejects(changesNothing(d, () => form.add('5', 'g-2')), /already/);
+  await assert.rejects(changesNothing(d, () => form.add('5')), /already/);
+  assert.deepEqual(d.held().map((i) => [i.units, i.groupId]), [[5, 'g-1']]);
+});
+
 test('only the named fields are stored', async () => {
   const d = device();
   await d.open().tap();
   await d.open().form().add('3');
-  for (const item of d.held()) assert.deepEqual(Object.keys(item).sort(), ['claimedAt', 'localDate', 'opId', 'reason', 'source', 'state', 'units']);
+  for (const item of d.held()) assert.deepEqual(Object.keys(item).sort(), ['claimedAt', 'groupId', 'localDate', 'opId', 'reason', 'source', 'state', 'units']);
 });
 
 test('it does not start without approved settings and an account', () => {

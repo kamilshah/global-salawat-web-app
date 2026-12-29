@@ -31,6 +31,7 @@ const LOCKED = 'after a lost answer the entry is locked';
 const OWN = 'only the server’s own refusal';
 const START = 'it does not start without';
 
+const FOR_GROUP = 'a count for a group is counted there';
 // [test file, code to change, [[protection, text, replacement, start of the test that must fail], ...]]
 const GROUPS = [
   ['counter', 'src/client/counter.mjs', [
@@ -42,20 +43,24 @@ const GROUPS = [
     ['only an open count grows', "i.state === 'open' && i.localDate", 'i.localDate', 'Submit twice makes nothing new'],
     ['only an open count is reduced', "findLastIndex((i) => i.state === 'open')", 'length - 1', 'one can be taken off'],
     ['an empty count is gone', 'if (items[at].units === 0) items.splice(at, 1);', '', 'one can be taken off'],
-    ['Submit leaves the rest alone', "if (item.state === 'open') item.state = 'waiting';", "item.state = 'waiting';", EXPIRES],
-    ['one entry for one form', 'if (stored === null) items.push', 'items.push', FORM],
+    ['Submit leaves the rest alone', "if (item.state === 'open') Object.assign(item", 'Object.assign(item', EXPIRES],
+    ['one entry for one form', 'if (!stored) items.push', 'items.push', FORM],
     ['a form sent twice at once waits its turn', 'turn = added.catch(() => {});', '', FORM],
-    ['a used form takes no other number', "if (stored !== null && stored !== number) throw new Error('this form was already sent with another number');", '', 'a form stores the number last typed'],
-    ['a failed form is not used up', 'const view = await step((items, now)', 'const before = stored; stored = number; const view = await step((items, now)', 'a form stores the number last typed'],
+    ['a used form takes no other number', "if (stored && (stored.number !== number || stored.groupId !== groupId)) throw new Error('this form was already sent with another number or group');", '', 'a form stores the number last typed'],
+    ['a failed form is not used up', 'const view = await step((items, now)', 'const before = stored; stored = { number, groupId }; const view = await step((items, now)', 'a form stores the number last typed'],
     ['whole numbers only', '/^\\d+$/.test(text)', 'true', NUMBER],
     ['1 or more', 'number < 1 || ', '', NUMBER],
     ['a typed number has a maximum', ' || number > config.MAX_UNITS_PER_OP', '', NUMBER],
-    ['the old entry is replaced', 'items[at] = newItem(', "items[items.length] = newItem(", AGAIN],
+    ['the old entry is replaced', 'items[at] = reason', 'items[items.length] = reason', AGAIN],
     ['only what is allowed is added again', 'i.opId === opId && canAddAgain(i)', 'i.opId === opId', ATTENTION],
     ['only what is allowed is removed', 'i.opId === opId && canRemove(i)', 'i.opId === opId', ATTENTION],
     ['the age is that of the oldest', 'Math.max(...open', 'Math.min(...open', 'the age of the oldest'],
     ['the reminder', 'oldest >= config.REMIND_AFTER', 'false', 'the age of the oldest'],
     ['an account is needed', "if (typeof account !== 'string' || !account) throw new Error('an account is needed');", '', START],
+  ]],
+  ['counter', 'src/client/counter.mjs', [
+    ['a new choice leaves what was submitted', "if (item.state === 'open') Object.assign(item", "if (item.state !== 'x') Object.assign(item", 'the group chosen at Submit'],
+    ['the form keeps its group', ' || stored.groupId !== groupId', '', 'a typed number has the group'],
   ]],
   ['send', 'src/client/counter.mjs', [
     ['an attempted entry never expires by age', "['open', 'waiting'].includes(item.state) && tooOld", "['open', 'waiting', 'sent'].includes(item.state) && tooOld", TOO_OLD],
@@ -65,8 +70,12 @@ const GROUPS = [
     ['final states are not sent', "const TO_SEND = ['waiting', 'sent', 'resent'];", "const TO_SEND = ['waiting', 'sent', 'resent', 'unknown', 'refused', 'expired'];", ANSWERS],
     ['a count not submitted is not sent', "const TO_SEND = ['waiting',", "const TO_SEND = ['open', 'waiting',", 'a count that is not submitted'],
     ['unknown is not offered again', "item.state === 'expired' || (", "item.state === 'expired' || item.state === 'unknown' || (", UNKNOWN],
-    ['a refusal is not offered again', " && item.reason === 'OP_INVALID_TIME'", '', ANSWERS],
-    ['maybe counted after a wrong time', "['OP_TOO_OLD', 'OP_INVALID_TIME'].includes(code)", "code === 'OP_TOO_OLD'", UNKNOWN],
+    ['a refusal is not offered again', " && NOT_COUNTED.includes(item.reason)", '', ANSWERS],
+    ['maybe counted after a wrong time', "['OP_TOO_OLD', ...NOT_COUNTED].includes(code)", "code === 'OP_TOO_OLD'", UNKNOWN],
+    ['maybe counted after a refusal for the group', "['OP_TOO_OLD', ...NOT_COUNTED].includes(code)", "['OP_TOO_OLD', 'OP_INVALID_TIME'].includes(code)", 'a count refused for its group'],
+    ['the group is sent', 'group_id: item.groupId ?? null', 'group_id: null', FOR_GROUP],
+    ['the person alone', "newItem('waiting', source, units, claimedAt)", "newItem('waiting', source, units, claimedAt, items[at].groupId)", FOR_GROUP],
+    ['not once it is too old', ' && !tooOld(items[at], now)', '', 'one that was refused for its group'],
     ['a late save settles any state', "if (kind === 'saved') items.splice(at, 1);", "if (kind === 'saved' && item.state !== 'unknown') items.splice(at, 1);", TRAVELLING],
     ['an entry that is gone is left alone', 'if (at < 0) return;\n    const item', 'const item', SAME],
     ['a settled entry stays as it is', "else if (['sent', 'resent'].includes(item.state))", 'else', SAME],
@@ -99,7 +108,7 @@ const GROUPS = [
     ['a second attempt is known', "item.state === 'waiting' ? 'sent' : 'resent'", "'sent'", RANDOM],
     ['an attempted entry never expires by age', "['open', 'waiting'].includes(item.state) && tooOld", "['open', 'waiting', 'sent'].includes(item.state) && tooOld", RANDOM],
     ['unknown is not offered again', "item.state === 'expired' || (", "item.state === 'expired' || item.state === 'unknown' || (", RANDOM],
-    ['added again replaces the old one', 'items[at] = newItem', 'items[items.length] = newItem', RANDOM],
+    ['added again replaces the old one', 'items[at] = reason', 'items[items.length] = reason', RANDOM],
     ['expired is final', "const TO_SEND = ['waiting', 'sent', 'resent'];", "const TO_SEND = ['waiting', 'sent', 'resent', 'expired'];", RANDOM],
     ['an entry that is gone is left alone', 'if (at < 0) return;\n    const item', 'const item', RANDOM],
     ['only saved removes', "if (kind === 'saved') items.splice(at, 1);", "if (kind === 'saved' || kind === 'tooOld') items.splice(at, 1);", RANDOM],

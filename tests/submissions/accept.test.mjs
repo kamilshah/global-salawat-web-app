@@ -103,7 +103,7 @@ test('invalid submissions and times are refused with a stable code and change no
   const s = service();
   const cases = [
     [{ units: 0 }, 400, 'VALIDATION_FAILED'], [{ units: TEST_VALUES.MAX_UNITS_PER_OP + 1 }, 400, 'VALIDATION_FAILED'], [{ units: '3' }, 400, 'VALIDATION_FAILED'],
-    [{ group_id: op(9) }, 400, 'VALIDATION_FAILED'], [{ age: TEST_VALUES.MAX_OP_AGE + 1 }, 422, 'OP_TOO_OLD'], [{ age: -TEST_VALUES.CLOCK_SKEW - 1 }, 422, 'OP_INVALID_TIME'],
+    [{ group_id: op(9) }, 403, 'GROUP_MEMBERSHIP_INVALID'], [{ age: TEST_VALUES.MAX_OP_AGE + 1 }, 422, 'OP_TOO_OLD'], [{ age: -TEST_VALUES.CLOCK_SKEW - 1 }, 422, 'OP_INVALID_TIME'],
   ];
   for (const [change, status, code] of cases) assert.deepEqual(refusal(await changesNothing(s, () => s.send(1, change))), [status, code, false]);
   for (const text of ['{', '', JSON.stringify({ x: 'x'.repeat(TEST_VALUES.MAX_BODY_BYTES) })]) assert.deepEqual(refusal(await changesNothing(s, () => s.post(text))), [400, 'VALIDATION_FAILED', false]);

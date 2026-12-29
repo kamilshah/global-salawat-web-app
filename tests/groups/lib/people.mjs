@@ -25,6 +25,13 @@ export async function people(t, n, more = {}) {
       create: async (name = 'Test group', key = crypto.randomUUID()) => (await post('create', { key, name, agreed: true })).body.group,
       link: async (group, days = 7) => (await post('invite', { group, days })).body.token,
       join: (token) => post('join', { token, agreed: true }),
+      submission: (units, group = null, more = {}) => ({ op_id: crypto.randomUUID(), units, source: 'TAP', group_id: group, claimed_occurred_at: new Date(s.clock.now).toISOString(), sent_at: new Date(s.clock.now).toISOString(), ...more }),
+      send: (body) => b.ask('POST /v1/submissions', { headers, body }),
+      count: async (units, group) => (await p.send(p.submission(units, group))).body.submission_id,
+      correct: (id, units, op = crypto.randomUUID()) => b.ask('POST /v1/corrections', { headers, body: { op_id: op, submission_id: id, units } }),
+      remove: () => b.ask('POST /v1/me/delete', { headers }),
+      page: async (group) => (await p.get('/v1/group', { 'x-group': group })).body,
+      lifetime: async () => (await p.get('/v1/me/totals')).body.lifetime_units,
     };
     return p;
   }

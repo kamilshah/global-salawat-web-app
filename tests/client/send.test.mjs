@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { NotSavedError } from '../../src/client/errors.mjs';
+import { dump, group } from '../db/lib/database.mjs';
 import { TEST_VALUES } from '../submissions/lib/config.mjs';
 import { HOUR, MINUTE, NOW, SETTINGS, device } from './lib/device.mjs';
 import { server } from './lib/server.mjs';
@@ -39,7 +40,7 @@ test('what was counted offline is sent once when back online, oldest first, with
   const result = await app.sync();
   assert.deepEqual([result.stopped, result.view.items], [null, []]);
   assert.deepEqual(result.saved.map((a) => [a.attributed_local_date, a.late_attribution]), [['2027-01-31', false], ['2027-01-31', false]]);
-  assert.deepEqual(bodies[0], { op_id: first.opId, units: 1, source: 'TAP', claimed_occurred_at: '2027-01-31T10:00:00.000Z', sent_at: '2027-01-31T11:00:00.000Z' });
+  assert.deepEqual(bodies[0], { op_id: first.opId, units: 1, source: 'TAP', group_id: null, claimed_occurred_at: '2027-01-31T10:00:00.000Z', sent_at: '2027-01-31T11:00:00.000Z' });
   assert.deepEqual(s.counted().map(([, units]) => units), [1, 7]);
 });
 
@@ -99,7 +100,8 @@ test('each answer leads to its own state, and only a complete 200 or 201 counts 
     [refusal(401, 'UNAUTHENTICATED'), ['sent'], 'signIn'], [refusal(409, 'ACCOUNT_DELETING'), ['sent'], 'signIn'], [refusal(410, 'ACCOUNT_DELETED'), ['sent'], 'signIn'],
     [reply(410, 'Gone'), ['sent'], 'later'], [refusal(409, 'ACCOUNT_DELETED'), ['sent'], 'later'], [refusal(410, 'ACCOUNT_DELETING'), ['sent'], 'later'],
     [reply(400, 'Bad Request'), ['sent'], 'later'], [refusal(400, 'OP_CONFLICT'), ['sent'], 'later'], [refusal(422, 'NEW_CODE'), ['sent'], 'later'],
-    [refusal(400, 'VALIDATION_FAILED'), ['refused'], null], [refusal(409, 'OP_CONFLICT'), ['refused'], null], [refusal(422, 'OP_INVALID_TIME'), ['refused'], null],
+    [refusal(400, 'VALIDATION_FAILED'), ['refused'], null], [refusal(409, 'OP_CONFLICT'), ['refused'], null], [refusal(422, 'OP_INVALID_TIME'), ['refused'], null], [refusal(403, 'GROUP_MEMBERSHIP_INVALID'), ['refused'], null],
+    [refusal(422, 'GROUP_MEMBERSHIP_INVALID'), ['sent'], 'later'], [reply(403, 'Forbidden'), ['sent'], 'later'],
     [refusal(422, 'OP_TOO_OLD'), ['expired'], null],
   ];
   for (const [i, [send, expected, stopped]] of cases.entries()) {
@@ -109,7 +111,7 @@ test('each answer leads to its own state, and only a complete 200 or 201 counts 
     assert.deepEqual([states(d), result.stopped, result.saved.length], [expected, stopped, expected.length ? 0 : 1], `case ${i}`);
     if (expected[0] === 'refused') {
       const [item] = result.view.items;
-      assert.deepEqual([item.canRemove, item.canAddAgain, result.view.waiting, result.view.needsAttention], [true, item.reason === 'OP_INVALID_TIME', 0, 5], `case ${i}`);
+      assert.deepEqual([item.canRemove, item.canAddAgain, result.view.waiting, result.view.needsAttention], [true, ['OP_INVALID_TIME', 'GROUP_MEMBERSHIP_INVALID'].includes(item.reason), 0, 5], `case ${i}`);
       assert.equal((await open(async () => { throw new Error('sent again'); }).sync()).stopped, null);
       assert.deepEqual((await open().remove(item.opId)).items, []);
     }
@@ -215,6 +217,47 @@ test('only one attempt, answered as too old, was surely not counted, so it can b
   await open().addAgain(d.held()[0].opId);
   await open().sync();
   assert.deepEqual([s.counted().map(([, units]) => units), d.held()], [[5], []]);
+});
+
+test('a count for a group is counted there, and one that was refused can go to the person alone, once, with its own time', async () => {
+  const { s, d, pass, lost, open } = pair();
+  const leave = () => s.sqlite.exec("DELETE FROM group_members WHERE account_id = 'acct-1'");
+  const groups = () => dump(s.sqlite).ledger.map((r) => [r.units, r.group_id, r.source, r.attributed_local_date]);
+  group(s.sqlite, 'g-1');
+  await open().form().add('5', 'g-1');
+  await open(lost).sync(); // stored, but the answer is lost
+  leave();
+  assert.deepEqual([(await open().sync()).saved.length, d.held()], [1, []]);
+  assert.deepEqual(groups(), [[5, 'g-1', 'MANUAL', '2027-01-31']]);
+
+  const app = open();
+  await app.tap();
+  await app.submit('g-1');
+  pass(HOUR);
+  const { view } = await app.sync();
+  assert.deepEqual([states(d), view.needsAttention, view.items[0].canAddAgain], [['refused'], 1, true]);
+  const [{ opId, claimedAt }] = d.held();
+  await Promise.all([app.addAgain(opId), app.addAgain(opId)]);
+  assert.deepEqual(d.held().map((i) => [i.opId === opId, i.claimedAt, i.source, i.groupId, i.state]), [[false, claimedAt, 'TAP', null, 'waiting']]);
+  await app.sync();
+  assert.deepEqual([groups().slice(1), d.held()], [[[1, null, 'TAP', '2027-01-31']], []]);
+});
+
+test('a count refused for its group after an attempt that may have arrived is not offered again', async () => {
+  const { d, open } = pair();
+  await open().form().add('5', 'g-1');
+  await open(offline).sync();
+  await open(refusal(403, 'GROUP_MEMBERSHIP_INVALID')).sync();
+  assert.deepEqual(states(d), ['unknown']);
+});
+
+test('one that was refused for its group and has become too old goes to today', async () => {
+  const { d, pass, open } = pair();
+  await open().form().add('5', 'g-1');
+  await open(refusal(403, 'GROUP_MEMBERSHIP_INVALID')).sync();
+  pass(SETTINGS.MAX_OP_AGE + 1);
+  await open().addAgain(d.held()[0].opId);
+  assert.deepEqual(d.held().map((i) => [i.claimedAt, i.groupId, i.state]), [[d.clock, null, 'waiting']]);
 });
 
 test('an attempt still travelling: what was never surely refused is not offered again, and a late answer settles it', async () => {

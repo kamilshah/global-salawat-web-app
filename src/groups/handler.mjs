@@ -2,9 +2,10 @@
 // migrations/0009_groups.sql. The group and the link are in the body, never in an address, as addresses end up in logs.
 import { cleanName } from '../signin/display-name.mjs';
 import { hashToken, newToken } from '../signin/cookies.mjs';
-import { respond, signedIn } from '../submissions/accept.mjs';
+import { respond, signedIn, zoneHistory } from '../submissions/accept.mjs';
 import { SubmissionError } from '../submissions/errors.mjs';
 import { readText } from '../submissions/request.mjs';
+import { localDate, zoneIn } from '../submissions/time.mjs';
 
 const DAY = 86_400_000;
 const LINK_DAYS = [1, 7, 30]; // GR-3
@@ -21,6 +22,10 @@ const MINE = `SELECT g.id, g.name, m.role, m.may_invite, c.total_units,
   WHERE m.account_id = ? AND g.state = 'ACTIVE' ORDER BY g.id`;
 const MEMBERS = `SELECT m.account_id, m.ref, m.role, m.may_invite, a.display_name AS name FROM group_members m JOIN accounts a ON a.id = m.account_id
   WHERE m.group_id = ? ORDER BY m.ref`;
+/** What is left of each day of a month, for each member; without a reference, of everybody who has left. */
+const LINES = `SELECT l.attributed_local_date AS date, m.ref AS member, sum(l.units) AS units
+  FROM ledger l LEFT JOIN group_members m ON m.group_id = l.group_id AND m.account_id = l.account_id
+  WHERE l.group_id = ? AND l.attributed_month = ? GROUP BY l.attributed_local_date, m.ref HAVING sum(l.units) > 0`;
 /** Asked for once more in each statement of an owner, as it can have been taken away since the look. */
 const BY_AN_OWNER = "EXISTS (SELECT 1 FROM group_members WHERE group_id = ? AND account_id = ? AND role = 'OWNER')";
 const ROOM_FOR_ONE_MORE = '(SELECT count(*) FROM group_members WHERE account_id = ?) < ?';
@@ -183,17 +188,26 @@ export function createGroups({ db, clock, log, principal, changer, settings }) {
 
   // The group is named in a header, so that it is in no address.
   const show = respond('group', log, async (request) => {
-    const { id } = await signedIn(db, principal, request);
+    const { id, zone } = await signedIn(db, principal, request);
     const group = request.headers.get('x-group') ?? '';
+    const now = clock();
+    const month = localDate(now, zoneIn(zone, await zoneHistory(db, id))(now)).slice(0, 7); // of the person who looks
+    const lines = await db.all(LINES, group, month);
+    // Whether they are in it is asked last, so that nobody is shown what came after they left.
     const [members, mine] = [await db.all(MEMBERS, group), (await db.all(MINE, id)).find((g) => g.id === group)];
     need(mine, 'GROUP_NOT_FOUND');
     const order = new Intl.Collator('en', { sensitivity: 'base' });
+    const sorted = members.sort((a, b) => order.compare(a.name, b.name));
+    const place = new Map(sorted.map((m, i) => [m.ref, i]));
+    const known = (line) => place.has(line.member); // who has joined in between is left out until the next look
     return {
       status: 200,
       outcome: 'READ',
       body: {
         ...told(mine),
-        members: members.map((m) => ({ member: m.ref, name: m.name, you: m.account_id === id, ...rights(m) })).sort((a, b) => order.compare(a.name, b.name)),
+        members: sorted.map((m) => ({ member: m.ref, name: m.name, you: m.account_id === id, ...rights(m) })),
+        month,
+        contributions: lines.filter((l) => l.member === null || known(l)).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : (place.get(a.member) ?? Infinity) - (place.get(b.member) ?? Infinity))),
       },
     };
   });

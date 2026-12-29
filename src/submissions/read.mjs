@@ -10,7 +10,8 @@ const TOTALS = `SELECT NULL AS local_date, lifetime_units AS units FROM account_
   SELECT attributed_local_date, sum(units) FROM ledger WHERE account_id = ? AND attributed_local_date BETWEEN ? AND ? GROUP BY attributed_local_date
   ORDER BY local_date`;
 const ENTRIES = `SELECT public_id, source, accepted_at, attributed_local_date, late_attribution,
-  units + (SELECT coalesce(sum(units), 0) FROM ledger WHERE corrected_submission_id = entry.id) AS units
+  units + (SELECT coalesce(sum(units), 0) FROM ledger WHERE corrected_submission_id = entry.id) AS units, group_id,
+  (SELECT name FROM groups JOIN group_members ON group_id = groups.id WHERE groups.id = entry.group_id AND group_members.account_id = entry.account_id) AS group_name
   FROM ledger AS entry WHERE account_id = ? AND kind = 'ADD' AND attributed_local_date = ? ORDER BY accepted_at DESC, id DESC`;
 
 function need(ok) {
@@ -57,5 +58,6 @@ export const createEntriesHandler = (services) => reader('entries', services, as
   return { entries: rows.map((row) => ({
     submission_id: row.public_id, units: row.units, source: row.source, accepted_at: new Date(row.accepted_at).toISOString(),
     attributed_local_date: row.attributed_local_date, late_attribution: Boolean(row.late_attribution),
+    group: row.group_id && { name: row.group_name }, // no name if they have left it
   })) };
 });

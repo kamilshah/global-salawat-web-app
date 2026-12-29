@@ -84,9 +84,8 @@ export function validateSubmission({ body, claimedAt }, config) {
   need(Object.keys(body).every((name) => FIELDS.includes(name)));
   need(Number.isInteger(body.units) && body.units >= 1 && body.units <= config.MAX_UNITS_PER_OP);
   need(SOURCES.includes(body.source));
-  need((body.group_id ?? null) === null); // groups are #42
   need(sentAt !== null);
-  return { units: body.units, source: body.source, claimedAt, sentAt };
+  return { units: body.units, source: body.source, groupId: body.group_id ?? null, claimedAt, sentAt }; // the database knows whether they are in it
 }
 
 /** originalId is the id the client was given for the submission, in lower case. It need not be a real id yet. */
