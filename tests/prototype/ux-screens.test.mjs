@@ -364,3 +364,10 @@ test('the Count screen says first where everything counted goes, and both button
   assert.match(a.text(), /Tapped and typed numbers both go to <strong>your own total only<\/strong>/);
   assert.match(a.text(), />Submit this number</);
 });
+
+test('tapping and typing a number are one card, with the group choice', () => {
+  const a = boot(); a.go('count');
+  const card = a.text().match(/<section class="card one">([\s\S]*?)<\/section>/)?.[1] ?? '';
+  for (const part of ['id="grp"', 'id="tap"', 'data-act="submit"', 'id="manual"', 'id="units"']) assert.ok(card.includes(part), part);
+  assert.doesNotMatch(card, /class="card/);
+});

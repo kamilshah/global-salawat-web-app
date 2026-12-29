@@ -87,16 +87,16 @@
     const chosen = s.selectedGroup ? esc(groupName(s.selectedGroup)) : '';
     const to = chosen ? ' to ' + chosen : '';
     return '<h1 class="sr">Count</h1>' +
-      '<div class="card"><label for="grp">Everything you count goes into</label><select id="grp">' + options + '</select><p class="muted">Tapped and typed numbers both go to <strong>' + (chosen || 'your own total only') + '</strong>' + (chosen ? ' and your own total.' : '.') + '</p></div>' +
+      '<section class="card one"><div class="draft"><label for="grp">Everything you count goes into</label><select id="grp">' + options + '</select><p class="muted">Tapped and typed numbers both go to <strong>' + (chosen || 'your own total only') + '</strong>' + (chosen ? ' and your own total.' : '.') + '</p></div>' +
       '<div class="counter"><button id="tap" class="primary" data-act="tap"><span>Tap to count one</span></button></div>' +
       art('salawat-text.jpg', 760, 552, 'The Salawat in Arabic. Meaning: ' + MEANING) +
-      '<div class="card draft"><p class="tally"><span class="muted">Not submitted</span> <span class="big">' + n(draftN) + '</span></p>' +
+      '<div class="draft"><p class="tally"><span class="muted">Not submitted</span> <span class="big">' + n(draftN) + '</span></p>' +
       '<button class="primary wide" data-act="submit"' + (draftN ? '>Submit ' + n(draftN) + to : ' disabled>Submit') + '</button>' +
       '<button class="wide whatsapp" data-act="whatsapp"' + (M.today(s) ? '' : ' disabled') + '>Share my count by WhatsApp</button>' +
       '<p class="muted">Kept on this device until you submit it.</p><div class="row"><button data-act="untap"' + (open ? '' : ' disabled') + '>Remove one</button> ' + prop('D3') + ' ' + prop('D8') + '</div></div>' +
+      '<hr><h2 id="mh">Or type a number</h2><p class="muted">For Salawat you recited away from the app.</p><form id="manual" novalidate><label for="units">How many?</label><input type="text" inputmode="numeric" id="units" autocomplete="off"' + (ui.error ? ' aria-invalid="true" aria-describedby="uerr"' : '') + '>' + (ui.error ? '<p id="uerr" class="error" role="alert">' + ui.error + '</p>' : '') + '<p class="muted">Goes to: ' + esc(groupName(s.selectedGroup)) + '</p><div class="row"><button class="primary">Submit this number' + to + '</button></div></form></section>' +
       '<div class="status"><div class="card"><p class="muted">Saved today</p><p class="big">' + n(M.today(s)) + '</p></div><div class="card"><p class="muted">Submitted, not saved</p><p class="big">' + n(p) + '</p><p class="muted">' + state + '</p></div></div>' +
       queueNotices() +
-      '<section class="card"><h2 id="mh">Submit a number</h2><p class="muted">For Salawat you recited away from the app.</p><form id="manual" novalidate><label for="units">How many?</label><input type="text" inputmode="numeric" id="units" autocomplete="off"' + (ui.error ? ' aria-invalid="true" aria-describedby="uerr"' : '') + '>' + (ui.error ? '<p id="uerr" class="error" role="alert">' + ui.error + '</p>' : '') + '<p class="muted">Goes to: ' + esc(groupName(s.selectedGroup)) + '</p><div class="row"><button class="primary">Submit this number' + to + '</button></div></form></section>' +
       '<p class="muted">Counts are your own and self-reported.</p>';
   };
 

@@ -63,7 +63,7 @@ h1, .item span, .list li span { overflow-wrap: anywhere; }
 /* The artwork keeps its own cream background in both themes. */
 .art{display:block;width:100%;max-width:24rem;height:auto;margin:.5rem auto;border-radius:16px;border:1px solid var(--gold)}
 .tally{display:flex;align-items:baseline;justify-content:space-between;margin:0}
-.draft label{margin-top:0}.draft button.wide{margin-top:.6rem}
+.draft label{margin-top:0}.one hr{border:0;border-top:1px solid var(--line);margin:1rem 0}.draft button.wide{margin-top:.6rem}
 /* Short phones: keep Submit within reach. */
 @media (max-height:700px) and (max-width:51.99rem){h1{margin-bottom:.25rem}main{padding-top:.75rem}#count-art{max-width:12rem}#tap{width:9rem}.counter{margin:.75rem 0 .5rem}}
 #count-art{max-width:14rem;margin-top:.25rem;padding:.4rem .6rem;background:#f2e9e2}
