@@ -9,14 +9,15 @@ import { MADE_UP } from './Name.jsx';
 /** Its lines as typed, in the writing direction of the words themselves. */
 export const About = ({ words }) => (words ? <p className="about" dir="auto">{words}</p> : null);
 
-export function AboutField({ value, onChange, wrong }) {
+/** open: the group is public. */
+export function AboutField({ value, onChange, wrong, open }) {
   return (
     <>
       <label htmlFor="about">What is this group for? (optional)</label>
       {/* A browser shows only the caret of a field this tall, which can leave the rest under the navigation. */}
       <textarea id="about" rows="4" dir="auto" onFocus={(event) => event.target.scrollIntoView({ block: 'nearest' })} value={value} onChange={(event) => onChange(event.target.value)} aria-invalid={wrong ? true : undefined} aria-describedby={wrong ? 'about-wrong about-help' : 'about-help'} />
       {wrong && <p id="about-wrong" className="error" role="alert">{wrong}</p>}
-      <p id="about-help" className="muted">{MADE_UP && <strong>Write made-up text. </strong>}Everybody in the group sees it, also people who join later, and anybody who opens a working invitation link, which can be passed on. Don’t write anything private about anyone.</p>
+      <p id="about-help" className="muted">{MADE_UP && <strong>Write made-up text. </strong>}{open ? 'Everybody signed in sees it, also before joining.' : 'Everybody in the group sees it, also people who join later, and anybody who opens a working invitation link, which can be passed on.'} Don’t write anything private about anyone.</p>
     </>
   );
 }
@@ -25,7 +26,7 @@ export function AboutField({ value, onChange, wrong }) {
  * For owners. Another owner's words are never overwritten unseen, and what was typed stays in the field. onRefused(): the person is not
  * an owner any more, which is told by whoever stays on the screen then.
  */
-export function EditAbout({ person, id, about, refresh, onRefused }) {
+export function EditAbout({ person, id, about, open, refresh, onRefused }) {
   const [typed, setTyped] = useState(null); // null: not touched, so it follows what the group says
   const [from, setFrom] = useState(''); // the words that the typing started from
   const [told, run, setTold] = useAsk();
@@ -69,7 +70,7 @@ export function EditAbout({ person, id, about, refresh, onRefused }) {
       <h2>What this group is for</h2>
       <About words={about} />
       <form noValidate onSubmit={(event) => { event.preventDefault(); save(); }}>
-        <AboutField value={value} onChange={change} wrong={told.wrong} />
+        <AboutField value={value} onChange={change} wrong={told.wrong} open={open} />
         {told.problem && <Problem>{told.problem}</Problem>}
         <div role="status">{told.note && <p className="note">{told.note}</p>}</div>
         <div className="row"><Button type="submit" once>Save</Button></div>
