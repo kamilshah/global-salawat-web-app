@@ -24,22 +24,29 @@ function useChoice(person, totals, device, first) {
   return { ...groups, chosen, choose, group, id: chosen === null ? null : group?.id };
 }
 
-function GroupChoice({ choice: { state, data, readAgain, chosen, choose, group, id } }) {
-  if (!data?.length && chosen === null) return state === 'failed' && !data && <p className="muted">Your groups can’t be loaded just now, so what you submit is for your own total only.</p>;
+/**
+ * Above the tap button, so it must be as tall before the groups are read as after, whatever comes of that: the button must not move under
+ * a finger. What depends on the answer is told in GroupTrouble, below the button.
+ */
+function GroupChoice({ choice: { state, data, chosen, choose, id } }) {
   return (
     <div className="choice">
       <label htmlFor="group">Everything you count goes into</label>
       <select id="group" value={chosen ?? ''} onChange={(event) => choose(event.target.value || null)}>
-        {id === undefined && <option value={chosen}>Choose</option>}
+        {id === undefined && <option value={chosen}>{!data && state === 'loading' ? 'Loading your groups…' : 'Choose'}</option>}
         <option value="">Personal only</option>
         {data?.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
       </select>
-      {id !== undefined && <p className="muted">Tapped and typed numbers both go to {group ? <><strong><Name>{group.name}</Name></strong> and your own total.</> : <strong>your own total only.</strong>}</p>}
-      {id === undefined && data && <Problem>You’re not in the group you chose any more. Please choose again.</Problem>}
-      {id === undefined && !data && state === 'loading' && <p>Loading your groups…</p>}
-      {id === undefined && !data && state === 'failed' && <><Problem>Your groups can’t be loaded, so nothing can be submitted for this one yet. Your count is kept.</Problem><Button onClick={() => { focusHeading(); readAgain(); }}>Load them again</Button></>}
+      <p className="muted">Tapped and typed numbers both go to the one chosen here, and always to your own total.</p>
     </div>
   );
+}
+
+function GroupTrouble({ choice: { state, data, readAgain, chosen, id } }) {
+  if (id === undefined && data) return <Problem>You’re not in the group you chose any more. Please choose again.</Problem>;
+  if (data || state !== 'failed') return null;
+  if (chosen === null) return <p className="muted">Your groups can’t be loaded just now, so what you submit is for your own total only.</p>;
+  return <><Problem>Your groups can’t be loaded, so nothing can be submitted for this one yet. Your count is kept.</Problem><Button onClick={() => { focusHeading(); readAgain(); }}>Load them again</Button></>;
 }
 
 export function Count({ person, totals, device, id }) {
@@ -55,10 +62,11 @@ export function Count({ person, totals, device, id }) {
       <section className="card one">
         <GroupChoice choice={choice} />
         <div className="counter"><Button className="primary tap" onClick={() => act((c) => c.tap())}>Tap to count one</Button></div>
+        <GroupTrouble choice={choice} />
         {notSaved && <div className="note bad" role="alert"><strong>Not saved. This device couldn’t keep your count.</strong><div className="row"><Button onClick={() => { focusHeading(); look(); }}>Try again</Button></div></div>}
         <img className="art small" src={art} width="760" height="552" alt={`The Salawat in Arabic. Meaning: ${MEANING}`} />
         <p className="tally"><span className="muted">Not submitted</span> {view && <span className="big">{number(open)}</span>}</p>
-        <Button className="primary wide" off={!open || choice.id === undefined} once onClick={submit}>{open ? <>Submit {number(open)}{to}</> : 'Submit'}</Button>
+        <Button className="primary wide" off={!open || choice.id === undefined} once onClick={submit}>{open ? <span>Submit {number(open)}{to}</span> : 'Submit'}</Button>
         {view?.oldest != null && <p className={view.remind ? 'note warn' : 'muted'}>Counted {ago(view.oldest)}.{view.remind && ' Submit it soon: a count held too long can’t be accepted.'}</p>}
         <p className="muted">Kept on this device until you submit it. Clearing this browser’s data loses it.</p>
         <Button off={!open} onClick={() => act((c) => c.takeOff())}>Remove one</Button>
@@ -116,7 +124,7 @@ function TypedNumber({ device: { newForm, act, sync }, most, choice }) {
           onKeyDown={(event) => { if (event.key === 'Enter' && event.repeat) event.preventDefault(); }} aria-invalid={wrong || undefined} aria-describedby={wrong ? 'units-wrong' : undefined} />
         {wrong && <p id="units-wrong" className="error" role="alert">Enter a whole number from 1 to {number(most)}.</p>}
         {(choice.group || choice.data?.length > 0) && <p className="muted">Goes to: {choice.group ? <Name>{choice.group.name}</Name> : choice.id === null ? 'Personal only' : 'choose above'}</p>}
-        <div className="row"><Button type="submit" className="primary" off={choice.id === undefined} once>Submit this number<To group={choice.group} /></Button></div>
+        <div className="row"><Button type="submit" className="primary" off={choice.id === undefined} once><span>Submit this number<To group={choice.group} /></span></Button></div>
       </form>
     </>
   );

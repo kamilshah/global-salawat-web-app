@@ -32,7 +32,7 @@ test('Counting for a group', { skip: binary ? false : 'no Chrome or Chromium on 
     await before(s);
     const p = handy(await browser.open(`${s.url}/#${at(s)}`, { ...options, before: deviceClock(NOW) + script }));
     p.choices = () => p.evaluate("[...(document.querySelector('#group')?.options ?? [])].map((o) => (o.selected ? '> ' : '') + o.textContent)");
-    p.choose = async (id) => { await p.find('combobox', FIELD); await p.evaluate(`(() => { const s = document.querySelector('#group'); s.value = '${id}'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`); };
+    p.choose = async (id) => { await p.find('combobox', FIELD); await until(() => p.evaluate(`!!document.querySelector('#group option[value="${id}"]')`), 'the group in the list'); await p.evaluate(`(() => { const s = document.querySelector('#group'); s.value = '${id}'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`); };
     p.enter = async (number) => { await p.click('textbox', 'How many?'); await p.type(String(number)); await p.click('button', /^Submit this number/); };
     /** Pixels between the list of groups, or a button, and Submit under it, so that no press lands on the wrong one. */
     p.space = (words) => p.evaluate(`(() => { const all = [...document.querySelectorAll('main button')]; const above = ${words ? `all.find((b) => b.textContent === '${words}')` : "document.querySelector('#group')"}; return all.find((b) => /^Submit/.test(b.textContent)).getBoundingClientRect().top - above.getBoundingClientRect().bottom; })()`);
@@ -46,21 +46,52 @@ test('Counting for a group', { skip: binary ? false : 'no Chrome or Chromium on 
   await Promise.all([
     page('tapping and typing are one card, which says first where both go, and both buttons name it', async (p, s) => {
       await p.find('combobox', FIELD);
-      await p.shows('Tapped and typed numbers both go to your own total only.');
+      await p.shows('Tapped and typed numbers both go to the one chosen here, and always to your own total.');
       await p.find('button', 'Submit this number');
       const inOne = "(() => { const card = document.querySelector('#group').closest('section'); return ['.tap', '#units', '.tally'].map((part) => card.contains(document.querySelector('main ' + part))); })()";
       assert.deepEqual(await p.evaluate(inOne), [true, true, true]);
       assert.ok(await p.evaluate("document.querySelector('#group').getBoundingClientRect().bottom <= document.querySelector('.tap').getBoundingClientRect().top"), 'the choice is above the tap button');
       await p.choose(s.group);
-      await p.shows('Tapped and typed numbers both go to Harbour Walk and your own total.');
       await p.click('button', TAP);
       await p.find('button', 'Submit 1 to Harbour Walk');
       await p.find('button', 'Submit this number to Harbour Walk');
       await p.fits('one card');
     }),
 
+    ...[
+      ['the groups come', true, {}],
+      ['the groups can’t be read', false, {}],
+      ['the chosen group comes', true, { at: (s) => `count.${s.group}` }],
+      ['the chosen group can’t be read', false, { at: (s) => `count.${s.group}` }],
+      ['somebody without a group is answered', true, { member: false }],
+      ['the groups come, on a narrow screen with large text', true, { width: 320, at: (s) => `count.${s.group}` }],
+    ].map(([when, answered, options]) => page(`the tap button stays where it is when ${when}`, async (p) => {
+      const top = () => p.evaluate("Math.round(document.querySelector('.tap').getBoundingClientRect().top + scrollY)");
+      await p.find('button', TAP);
+      const before = await top();
+      await p.evaluate(`answer(${answered})`);
+      if (!answered) await p.shows('can’t be loaded');
+      else await until(() => p.evaluate("!document.querySelector('main').innerText.includes('Loading your groups')"), 'the groups');
+      await p.shows(/Saved today\s+0/);
+      assert.equal(await top(), before);
+    }, { ...options, script: "{ const real = fetch; window.held = new Promise((go) => { window.answer = go; }); window.fetch = (url, ...more) => (String(url).endsWith('/v1/groups') ? window.held.then((ok) => (ok ? real(url, ...more) : Promise.reject(new TypeError('made up')))) : real(url, ...more)); }" })),
+
+    page('on the buttons there is a space before the group’s name', async (p, s) => {
+      await p.choose(s.group);
+      await p.click('button', TAP);
+      await p.find('button', 'Submit 1 to Harbour Walk');
+      const gaps = await p.evaluate(`[...document.querySelectorAll('main button bdi')].map((name) => {
+        const walk = document.createTreeWalker(name.closest('button'), NodeFilter.SHOW_TEXT);
+        let before; for (let n = walk.nextNode(); n && !name.contains(n); n = walk.nextNode()) if (n.textContent.trim()) before = n;
+        const word = document.createRange(); const end = before.textContent.trimEnd().length; word.setStart(before, end - 1); word.setEnd(before, end);
+        return name.getBoundingClientRect().left - word.getBoundingClientRect().right;
+      })`);
+      assert.equal(gaps.length, 2);
+      assert.ok(gaps.every((gap) => gap > 2), String(gaps));
+    }, { width: 1200, height: 900 }),
+
     page('nothing is chosen beforehand; the choice at Submit is for all of it, and for a typed number', async (p, s) => {
-      await p.find('combobox', FIELD);
+      await until(async () => (await p.choices()).length === 3, 'the groups');
       assert.deepEqual(await p.choices(), ['> Personal only', 'Amber Walk', 'Harbour Walk']);
       await p.shows('Goes to: Personal only');
       await p.fits('the choice');
@@ -118,12 +149,12 @@ test('Counting for a group', { skip: binary ? false : 'no Chrome or Chromium on 
       assert.deepEqual(s.ledger(), [[1, 'Harbour']]);
     }, { at: (s) => `group.${s.group}` }),
 
-    page('somebody without a group is asked nothing', async (p) => {
+    page('somebody without a group has only their own total to choose', async (p) => {
       await p.saved(0);
       await until(() => p.asked.some((url) => url.endsWith('/v1/groups')), 'the groups to be read');
       await p.click('button', TAP);
       await p.shows(/Not submitted\s+1\s/);
-      assert.deepEqual([await p.choices(), (await p.text()).includes('Goes to')], [[], false]);
+      assert.deepEqual([await p.choices(), (await p.text()).includes('Goes to')], [['> Personal only'], false]);
     }, { member: false }),
 
     page('a group that can’t be known is never counted for by mistake, nor quietly left out', async (p, s) => {
