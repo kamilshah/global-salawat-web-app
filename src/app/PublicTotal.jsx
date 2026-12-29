@@ -18,7 +18,7 @@ export function PublicTotal() {
       {state === 'loading' && <p>Loading the public total…</p>}
       {state === 'failed' && <><p>The public total can’t be loaded just now.</p><Button onClick={() => { heading.current.focus(); read(); }}>Try again</Button></>}
       {state === 'ready' && (total === null ? <p>No public figure yet. It appears once enough people have contributed.</p>
-        : <><p className="big">{number(total)}</p><p className="muted">Self-reported. Rounded and updated in batches.</p></>)}
+        : <><p className="big">{number(total)}</p><p className="muted">Self-reported. Rounded, and updated at most every 15 minutes.</p></>)}
     </section>
   );
 }

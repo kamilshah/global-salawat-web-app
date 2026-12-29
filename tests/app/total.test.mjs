@@ -1,6 +1,7 @@
 // The shared total on Welcome and Home, in a real browser (#121). Synthetic data only.
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { SITE_PUB_INTERVAL } from '../../src/local/test-values.mjs';
 import { findBrowser } from '../client/lib/chromium.mjs';
 import { audit, focus } from './lib/audit.mjs';
 import { buildApp, chrome, only, serve, until } from './lib/page.mjs';
@@ -59,7 +60,8 @@ test('The shared total', { skip: binary ? false : 'no Chrome or Chromium on this
       assert.equal(await s.next(), 'PUBLISHED');
       await p.reload();
       await p.says('1,250');
-      assert.equal(await p.card(), '1,250 | Self-reported. Rounded and updated in batches.');
+      // The minutes are those of the test site's timer, so that the words can't stay behind when it is changed.
+      assert.equal(await p.card(), `1,250 | Self-reported. Rounded, and updated at most every ${SITE_PUB_INTERVAL / 60_000} minutes.`);
       assert.doesNotMatch(await p.text(), /verified/i);
       await one.click('link', 'Home');
       await one.shows(/Salawat submitted by participants\s+1,250/);

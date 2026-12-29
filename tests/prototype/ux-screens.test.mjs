@@ -371,3 +371,8 @@ test('tapping and typing a number are one card, with the group choice', () => {
   for (const part of ['id="grp"', 'id="tap"', 'data-act="submit"', 'id="manual"', 'id="units"']) assert.ok(card.includes(part), part);
   assert.doesNotMatch(card, /class="card/);
 });
+
+test('the shared total says how often it can change', () => {
+  const a = boot(); a.go('home');
+  assert.match(a.text(), /Self-reported\. Rounded, and updated at most every 15 minutes\./);
+});
