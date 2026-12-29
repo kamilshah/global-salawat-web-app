@@ -65,7 +65,7 @@ export function PublicGroup({ person, totals, id }) {
       <h2><Name>{group.name}</Name></h2>
       <About words={group.about} />
       <p>Run by <Owners names={group.owners} /></p>
-      <p className="note"><strong>Who sees what</strong><br />Owners see your display name and what you contribute to this group (number and date). Other members don’t. Not your lifetime total or other groups. If an owner later makes you an owner, your name is shown to everybody signed in. <Draft /></p>
+      <p className="note"><strong>Who sees what</strong><br />Owners see your display name and what you contribute to this group (number and date). Other members don’t. Not your lifetime total or other groups. If an owner later makes you an owner, your name is shown to everybody signed in. You can add at most 10,000 a day to a public group, unless you are one of its owners. <Draft /></p>
       <Agree agreed={agreed} onChange={setAgreed} wrong={told.wrong}>I understand who sees what.</Agree>
       {told.problem && <Problem>{told.problem}</Problem>}
       <div className="row"><Button type="submit" className="primary" once>Join group</Button></div>

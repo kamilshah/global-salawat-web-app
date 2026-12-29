@@ -278,8 +278,9 @@ const GROUPS = [
     ]],
     ['group-count', 'src/app/useGroups.mjs', [['what was known stays known', '{ data: old.data, ...next }', 'next', 'a group that can’t be known']]],
     ['group-count', 'src/app/Held.jsx', [
-      ['why it was refused', "if (reason === 'GROUP_MEMBERSHIP_INVALID') return", 'if (false) return', 'a count refused for the group'],
-      ['where it goes', "item.reason === 'GROUP_MEMBERSHIP_INVALID' ? 'my own total' : 'today'", "'today'", 'a count refused for the group'],
+      ['why the limit refused it', "if (reason === 'GROUP_DAILY_LIMIT') return", 'if (false) return', 'a count over the daily limit'],
+    ['why it was refused', "if (reason === 'GROUP_MEMBERSHIP_INVALID') return", 'if (false) return', 'a count refused for the group'],
+      ['where it goes', "item.reason?.startsWith('GROUP_') ? 'my own total' : 'today'", "'today'", 'a count refused for the group'],
       ['no longer for the group', 'const alone = groupId ?', 'const alone = false ?', 'a count for a group that waited'],
     ]],
     ['group-count', 'src/app/History.jsx', [
