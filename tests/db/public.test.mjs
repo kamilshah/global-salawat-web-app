@@ -37,3 +37,31 @@ test('a public group takes no link, and only its owners have the right to invite
   link(db, 'g-2');
   assert.throws(() => db.exec("UPDATE group_invitations SET group_id = 'g-1'"), /GROUP_PUBLIC/);
 });
+
+test('who is not an owner adds at most 10,000 a day to a public group, as the database itself sees to', () => {
+  const db = group();
+  member(db);
+  let n = 0;
+  let first;
+  const count = (units, more = {}) => insert(db, 'ledger', { public_id: crypto.randomUUID(), account_id: 'acct-2', op_id: `op-${n += 1}`, salawat_type_id: 1, kind: units > 0 ? 'ADD' : 'CORRECTION', units, source: 'TAP', group_id: 'g-1', accepted_at: 1, effective_at: 1,
+    occurred_local_date: '2027-01-05', attributed_local_date: '2027-01-05', attributed_month: '2027-01', late_attribution: 0, ...(units < 0 && { corrected_submission_id: Number(first) }), ...more }).lastInsertRowid;
+  count(20_000, { account_id: 'acct-1' }); // the owner
+  first = count(9_999);
+  count(1);
+  assert.throws(() => count(1), /GROUP_DAILY_LIMIT/);
+  count(-5); // what is taken off can be added again
+  count(5);
+  assert.throws(() => count(1), /GROUP_DAILY_LIMIT/);
+  count(10_000, { attributed_local_date: '2027-01-06', occurred_local_date: '2027-01-06' });
+  count(20_000, { group_id: null });
+  db.exec("UPDATE group_members SET role = 'OWNER', may_invite = 1 WHERE account_id = 'acct-2'");
+  count(20_000);
+  db.exec("UPDATE group_members SET role = 'MEMBER', may_invite = 0 WHERE account_id = 'acct-2'");
+  count(-1); // taking off is never refused, also over the limit
+  group('g-2', 'PUBLIC', db);
+  member(db, { group_id: 'g-2', ref: REF(8) });
+  count(10_000, { group_id: 'g-2' }); // each group on its own
+  group('g-3', 'PRIVATE', db);
+  member(db, { group_id: 'g-3', ref: REF(7) });
+  count(20_000, { group_id: 'g-3' });
+});

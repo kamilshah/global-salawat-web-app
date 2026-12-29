@@ -82,7 +82,7 @@ const GROUPS = [
     ['a deleted account is said first', 'await signedIn(db, async () => ({ accountId }), request); // an', '// an', 'an account that is being deleted is told'],
     ['counted once for the limit', 'async () => ({ accountId })', 'principal', 'a refused count is counted once'],
     ['the group is stored', 'op.opId, units, source, groupId, now', 'op.opId, units, source, null, now', ONCE],
-    ['refused is refused', '/LEDGER_LIVE_DUPLICATE|GROUP_MEMBERSHIP_INVALID/', '/LEDGER_LIVE_DUPLICATE/', 'a count for a group that the person'],
+    ['refused is refused', '/LEDGER_LIVE_DUPLICATE|GROUP_MEMBERSHIP_INVALID|GROUP_DAILY_LIMIT/', '/LEDGER_LIVE_DUPLICATE|GROUP_DAILY_LIMIT/', 'a count for a group that the person'],
   ]],
   ['counting', 'src/submissions/request.mjs', [['the group is part of the op', "units, source, groupId, claimedAt, null, null", 'units, source, null, claimedAt, null, null', 'the same op for another group']]],
   ['counting', 'src/submissions/read.mjs', [['nothing of a group that they left', ' AND group_members.account_id = entry.account_id) AS', ') AS', 'a person’s own entries']]],
@@ -105,6 +105,7 @@ const HIDDEN = 'a private, unknown or deleted';
 const NOINVITE = 'no link and no right';
 const SEEN = 'who is not an owner is told';
 const MANY = 'there are only so many public';
+GROUPS.push(['public', 'src/submissions/handler.mjs', [['the daily limit is told', '|GROUP_DAILY_LIMIT/', '/', 'a count over the daily limit']]]);
 GROUPS.push(['public', HANDLER, [
   ['only public ones are listed', "WHERE g.visibility = 'PUBLIC' AND g.state", 'WHERE g.state', LISTED],
   ['only public ones are joined', "const open = \"SELECT name FROM groups WHERE id = ? AND visibility = 'PUBLIC' AND state = 'ACTIVE'\";", "const open = \"SELECT name FROM groups WHERE id = ? AND state = 'ACTIVE'\";", HIDDEN],

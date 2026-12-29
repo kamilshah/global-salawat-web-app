@@ -216,6 +216,21 @@ test('Counting for a group', { skip: binary ? false : 'no Chrome or Chromium on 
       assert.deepEqual(s.ledger(), [[5, null]]);
     }),
 
+    page('a count over the daily limit is kept, says why, and can go to the person’s own total', async (p, s) => {
+      const { group } = await s.other.change('create', { key: crypto.randomUUID(), name: 'Open Harbour', agreed: true, public: true });
+      await s.me.change('join-public', { group, agreed: true });
+      for (let i = 0; i < 10; i += 1) await s.me.count(1000, group);
+      await p.again();
+      await p.choose(group);
+      await p.click('button', TAP, { times: 5 });
+      await p.click('button', /^Submit 5/);
+      await p.shows('5 from 31 January 2027 not counted. It would go over the daily limit of 10,000 for that public group.');
+      await p.fits('over the limit');
+      await p.click('button', 'Add 5 to my own total');
+      await p.shows('Everything submitted is saved.');
+      assert.deepEqual(s.ledger().at(-1), [5, null]);
+    }),
+
     page('a count for a group that waited too long says that adding it to today is for the person alone', async (p, s) => {
       await p.choose(s.group);
       await p.offline(true);

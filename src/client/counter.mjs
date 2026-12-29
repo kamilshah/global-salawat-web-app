@@ -15,7 +15,9 @@ import { loadSettings } from './settings.mjs';
 const TO_SEND = ['waiting', 'sent', 'resent'];
 const NEEDS_ATTENTION = ['refused', 'expired', 'unknown'];
 const canRemove = (item) => NEEDS_ATTENTION.includes(item.state);
-const NOT_COUNTED = ['OP_INVALID_TIME', 'GROUP_MEMBERSHIP_INVALID'];
+/** Refused for the group only, so the count can go to the person alone, with its own time. */
+const FOR_THE_GROUP = ['GROUP_MEMBERSHIP_INVALID', 'GROUP_DAILY_LIMIT'];
+const NOT_COUNTED = ['OP_INVALID_TIME', ...FOR_THE_GROUP];
 /** Only what was surely not counted. */
 const canAddAgain = (item) => item.state === 'expired' || (item.state === 'refused' && NOT_COUNTED.includes(item.reason));
 
@@ -167,7 +169,7 @@ export function createCounter({ store, account, clock, dateOf, settings, send, o
       const at = items.findIndex((i) => i.opId === opId && canAddAgain(i));
       if (at < 0) return;
       const { units, source, claimedAt, reason } = items[at];
-      items[at] = reason === 'GROUP_MEMBERSHIP_INVALID' && !tooOld(items[at], now) ? newItem('waiting', source, units, claimedAt) : newItem('waiting', 'MANUAL', units, now);
+      items[at] = FOR_THE_GROUP.includes(reason) && !tooOld(items[at], now) ? newItem('waiting', source, units, claimedAt) : newItem('waiting', 'MANUAL', units, now);
     }),
     remove: (opId) => step((items) => {
       const at = items.findIndex((i) => i.opId === opId && canRemove(i));

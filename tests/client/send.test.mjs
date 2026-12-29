@@ -100,7 +100,7 @@ test('each answer leads to its own state, and only a complete 200 or 201 counts 
     [refusal(401, 'UNAUTHENTICATED'), ['sent'], 'signIn'], [refusal(409, 'ACCOUNT_DELETING'), ['sent'], 'signIn'], [refusal(410, 'ACCOUNT_DELETED'), ['sent'], 'signIn'],
     [reply(410, 'Gone'), ['sent'], 'later'], [refusal(409, 'ACCOUNT_DELETED'), ['sent'], 'later'], [refusal(410, 'ACCOUNT_DELETING'), ['sent'], 'later'],
     [reply(400, 'Bad Request'), ['sent'], 'later'], [refusal(400, 'OP_CONFLICT'), ['sent'], 'later'], [refusal(422, 'NEW_CODE'), ['sent'], 'later'],
-    [refusal(400, 'VALIDATION_FAILED'), ['refused'], null], [refusal(409, 'OP_CONFLICT'), ['refused'], null], [refusal(422, 'OP_INVALID_TIME'), ['refused'], null], [refusal(403, 'GROUP_MEMBERSHIP_INVALID'), ['refused'], null],
+    [refusal(400, 'VALIDATION_FAILED'), ['refused'], null], [refusal(409, 'OP_CONFLICT'), ['refused'], null], [refusal(422, 'OP_INVALID_TIME'), ['refused'], null], [refusal(403, 'GROUP_MEMBERSHIP_INVALID'), ['refused'], null], [refusal(422, 'GROUP_DAILY_LIMIT'), ['refused'], null],
     [refusal(422, 'GROUP_MEMBERSHIP_INVALID'), ['sent'], 'later'], [reply(403, 'Forbidden'), ['sent'], 'later'],
     [refusal(422, 'OP_TOO_OLD'), ['expired'], null],
   ];
@@ -111,7 +111,7 @@ test('each answer leads to its own state, and only a complete 200 or 201 counts 
     assert.deepEqual([states(d), result.stopped, result.saved.length], [expected, stopped, expected.length ? 0 : 1], `case ${i}`);
     if (expected[0] === 'refused') {
       const [item] = result.view.items;
-      assert.deepEqual([item.canRemove, item.canAddAgain, result.view.waiting, result.view.needsAttention], [true, ['OP_INVALID_TIME', 'GROUP_MEMBERSHIP_INVALID'].includes(item.reason), 0, 5], `case ${i}`);
+      assert.deepEqual([item.canRemove, item.canAddAgain, result.view.waiting, result.view.needsAttention], [true, ['OP_INVALID_TIME', 'GROUP_MEMBERSHIP_INVALID', 'GROUP_DAILY_LIMIT'].includes(item.reason), 0, 5], `case ${i}`);
       assert.equal((await open(async () => { throw new Error('sent again'); }).sync()).stopped, null);
       assert.deepEqual((await open().remove(item.opId)).items, []);
     }
@@ -373,4 +373,13 @@ test('nothing is sent if the attempt cannot be stored first, and a save that can
   assert.deepEqual(states(d), ['sent']);
   await open().sync();
   assert.deepEqual([s.counted().length, d.held()], [1, []]);
+});
+
+test('one refused for the daily limit of its group goes to the person alone, with its own time, once', async () => {
+  const { d, open } = pair();
+  await open().form().add('5', 'g-1');
+  await open(refusal(422, 'GROUP_DAILY_LIMIT')).sync();
+  const [{ opId, claimedAt }] = d.held();
+  await Promise.all([open().addAgain(opId), open().addAgain(opId)]);
+  assert.deepEqual(d.held().map((i) => [i.opId === opId, i.claimedAt, i.groupId, i.state]), [[false, claimedAt, null, 'waiting']]);
 });

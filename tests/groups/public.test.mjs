@@ -1,7 +1,8 @@
 // Public groups on the server (#151): made-up people, made-up words. SQLite here, D1's engine in `npm run test:d1`.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { GROUP_SETTINGS, people, said } from './lib/people.mjs';
+import { DAY, GROUP_SETTINGS, people, said } from './lib/people.mjs';
+import { TEST_VALUES } from '../submissions/lib/config.mjs';
 
 const make = (p, name = 'Open circle', more = {}) => p.post('create', { key: crypto.randomUUID(), name, agreed: true, public: true, ...more });
 const list = async (p) => (await p.get('/v1/groups/public')).body.groups;
@@ -104,4 +105,21 @@ test('there are only so many public groups and members, and a private one stays 
   const hidden = await rest[1].create('Private circle');
   const page = await rest[1].page(hidden);
   assert.deepEqual(['public' in page, page.total_units], [false, 0]);
+});
+
+test('a count over the daily limit of a public group is refused and nothing of it is stored', async (t) => {
+  const s = await people(t, 2, { countSettings: { ...TEST_VALUES, MAX_UNITS_PER_OP: 1000 } });
+  const [p, q] = s.everybody;
+  const { body: { group } } = await make(p);
+  await join(q, group);
+  const first = q.submission(1000, group);
+  assert.equal((await q.send(first)).status, 201);
+  for (let i = 0; i < 9; i += 1) await q.count(1000, group);
+  assert.deepEqual(said(await q.send(q.submission(1, group))), [422, 'GROUP_DAILY_LIMIT']);
+  assert.equal((await q.send(first)).status, 200); // what was stored is answered as stored
+  assert.equal(await q.lifetime(), 10_000);
+  assert.ok(await q.count(1)); // for their own total
+  assert.ok(await p.count(1000, group)); // the owner
+  s.clock.now += DAY;
+  assert.equal((await q.send(q.submission(1, group))).status, 201);
 });
