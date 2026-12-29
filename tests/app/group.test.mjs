@@ -170,7 +170,7 @@ test('One group: its page, links and owner tools', { skip: binary ? false : 'no 
 
     page('a link is made for seven days unless another time is chosen, is copied, and lets somebody in', async (p, s) => {
       await p.click('link', 'Manage group');
-      await p.find('heading', 'Manage group');
+      await p.find('button', 'Make an invitation link'); // the heading is there before the group
       assert.equal(await p.evaluate("document.querySelector('select').value"), '7');
       s.sqlite.exec('DELETE FROM group_invitations');
       await p.click('button', 'Make an invitation link');
@@ -237,7 +237,7 @@ test('One group: its page, links and owner tools', { skip: binary ? false : 'no 
       await press('Make an owner', /Quiet River 9\s+owner/);
       assert.deepEqual(s.member(s.other.id), ['OWNER', 0]);
       await p.options('Quiet River 9');
-      await press('Stop them being an owner', 'Quiet River 9 is not an owner any more.');
+      await press('Stop them being an owner', 'Quiet River 9 is not an owner and can’t invite any more.');
       assert.deepEqual([s.member(s.other.id), s.member(s.third.id)], [['MEMBER', 0], ['MEMBER', 0]]);
       await p.options('Amber Kite');
       await p.click('button', 'Cancel');
@@ -250,6 +250,32 @@ test('One group: its page, links and owner tools', { skip: binary ? false : 'no 
       await p.click('button', 'Let them invite');
       await p.shows(/Amber Kite\s+owner/);
       assert.deepEqual(s.member(s.third.id), ['OWNER', 1]);
+    }, { at: 'manage' }),
+
+    page('stopping somebody inviting who has just been made an owner says that they still can', async (p, s) => {
+      await p.options('Amber Kite');
+      await p.click('button', 'Let them invite');
+      await p.shows(/Amber Kite\s+can invite/);
+      await p.options('Amber Kite');
+      s.appoint(s.third.id);
+      await p.click('button', 'Stop them inviting');
+      await p.shows('Amber Kite is an owner now, so they can still invite.');
+      assert.ok(!(await p.text()).includes('any more'));
+      assert.deepEqual(s.member(s.third.id), ['OWNER', 0]);
+    }, { at: 'manage' }),
+
+    page('stopping an owner takes away the right to invite that they had before', async (p, s) => {
+      await p.options('Amber Kite');
+      await p.click('button', 'Let them invite');
+      await p.shows(/Amber Kite\s+can invite/);
+      await p.options('Amber Kite');
+      await p.click('button', 'Make an owner');
+      await p.shows('Amber Kite is an owner now.');
+      assert.deepEqual(s.member(s.third.id), ['OWNER', 1]);
+      await p.options('Amber Kite');
+      await p.click('button', 'Stop them being an owner');
+      await p.shows('Amber Kite is not an owner and can’t invite any more.');
+      assert.deepEqual(s.member(s.third.id), ['MEMBER', 0]);
     }, { at: 'manage' }),
 
     page('an owner removes a member after a question, which ends every link', async (p, s) => {

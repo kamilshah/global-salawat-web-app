@@ -87,15 +87,15 @@ export function ManageGroup({ person, totals, id }) {
   const [asking, setAsking] = useState(null); // { about: 'member' | 'remove' | 'links', member }
   const [link, setLink] = useState(null); // only here, so that it is gone with the screen
 
-  /** One change. words: what to tell once it is done. */
+  /** One change. words: what to tell once it is done, or a function that makes them from the group as it is by then. */
   const change = (what, body, words) => {
     takeAway(() => setAsking(null));
     return run(async () => {
       const answer = await changeGroup(person.account, what, { group: id, ...body }).catch(() => null);
       if (answer?.done && what === 'delete') return { done: group.name };
       if (answer?.done && ['remove', 'withdraw'].includes(what)) setLink(null);
-      await refresh();
-      if (answer?.done) return { note: words };
+      const now = await refresh();
+      if (answer?.done) return { note: typeof words === 'function' ? words(now) : words };
       if (answer?.code === 'NOT_ALLOWED') return { problem: 'You are not an owner any more, so nothing was changed.' };
       if (answer?.code === 'NOT_FOUND') return { problem: <><Name>{asking.member.name}</Name> has left the group.</> };
       return answer ? {} : { problem: AGAIN };
@@ -105,8 +105,8 @@ export function ManageGroup({ person, totals, id }) {
   if (other) return other;
   const member = asking?.member;
   const name = member && <Name>{member.name}</Name>;
-  // Only what was pressed is sent, and null for the rest: another owner may have changed it since.
-  const set = (owner, mayInvite, words) => () => change('member', { member: member.ref, owner, may_invite: mayInvite }, <>{name} {words}</>);
+  // Inviting and becoming an owner send null for the other one, which another owner may have changed since. Who is stopped being an owner loses both.
+  const set = (owner, mayInvite, words) => () => change('member', { member: member.ref, owner, may_invite: mayInvite }, (now) => <>{name} {typeof words === 'function' ? words(now?.members.find((m) => m.ref === member.ref)) : words}</>);
   return (
     <>
       <p><a className="back" href={`#group.${id}`}>Back to the group</a></p>
@@ -135,9 +135,9 @@ export function ManageGroup({ person, totals, id }) {
       )}
       {asking?.about === 'member' && (
         <Ask key="member" title={name} no="Cancel" onNo={() => setAsking(null)}
-          {...(member.owner ? { yes: 'Stop them being an owner', onYes: set(false, false, 'is not an owner any more.') } : { yes: 'Make an owner', onYes: set(true, null, 'is an owner now.') })}
+          {...(member.owner ? { yes: 'Stop them being an owner', onYes: set(false, false, 'is not an owner and can’t invite any more.') } : { yes: 'Make an owner', onYes: set(true, null, 'is an owner now.') })}
           more={{
-            ...(!member.owner && (member.mayInvite ? { 'Stop them inviting': set(null, false, 'can’t invite any more.') } : { 'Let them invite': set(null, true, 'can invite now.') })),
+            ...(!member.owner && (member.mayInvite ? { 'Stop them inviting': set(null, false, (m) => (m?.owner ? 'is an owner now, so they can still invite.' : 'can’t invite any more.')) } : { 'Let them invite': set(null, true, 'can invite now.') })),
             'Remove from the group': () => setAsking({ about: 'remove', member }),
           }}>
           <p>An owner can do all that you can: also remove you, stop you being an owner, and delete the group.</p>
