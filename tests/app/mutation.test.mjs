@@ -287,6 +287,8 @@ const GROUPS = [
     ['journey', 'src/app/Group.jsx', [['the lines of everybody', 'group.lines.map((', 'group.lines.slice(1).map((', 'three people']]],
     ['group', 'src/app/Group.jsx', [
       ['the role stays when inviting', "'Let them invite': set(null, true,", "'Let them invite': set(false, true,", 'letting somebody invite who'],
+      ['an owner can still invite, and it says so', '(m?.owner ? ', '(false ? ', 'stopping somebody inviting'],
+      ['who is no owner any more can’t invite either', 'onYes: set(false, false,', 'onYes: set(false, null,', 'stopping an owner'],
       ['a failure is told', "read.state === 'failed' ?", "read.state === 'never' ?", 'a group that can’t be read'],
       ['who isn’t in it is told so', ': !read.data ? <>', ': false ? <>', 'for who isn’t in it'],
       ['everybody who left is one line', "ref === null ? <span className=\"tag\">Former member</span>", 'false ? 0', 'members see the total'],
