@@ -122,6 +122,77 @@ const CORRECTIONS = [
   ['+ NEW.units < 0', '+ NEW.units <= 0', 'corrections take units off'],
 ];
 
+// Private groups (0009): [text, replacement, start of the test that must fail].
+const IN_USE = 'a group comes into use only';
+const OWNED = 'a group in use is never';
+const NO_PLACE = 'nobody is in a group twice';
+const WHOLE = 'what is stored about a group';
+const COUNTED = 'a count for a group is stored';
+const LEAVES = 'when an account is deleted it leaves';
+const CLOSED = 'once a group is being deleted';
+const STAYS = 'a group is not removed';
+const ANOTHER_OWNER = "NOT EXISTS (SELECT 1 FROM group_members WHERE group_id = OLD.group_id AND role = 'OWNER' AND account_id <> OLD.account_id)";
+const NAME = 'nobody is in a group without a name';
+const GROUPS = [
+  [' CHECK (length(display_name) BETWEEN 1 AND 40)', '', NAME],
+  [' CHECK (display_name = trim(display_name))', '', NAME],
+  ["SELECT RAISE(ABORT, 'NAME_MISSING') WHERE EXISTS (SELECT 1 FROM accounts WHERE id = NEW.account_id AND display_name IS NULL);", '', NAME],
+  ['UPDATE accounts SET display_name = NULL WHERE id = NEW.id;', '', NAME],
+  ['WHEN NEW.display_name IS NULL AND EXISTS (SELECT 1 FROM group_members WHERE account_id = OLD.id)', 'WHEN 0', NAME],
+  [' AND EXISTS (SELECT 1 FROM group_members WHERE account_id = OLD.id)', '', NAME],
+  [' CHECK (length(name) BETWEEN 1 AND 40)', '', WHOLE],
+  [' CHECK (name = trim(name))', '', WHOLE],
+  [' CHECK (created_day IS date(created_day))', '', WHOLE],
+  [" CHECK (state IN ('NEW', 'ACTIVE', 'DELETING'))", '', IN_USE],
+  [" CHECK (deletion_month IS strftime('%Y-%m', deletion_month || '-01'))", '', CLOSED],
+  ["\n  CHECK ((state = 'DELETING') = (deletion_month IS NOT NULL)),", '', CLOSED],
+  [",\n  CHECK (entry_stored = 0 OR state = 'DELETING')", '', CLOSED],
+  [' UNIQUE CHECK (length(ref) = 32)', ' UNIQUE', WHOLE],
+  [" CHECK (role IN ('OWNER', 'MEMBER'))", '', WHOLE],
+  [' CHECK (may_invite IN (0, 1))', '', WHOLE],
+  [' CHECK (joined_day IS date(joined_day))', '', WHOLE],
+  [' CHECK (length(token_hash) = 64)', '', WHOLE],
+  ["SELECT RAISE(ABORT, 'GROUP_STARTS_NEW') WHERE NEW.state <> 'NEW';", '', IN_USE],
+  ["SELECT RAISE(ABORT, 'GROUP_EXISTS') WHERE EXISTS (SELECT 1 FROM groups WHERE id = NEW.id);", '', NO_PLACE],
+  ['INSERT INTO group_counters (group_id) VALUES (NEW.id);', 'SELECT 1;', IN_USE],
+  ["SELECT RAISE(ABORT, 'GROUP_FIXED');", 'SELECT 1;', NO_PLACE],
+  ["OLD.state = 'NEW' AND NOT EXISTS (SELECT 1 FROM group_members WHERE group_id = OLD.id AND role = 'OWNER')", '0', IN_USE],
+  ["WHERE group_id = OLD.id AND role = 'OWNER'", "WHERE role = 'OWNER'", IN_USE],
+  ["(NEW.state = 'NEW' AND OLD.state <> 'NEW')", '0', CLOSED],
+  ["NEW.state <> 'DELETING' OR ", '', CLOSED],
+  ['NEW.deletion_month <> OLD.deletion_month OR ', '', CLOSED],
+  [' OR NEW.entry_stored < OLD.entry_stored', '', CLOSED],
+  ['DELETE FROM group_members WHERE group_id = NEW.id;', '', CLOSED],
+  ['DELETE FROM group_members WHERE group_id = NEW.id;', 'DELETE FROM group_members;', CLOSED],
+  ['DELETE FROM group_invitations WHERE group_id = NEW.id;', '', CLOSED],
+  ['DELETE FROM group_invitations WHERE group_id = NEW.id;', 'DELETE FROM group_invitations;', CLOSED],
+  ["SELECT RAISE(ABORT, 'GROUP_NOT_READY');", 'SELECT 1;', STAYS],
+  ["SELECT RAISE(ABORT, 'ACCOUNT_DELETING') WHERE EXISTS (SELECT 1 FROM accounts WHERE id = NEW.account_id AND state <> 'ACTIVE');", '', LEAVES],
+  ["(state = 'ACTIVE' OR (state = 'NEW' AND NEW.role = 'OWNER'))", "state <> 'DELETING'", IN_USE],
+  ["(state = 'ACTIVE' OR (state = 'NEW' AND NEW.role = 'OWNER'))", '1', CLOSED],
+  ['(group_id = NEW.group_id AND account_id = NEW.account_id) OR ref = NEW.ref', 'ref = NEW.ref', NO_PLACE],
+  ['(group_id = NEW.group_id AND account_id = NEW.account_id) OR ref = NEW.ref', 'group_id = NEW.group_id AND account_id = NEW.account_id', NO_PLACE],
+  ["SELECT RAISE(ABORT, 'MEMBER_FIXED');", 'SELECT 1;', NO_PLACE],
+  [`WHEN OLD.role = 'OWNER' AND EXISTS (SELECT 1 FROM groups WHERE id = OLD.group_id AND state = 'ACTIVE')\n  AND ${ANOTHER_OWNER}`, 'WHEN 0', OWNED],
+  ["EXISTS (SELECT 1 FROM groups WHERE id = OLD.group_id AND state = 'ACTIVE')", '1', CLOSED],
+  [`WHEN OLD.role = 'OWNER' AND NEW.role <> 'OWNER'\n  AND ${ANOTHER_OWNER}`, 'WHEN 0', OWNED],
+  ["WHEN NOT EXISTS (SELECT 1 FROM groups WHERE id = NEW.group_id AND state = 'ACTIVE') BEGIN", 'WHEN 0 BEGIN', IN_USE],
+  ['DELETE FROM group_members WHERE account_id = NEW.id;', 'SELECT 1;', LEAVES],
+  ["NEW.kind = 'ADD' AND NOT EXISTS (", 'NOT EXISTS (', 'who has left counts no more'],
+  ["group_members.group_id = NEW.group_id AND account_id = NEW.account_id AND state = 'ACTIVE'", "account_id = NEW.account_id AND state = 'ACTIVE'", COUNTED],
+  ["group_members.group_id = NEW.group_id AND account_id = NEW.account_id AND state = 'ACTIVE'", "group_members.group_id = NEW.group_id AND state = 'ACTIVE'", COUNTED],
+  ["account_id = NEW.account_id AND state = 'ACTIVE'", 'account_id = NEW.account_id', IN_USE],
+  ['CREATE TRIGGER ledger_group_count AFTER INSERT', 'CREATE TRIGGER ledger_group_count BEFORE INSERT', 'a repeat of a stored count'],
+  ["SELECT RAISE(ABORT, 'GROUP_COUNTER_MISSING') WHERE NOT EXISTS (SELECT 1 FROM group_counters WHERE group_id = NEW.group_id);", '', COUNTED],
+  ["SELECT RAISE(ABORT, 'GROUP_COUNTER_MISSING') WHERE NOT EXISTS (SELECT 1 FROM group_counters WHERE group_id = OLD.group_id);", '', 'a row can’t leave a group'],
+  ['total_units = total_units + NEW.units,', '', COUNTED],
+  ['total_units = total_units + NEW.units', 'total_units = total_units + max(NEW.units, 0)', COUNTED],
+  ["CASE WHEN NEW.kind = 'ADD' THEN max(coalesce(last_accepted_at, NEW.accepted_at), NEW.accepted_at) ELSE last_accepted_at END\n    WHERE group_id = NEW.group_id;", 'last_accepted_at\n    WHERE group_id = NEW.group_id;', COUNTED],
+  ["ELSE last_accepted_at END\n    WHERE group_id = NEW.group_id;", 'ELSE last_accepted_at END;', COUNTED],
+  ['folded_units = folded_units + OLD.units WHERE group_id = OLD.group_id', 'folded_units = folded_units', LEAVES],
+  ['folded_units = folded_units + OLD.units WHERE group_id = OLD.group_id', 'folded_units = folded_units + OLD.units', LEAVES],
+];
+
 function cut(text, from, replacement = '') {
   const parts = text.split(from);
   assert.equal(parts.length, 2, `expected exactly one: ${from}`);
@@ -149,7 +220,7 @@ function failingTests(t, file, index, sql) {
   });
 }
 
-const [tables, triggers, opaque, corrections] = MIGRATIONS.map((m) => m.sql);
+const [tables, triggers, opaque, corrections, , , , , groups] = MIGRATIONS.map((m) => m.sql);
 const mutants = [
   ...CONSTRAINTS.map(([table, text, expected]) => [`${table}: ${text.trim()}`, './schema.test.mjs', 0, expected,
     () => change(tables, `CREATE TABLE ${table} (`, ' STRICT;', (sql) => cut(sql, text))]),
@@ -163,6 +234,8 @@ const mutants = [
     () => cut(opaque, text, replacement)]),
   ...CORRECTIONS.map(([text, replacement, expected]) => [`correction ${text}`, './corrections.test.mjs', 3, expected,
     () => cut(corrections, text, replacement)]),
+  ...GROUPS.map(([text, replacement, expected]) => [`groups ${text}`, './groups.test.mjs', 8, expected,
+    () => cut(groups, text, replacement)]),
 ];
 
 test('each protection has a test that fails without it', { concurrency: 4 }, async (t) => {
@@ -173,5 +246,5 @@ test('each protection has a test that fails without it', { concurrency: 4 }, asy
 });
 
 test('the unchanged migrations pass every file, so a failure above means the removal was noticed', async (t) => {
-  for (const file of ['./schema.test.mjs', './triggers.test.mjs', './opaque-id.test.mjs', './corrections.test.mjs']) assert.deepEqual(await failingTests(t, file, 0, tables), []);
+  for (const file of ['./schema.test.mjs', './triggers.test.mjs', './opaque-id.test.mjs', './corrections.test.mjs', './groups.test.mjs']) assert.deepEqual(await failingTests(t, file, 0, tables), []);
 });
