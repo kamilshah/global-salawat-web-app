@@ -147,6 +147,15 @@ test('an account that is being deleted is told that, and not that it is in no gr
   assert.deepEqual([said(await q.send(q.submission(4, id))), ledger()], [[409, 'ACCOUNT_DELETING'], []]);
 });
 
+test('a refused count is counted once for the limit, so that the last one allowed is told the reason too', async (t) => {
+  let left = Infinity;
+  const { everybody: [, q], id } = await group(t, 2, { limits: { signIn: async () => true, account: async () => { left -= 1; return left >= 0; } } });
+  await q.post('leave', { group: id });
+  left = 1;
+  assert.deepEqual(said(await q.send(q.submission(4, id))), [403, 'GROUP_MEMBERSHIP_INVALID']);
+  assert.equal(left, 0);
+});
+
 test('a count at the moment of a removal is stored whole or refused whole', async (t) => {
   const { everybody: [p, q], id, refOf, between, ledger, all } = await group(t, 2);
   const op = q.submission(4, id);

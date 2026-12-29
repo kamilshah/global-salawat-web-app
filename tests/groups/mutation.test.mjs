@@ -76,7 +76,8 @@ const GROUPS = [
   ]],
   ['counting', 'src/submissions/handler.mjs', [
     ['stored is said first', 'if (winner) return winner;', "if (refused === 'LEDGER_LIVE_DUPLICATE' && winner) return winner;", NEVER],
-    ['a deleted account is said first', 'await signedIn(db, principal, request); // an', '// an', 'an account that is being deleted is told'],
+    ['a deleted account is said first', 'await signedIn(db, async () => ({ accountId }), request); // an', '// an', 'an account that is being deleted is told'],
+    ['counted once for the limit', 'async () => ({ accountId })', 'principal', 'a refused count is counted once'],
     ['the group is stored', 'op.opId, units, source, groupId, now', 'op.opId, units, source, null, now', ONCE],
     ['refused is refused', '/LEDGER_LIVE_DUPLICATE|GROUP_MEMBERSHIP_INVALID/', '/LEDGER_LIVE_DUPLICATE/', 'a count for a group that the person'],
   ]],

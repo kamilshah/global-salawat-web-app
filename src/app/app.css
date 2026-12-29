@@ -14,18 +14,19 @@ a{color:var(--accent)}
 .brand{display:flex;align-items:center;justify-content:center;gap:.5rem;padding:.25rem 1rem;background:var(--card);border-bottom:2px solid var(--gold)}
 .brand img{border-radius:6px}
 .brand span{font:700 1.15rem/1.2 Georgia,"Times New Roman",serif;letter-spacing:.02em;color:var(--accent)}
-main{max-width:34rem;margin:0 auto;padding:1rem 1rem 7rem}
-button,.button{font:inherit;min-height:48px;min-width:48px;padding:.6rem 1.1rem;border-radius:12px;border:1px solid var(--edge);background:var(--card);color:var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;text-align:center}
+/* The space at the sides doesn't grow with large text on a narrow screen: the words need it. */
+main{max-width:34rem;margin:0 auto;padding:1rem min(1rem,5vw) 7rem}
+button,.button{font:inherit;min-height:48px;min-width:48px;padding:.6rem min(1.1rem,5.5vw);border-radius:12px;border:1px solid var(--edge);background:var(--card);color:var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;text-align:center}
 .primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
 .danger{color:var(--bad);border-color:var(--bad)}
-.card{background:var(--card);border:1px solid var(--line);border-top:3px solid var(--gold);border-radius:16px;padding:1rem;margin:.75rem 0}
+.card{background:var(--card);border:1px solid var(--line);border-top:3px solid var(--gold);border-radius:16px;padding:1rem min(1rem,5vw);margin:.75rem 0}
 .shared{min-height:8rem} /* so that the button under it does not move when the number arrives */
 .big{font-size:2.5rem;font-weight:650;line-height:1.1;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .muted{color:var(--muted);font-size:.9rem}
 button[aria-disabled=true]{opacity:.55;cursor:not-allowed}
 .wide{width:100%}
 .row{display:flex;gap:.6rem;flex-wrap:wrap;margin:.75rem 0 0}
-.note{background:var(--soft);border-radius:12px;padding:.75rem 1rem;margin:.75rem 0}
+.note{background:var(--soft);border-radius:12px;padding:.75rem min(1rem,5vw);margin:.75rem 0}
 .note a{color:inherit;display:inline-flex;align-items:center;min-height:44px}
 .warn{background:var(--warn-bg);color:var(--warn)}
 .bad{background:var(--bad-bg);color:var(--bad)}
@@ -37,6 +38,7 @@ button[aria-disabled=true]{opacity:.55;cursor:not-allowed}
 .item span{text-decoration:underline}
 .entry>span,label.check span,bdi{min-width:0;overflow-wrap:anywhere}
 .units{font-size:1.4rem;margin-right:.4rem}
+.link{overflow-wrap:anywhere;user-select:all;border:1px solid var(--edge);border-radius:12px;padding:.6rem .75rem}
 .back{display:inline-flex;align-items:center;min-height:48px}
 .counter{display:flex;justify-content:center;margin:.75rem 0 1.25rem}
 .tap{width:max(10rem,min(17rem,70vw,21vh));aspect-ratio:1;border-radius:50%;font-size:1.25rem;box-shadow:0 0 0 4px var(--gold),0 0 0 12px var(--soft);touch-action:manipulation;user-select:none}
@@ -51,7 +53,7 @@ label.check{display:flex;gap:.75rem;align-items:flex-start;font-weight:400;min-h
 label.check input{width:1.75rem;min-height:1.75rem;height:1.75rem;margin:0;flex:none;accent-color:var(--accent)}
 .tag{display:inline-block;border:1px solid currentColor;border-radius:6px;padding:0 .35rem;font-size:.8rem}
 .placeholder{border:2px dashed var(--edge);border-radius:12px;padding:1rem;text-align:center;color:var(--muted);margin:.75rem 0}
-dialog{border:1px solid var(--edge);border-radius:16px;background:var(--card);color:var(--ink);width:min(30rem,94vw);max-height:88vh;padding:1.25rem}
+dialog{border:1px solid var(--edge);border-radius:16px;background:var(--card);color:var(--ink);width:min(30rem,94vw);max-height:88vh;padding:1.25rem min(1.25rem,6vw)}
 dialog::backdrop{background:rgba(0,0,0,.55)}
 @media (prefers-reduced-motion:reduce){.tap:active{transform:none}}
 /* The artwork keeps its own cream background in light and dark. It and the button under it share one width. */

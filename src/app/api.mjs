@@ -75,6 +75,24 @@ export async function readGroups(account) {
   return groups.map((g) => ({ id: g.group, name: g.name, owner: g.owner === true, onlyOwner: g.only_owner === true, mayInvite: g.may_invite === true, total: g.total_units })).sort((a, b) => order.compare(a.name, b.name));
 }
 
+/**
+ * One group, as its members see it, or null if the person is not in it or it has gone: { name, owner, onlyOwner, mayInvite, total, members,
+ * month, lines }. members, A to Z: [{ ref, name, you, owner, mayInvite }]; lines, newest first: [{ date, ref, units }], ref null for all who left.
+ */
+export async function readGroup(account, id) {
+  const response = await get('/v1/group', { ...naming(account), 'x-group': id });
+  const g = await response.json();
+  if (response.status === 404 && g.code === 'GROUP_NOT_FOUND') return null;
+  const right = response.ok && typeof g.name === 'string' && isCount(g.total_units) && DATE.test(`${g.month}-01`)
+    && g.members.every((m) => typeof m.member === 'string' && typeof m.name === 'string') && g.contributions.every((l) => DATE.test(l.date) && isCount(l.units));
+  if (!right) throw new Error('not a group');
+  return {
+    name: g.name, owner: g.owner === true, onlyOwner: g.only_owner === true, mayInvite: g.may_invite === true, total: g.total_units, month: g.month,
+    members: g.members.map((m) => ({ ref: m.member, name: m.name, you: m.you === true, owner: m.owner === true, mayInvite: m.may_invite === true })),
+    lines: g.contributions.map((l) => ({ date: l.date, ref: l.member, units: l.units })),
+  };
+}
+
 /** One change of a group (src/groups/handler.mjs): the answer with done: true, or { code } if the server refused for good. Anything else throws. */
 export async function changeGroup(account, what, body) {
   const response = await post(`/v1/groups/${what}`, body, naming(account));

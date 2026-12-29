@@ -11,6 +11,7 @@ import { SignedOut } from './SignedOut.jsx';
 import { dayName } from './days.mjs';
 import { clearDevice, keepLast, lastAccount } from './device.mjs';
 import { NameForm } from './Name.jsx';
+import { Group, ManageGroup } from './Group.jsx';
 import { CreateGroup, Groups, JoinGroup } from './Groups.jsx';
 import { dropInvitation, invitationWaited } from './invitation.mjs';
 import { useCorrections } from './useCorrections.mjs';
@@ -26,6 +27,9 @@ const SCREENS = {
   account: { title: 'Account', Screen: Account },
   create: { title: 'Create a group', Screen: CreateGroup, under: 'groups' },
   join: { title: 'Join a group', Screen: JoinGroup, under: 'groups' },
+  group: { title: 'Group', Screen: Group, under: 'groups' }, // #group.<id>; its name is in no title, which the browser keeps in its history
+  manage: { title: 'Manage group', Screen: ManageGroup, under: 'groups' },
+  invite: { title: 'Invite', Screen: ManageGroup, under: 'groups' },
   delete: { title: 'Delete account', Screen: DeleteAccount, under: 'account' }, // under: no place of its own in the navigation
 };
 /** The days are under History: they have a date in their address and no place of their own in the navigation. */
@@ -128,7 +132,7 @@ const NameFirst = ({ person, totals, onNamed }) => (
 
 function SignedIn({ person, note, onSignOut, onDelete, onNamed, onEnded }) {
   const { screen, heading } = useScreen(SCREENS, titleOf);
-  const { name, date } = screen;
+  const { name, date, why } = screen;
   const totals = useTotals(person);
   const device = useCounter(person, totals.read);
   const corrections = useCorrections(person.account, totals.read);
@@ -156,7 +160,7 @@ function SignedIn({ person, note, onSignOut, onDelete, onNamed, onEnded }) {
         {signedOut && <Problem><strong>You are signed out here.</strong> What you count is kept on this device until you sign in again. <a href="/v1/sign-in">Sign in again</a></Problem>}
         {note && name === 'home' && <p className="note warn" role="status">{note}</p>}
         {name !== 'history' && corrections.answers.some((a) => a.outcome === 'refused') && <p className="note bad" role="alert"><strong>A correction was not saved.</strong> <a href="#history">See why</a></p>}
-        <Screen key={date} date={date} person={person} totals={totals} device={device} corrections={corrections} onSignOut={onSignOut} onDelete={onDelete} onNamed={onNamed} />
+        <Screen key={date ?? why} date={date} id={why} person={person} totals={totals} device={device} corrections={corrections} onSignOut={onSignOut} onDelete={onDelete} onNamed={onNamed} />
       </main>
     </div>
   );

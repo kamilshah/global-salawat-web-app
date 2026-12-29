@@ -1,0 +1,203 @@
+import { useCallback, useState } from 'react';
+import { changeGroup, readGroup } from './api.mjs';
+import { Ask, Button, Problem, focusHeading, number, takeAway } from './controls.jsx';
+import { dateIn, dayName, monthName, timeIn } from './days.mjs';
+import { Draft, Name, useAsk } from './Groups.jsx';
+import { useFresh } from './useGroups.mjs';
+
+const AGAIN = 'The app couldn’t be reached. Please try again.';
+/** A word of the app itself, which must not look like a name. */
+const Tag = ({ children }) => <> <span className="tag">{children}</span></>;
+const Tags = ({ of }) => <>{of.you && <Tag>you</Tag>}{of.owner ? <Tag>owner</Tag> : of.mayInvite && <Tag>can invite</Tag>}</>;
+const SeeGroups = () => <a className="button primary" href="#groups">See your groups</a>;
+
+/** Reads the group for a screen. other: what to show in place of the group while it can't be shown. */
+function useGroup(person, id, totals) {
+  const read = useFresh(useCallback(() => readGroup(person.account, id ?? ''), [person.account, id]), totals.read);
+  const other = read.state === 'loading' ? <p>Loading this group…</p>
+    : read.state === 'failed' ? <><p role="alert">This group can’t be loaded. Nothing has been lost.</p><Button onClick={() => { focusHeading(); read.readAgain(); }}>Try again</Button></>
+      : !read.data ? <><p role="status">You’re not in this group, or it has gone.</p><SeeGroups /></> : null;
+  return { group: read.data, other, refresh: read.refresh };
+}
+
+export function Group({ person, totals, id }) {
+  const { group, other, refresh } = useGroup(person, id, totals);
+  const [leaving, setLeaving] = useState(false);
+  const [told, run] = useAsk();
+  const leave = () => {
+    takeAway(() => setLeaving(false));
+    run(async () => {
+      const answer = await changeGroup(person.account, 'leave', { group: id }).catch(() => null);
+      if (answer?.done) return { done: group.name };
+      await refresh(); // it may have been done before, or the group may have gone
+      return answer?.code === 'GROUP_NEEDS_OWNER' ? { problem: 'You haven’t left, as the group would have no owner.' } : answer ? {} : { problem: AGAIN };
+    });
+  };
+  if (told.done) return <><p className="note" role="status">You have left <strong><Name>{told.done}</Name></strong>.</p><SeeGroups /></>;
+  if (other) return other;
+  const nameOf = new Map(group.members.map((m) => [m.ref, m]));
+  return (
+    <>
+      <p><a className="back" href="#groups">Back to Groups</a></p>
+      {told.problem && <Problem>{told.problem}</Problem>}
+      <section className="card">
+        <h2><Name>{group.name}</Name></h2>
+        <p className="muted">Group total</p>
+        <p className="big">{number(group.total)}</p>
+        <p className="muted">Contributions to this group only. It also holds earlier months, and those of deleted accounts, which are not listed below.</p>
+      </section>
+      <p className="note">Members see each other’s display names and contributions to this group (number and date). They don’t see lifetime totals or other groups. Nothing about one person is public. <Draft /></p>
+      <section className="card">
+        <h2>This month’s contributions</h2>
+        <p className="muted">{monthName(`${group.month}-01`)}, newest first</p>
+        {group.lines.length ? (
+          <ul className="list">
+            {group.lines.map(({ date, ref, units }) => (
+              <li key={`${date} ${ref}`} className="entry">
+                <span>{ref === null ? <span className="tag">Former member</span> : <><Name>{nameOf.get(ref)?.name}</Name>{nameOf.get(ref)?.you && <Tag>you</Tag>}</>}<br /><span className="muted">{dayName(date)}</span></span>
+                <strong className="units">{number(units)}</strong>
+              </li>
+            ))}
+          </ul>
+        ) : <p>None yet this month.</p>}
+      </section>
+      <section className="card">
+        <h2>Members</h2>
+        <ul className="list">{group.members.map((m) => <li key={m.ref} className="entry"><span><Name>{m.name}</Name><Tags of={m} /></span></li>)}</ul>
+      </section>
+      {group.onlyOwner && <p className="muted">You are the only owner. Before you can leave, make another member an owner, or delete the group.</p>}
+      <div className="row">
+        {group.mayInvite && <a className="button" href={`#${group.owner ? 'manage' : 'invite'}.${id}`}>{group.owner ? 'Manage group' : 'Invite'}</a>}
+        {!group.onlyOwner && <Button className="danger" once onClick={() => setLeaving(true)}>Leave group</Button>}
+      </div>
+      {leaving && (
+        <Ask title={<>Leave <Name>{group.name}</Name>?</>} yes="Leave" no="Stay" onYes={leave} onNo={() => setLeaving(false)}>
+          <p>What you counted stays in your own total and in the group’s, listed under “Former member”. To come back you need a new invitation.</p>
+        </Ask>
+      )}
+    </>
+  );
+}
+
+/** Inviting, for all who may, and what only owners can do. */
+export function ManageGroup({ person, totals, id }) {
+  const { group, other, refresh } = useGroup(person, id, totals);
+  const [told, run] = useAsk();
+  const [asking, setAsking] = useState(null); // { about: 'member' | 'remove' | 'links', member }
+  const [link, setLink] = useState(null); // only here, so that it is gone with the screen
+
+  /** One change. words: what to tell once it is done. */
+  const change = (what, body, words) => {
+    takeAway(() => setAsking(null));
+    return run(async () => {
+      const answer = await changeGroup(person.account, what, { group: id, ...body }).catch(() => null);
+      if (answer?.done && what === 'delete') return { done: group.name };
+      if (answer?.done && ['remove', 'withdraw'].includes(what)) setLink(null);
+      await refresh();
+      if (answer?.done) return { note: words };
+      if (answer?.code === 'NOT_ALLOWED') return { problem: 'You are not an owner any more, so nothing was changed.' };
+      if (answer?.code === 'NOT_FOUND') return { problem: <><Name>{asking.member.name}</Name> has left the group.</> };
+      return answer ? {} : { problem: AGAIN };
+    });
+  };
+  if (told.done) return <><p className="note" role="status"><strong><Name>{told.done}</Name></strong> is deleted. What was counted stays in everybody’s own total and in the shared one.</p><SeeGroups /></>;
+  if (other) return other;
+  const member = asking?.member;
+  const name = member && <Name>{member.name}</Name>;
+  const set = (owner, mayInvite, words) => () => change('member', { member: member.ref, owner, may_invite: mayInvite }, <>{name} {words}</>);
+  return (
+    <>
+      <p><a className="back" href={`#group.${id}`}>Back to the group</a></p>
+      <p><strong><Name>{group.name}</Name></strong></p>
+      {told.problem && <Problem>{told.problem}</Problem>}
+      <div role="status">{told.note && <p className="note">{told.note}</p>}</div>
+      {group.mayInvite ? <Invite person={person} id={id} link={link} onLink={setLink} refresh={refresh} onWithdraw={group.owner ? () => setAsking({ about: 'links' }) : null} /> : <p>Only owners, and members they allow, can invite.</p>}
+      {group.owner && (
+        <>
+          <section className="card">
+            <h2>Members</h2>
+            <ul className="list">
+              {group.members.filter((m) => !m.you).map((m) => (
+                <li key={m.ref} className="entry"><span><Name>{m.name}</Name><Tags of={m} /></span><Button aria-label={`Options for ${m.name}`} onClick={() => setAsking({ about: 'member', member: m })}>Options</Button></li>
+              ))}
+            </ul>
+            <p className="muted">Owners can’t change or delete anyone’s contributions.</p>
+          </section>
+          <DeleteGroup onDelete={() => change('delete', { agreed: true })} />
+        </>
+      )}
+      {asking?.about === 'links' && (
+        <Ask title="Withdraw all links?" yes="Withdraw them" no="Keep them" onYes={() => change('withdraw', {}, 'No link works any more. You can make a new one.')} onNo={() => setAsking(null)}>
+          <p>Nobody can join with the links that were given out, by you or anybody else. Members stay in the group.</p>
+        </Ask>
+      )}
+      {asking?.about === 'member' && (
+        <Ask key="member" title={name} no="Cancel" onNo={() => setAsking(null)}
+          {...(member.owner ? { yes: 'Stop them being an owner', onYes: set(false, false, 'is not an owner any more.') } : { yes: 'Make an owner', onYes: set(true, member.mayInvite, 'is an owner now.') })}
+          more={{
+            ...(!member.owner && (member.mayInvite ? { 'Stop them inviting': set(false, false, 'can’t invite any more.') } : { 'Let them invite': set(false, true, 'can invite now.') })),
+            'Remove from the group': () => setAsking({ about: 'remove', member }),
+          }}>
+          <p>An owner can do all that you can: also remove you, stop you being an owner, and delete the group.</p>
+          {member.mayInvite && <p>Links they have already given keep working until you withdraw all links.</p>}
+        </Ask>
+      )}
+      {asking?.about === 'remove' && (
+        <Ask key="remove" title={<>Remove {name}?</>} yes="Remove" no="Keep them in" onYes={() => change('remove', { member: member.ref }, <>{name} is not in the group any more. All invitation links have ended.</>)} onNo={() => setAsking(null)}>
+          <p>What they counted stays in the group’s total, listed under “Former member”. All invitation links end, so that they can’t come straight back. A new link would let them in again.</p>
+        </Ask>
+      )}
+    </>
+  );
+}
+
+const DAYS = { 1: '1 day', 7: '7 days', 30: '30 days' };
+
+/** link: { url, until }, the last one made on this screen, or null. */
+function Invite({ person, id, link, onLink, refresh, onWithdraw }) {
+  const [days, setDays] = useState('7');
+  const [copied, setCopied] = useState('');
+  const [told, run] = useAsk();
+  const make = () => run(async () => {
+    setCopied('');
+    const answer = await changeGroup(person.account, 'invite', { group: id, days: Number(days) }).catch(() => null);
+    if (answer?.done && answer.token) { onLink({ url: `${location.origin}/#join.${answer.token}`, until: Date.parse(answer.ends_at) }); return {}; }
+    if (answer?.code === 'GROUP_LIMIT') return { problem: 'There are too many working links. Wait until one ends, or an owner can withdraw all of them.' };
+    if (!answer) return { problem: AGAIN };
+    await refresh();
+    return {};
+  });
+  const copy = () => navigator.clipboard.writeText(link.url).then(() => setCopied('Copied.'));
+  return (
+    <section className="card">
+      <h2>Invitation link</h2>
+      <label htmlFor="days">It works for</label>
+      <select id="days" value={days} onChange={(event) => setDays(event.target.value)}>{Object.entries(DAYS).map(([n, words]) => <option key={n} value={n}>{words}</option>)}</select>
+      <div className="row"><Button className="primary" once onClick={make}>Make an invitation link</Button>{onWithdraw && <Button once onClick={onWithdraw}>Withdraw all links</Button>}</div>
+      {told.problem && <p className="error" role="alert">{told.problem}</p>}
+      <div role="status">{link && <p>Your link is ready. It works until {dayName(dateIn(person.zone)(link.until))} at {timeIn(person.zone)(link.until)}. It is shown only now.</p>}</div>
+      {link && (
+        <>
+          <p className="link">{link.url}</p>
+          <Button once onClick={() => Promise.resolve().then(copy).catch(() => setCopied('The app couldn’t copy it. Select the link and copy it yourself.'))}>Copy link</Button>
+          <p role="status">{copied}</p>
+        </>
+      )}
+      <p className="muted">Anyone who has it and signs in can join, until it ends or is withdrawn.</p>
+    </section>
+  );
+}
+
+function DeleteGroup({ onDelete }) {
+  const [sure, setSure] = useState(false);
+  const [wrong, setWrong] = useState(false);
+  return (
+    <section className="card">
+      <h2>Delete group</h2>
+      <p>The group, its total and its list go for everybody. Members keep their own totals, and the shared total doesn’t change.</p>
+      <label className="check"><input type="checkbox" checked={sure} onChange={(event) => { setSure(event.target.checked); setWrong(false); }} {...(wrong && { 'aria-invalid': true, 'aria-describedby': 'delete-wrong' })} /><span>I understand that this can’t be undone.</span></label>
+      {wrong && <p id="delete-wrong" className="error" role="alert">Tick the box if you want to delete the group.</p>}
+      <div className="row"><Button className="danger" once onClick={() => (sure ? onDelete() : setWrong(true))}>Delete group</Button></div>
+    </section>
+  );
+}

@@ -32,8 +32,8 @@ export function DeleteAccount({ person, totals, device, corrections, onDelete })
       {owned.length > 0 && (
         <div className="note warn">
           <strong>You are the only owner of {owned.length > 1 ? 'these groups' : 'a group'}:</strong>
-          <ul>{owned.map((g) => <li key={g.id}><Name>{g.name}</Name></li>)}</ul>
-          <p>Before you can delete your account, make another member an owner, or delete the group. <a href="#groups">See your groups</a></p>
+          <ul>{owned.map((g) => <li key={g.id}><a href={`#manage.${g.id}`}><Name>{g.name}</Name></a></li>)}</ul>
+          <p>Before you can delete your account, make another member an owner, or delete the group.</p>
         </div>
       )}
       <label className="check"><input type="checkbox" checked={sure} onChange={(event) => setSure(event.target.checked)} {...(wrong && !sure && { 'aria-invalid': true, 'aria-describedby': 'delete-wrong' })} /><span>I understand that this can’t be undone.</span></label>
