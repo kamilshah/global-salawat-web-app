@@ -1,6 +1,7 @@
 // Private groups: making one, inviting, joining, leaving and deleting (#134). What must never happen is refused by the database itself:
 // migrations/0009_groups.sql and 0010. The group and the link are in the body, never in an address, as addresses end up in logs.
 import { cleanName } from '../signin/display-name.mjs';
+import { cleanAbout } from './about.mjs';
 import { hashToken, newToken } from '../signin/cookies.mjs';
 import { respond, signedIn, zoneHistory } from '../submissions/accept.mjs';
 import { SubmissionError } from '../submissions/errors.mjs';
@@ -10,13 +11,13 @@ import { localDate, zoneIn } from '../submissions/time.mjs';
 const DAY = 86_400_000;
 const LINK_DAYS = [1, 7, 30]; // GR-3
 const KEY = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-const NUMBERS = ['MAX_GROUPS', 'MAX_MEMBERS', 'MAX_LINKS', 'MAX_BODY_BYTES'];
+const NUMBERS = ['MAX_GROUPS', 'MAX_MEMBERS', 'MAX_LINKS', 'MAX_BODY_BYTES', 'MAX_TEXT_BODY_BYTES'];
 
-const MEMBERSHIP = `SELECT g.id, g.name, m.role, m.may_invite FROM group_members m JOIN groups g ON g.id = m.group_id
+const MEMBERSHIP = `SELECT g.id, g.name, g.about, m.role, m.may_invite FROM group_members m JOIN groups g ON g.id = m.group_id
   WHERE m.group_id = ? AND m.account_id = ? AND g.state = 'ACTIVE'`;
-const BY_LINK = `SELECT g.id, g.name, EXISTS (SELECT 1 FROM group_members WHERE group_id = g.id AND account_id = ?) AS member
+const BY_LINK = `SELECT g.id, g.name, g.about, EXISTS (SELECT 1 FROM group_members WHERE group_id = g.id AND account_id = ?) AS member
   FROM group_invitations i JOIN groups g ON g.id = i.group_id WHERE i.token_hash = ? AND i.ends_at > ? AND g.state = 'ACTIVE'`;
-const MINE = `SELECT g.id, g.name, m.role, m.may_invite, c.total_units,
+const MINE = `SELECT g.id, g.name, g.about, m.role, m.may_invite, c.total_units,
     NOT EXISTS (SELECT 1 FROM group_members o WHERE o.group_id = g.id AND o.role = 'OWNER' AND o.account_id <> m.account_id) AS alone
   FROM group_members m JOIN groups g ON g.id = m.group_id JOIN group_counters c ON c.group_id = g.id
   WHERE m.account_id = ? AND g.state = 'ACTIVE' ORDER BY g.id`;
@@ -38,6 +39,8 @@ const newRef = () => crypto.randomUUID().replaceAll('-', '');
 const idOf = async (accountId, key) => (await hashToken(`group of ${accountId} ${key}`)).slice(0, 32);
 
 const rights = ({ role, may_invite: mayInvite }) => ({ owner: role === 'OWNER', may_invite: role === 'OWNER' || Boolean(mayInvite) });
+/** What the group is for, if anybody has said. */
+const words = ({ about }) => (about ? { about } : {});
 /** What a member is told of the group itself. */
 const told = (g) => ({ group: g.id, name: g.name, ...rights(g), only_owner: g.role === 'OWNER' && Boolean(g.alone), total_units: g.total_units });
 
@@ -50,41 +53,45 @@ function check(settings = {}) {
 
 /** db, clock, log: as for createSubmissionHandler. deletion: from createDeletion. principal: for reading; changer: for a change, within the limit. Gives { reads, changes, clean }. */
 export function createGroups({ db, deletion, clock, log, principal, changer, settings }) {
-  const { MAX_GROUPS, MAX_MEMBERS, MAX_LINKS, WORDS_VERSION, MAX_BODY_BYTES } = check(settings);
+  const { MAX_GROUPS, MAX_MEMBERS, MAX_LINKS, WORDS_VERSION, MAX_BODY_BYTES, MAX_TEXT_BODY_BYTES } = check(settings);
   const removeEnded = (now) => ['DELETE FROM group_invitations WHERE ends_at <= ?', now];
   const membership = async (group, accountId) => (await db.all(MEMBERSHIP, group, accountId))[0];
 
-  /** The body has exactly these fields: { name: whether a value is right }. */
-  async function readBody(request, fields) {
-    const text = await readText(request, MAX_BODY_BYTES);
+  /** The body has exactly these fields: { name: whether a value is right }, and may have those of optional. */
+  async function readBody(request, fields, optional = {}, size = MAX_BODY_BYTES) {
+    const text = await readText(request, size);
     let body = null;
     try { body = JSON.parse(text); } catch { /* it is not right, below */ }
-    need(body && Object.keys(body).length === Object.keys(fields).length && Object.entries(fields).every(([name, right]) => right(body[name])));
+    const all = { ...fields, ...optional };
+    need(body && Object.keys(body).every((name) => Object.hasOwn(all, name)) && Object.entries(fields).every(([name, right]) => right(body[name]))
+      && Object.entries(optional).every(([name, right]) => !Object.hasOwn(body, name) || right(body[name])));
     return body;
   }
   const isText = (value) => typeof value === 'string';
   const ticked = (value) => value === true;
 
-  const change = (event, fields, work) => respond(event, log, async (request) => {
+  const change = (event, fields, work, ...rest) => respond(event, log, async (request) => {
     const { id } = await signedIn(db, changer, request);
-    return work(id, await readBody(request, fields));
+    return work(id, await readBody(request, fields, ...rest));
   });
   /** For what a member asks about their group. Whoever is not in it can't tell whether there is such a group. */
-  const inGroup = (event, fields, work) => change(event, { group: isText, ...fields }, async (id, body) => {
+  const inGroup = (event, fields, work, ...rest) => change(event, { group: isText, ...fields }, async (id, body) => {
     const member = await membership(body.group, id);
     need(member, 'GROUP_NOT_FOUND');
     return work(id, body, member);
-  });
+  }, ...rest);
+  const isAbout = (value) => cleanAbout(value).text !== undefined;
   /** Nobody is in a group without a name, which the database also refuses. */
   const needName = async (id) => need((await db.all('SELECT 1 FROM accounts WHERE id = ? AND display_name IS NOT NULL', id)).length);
 
-  const create = change('group-create', { key: (key) => isText(key) && KEY.test(key), name: cleanName, agreed: ticked }, async (id, { key, name }) => {
+  // A group that is there from an earlier try keeps what it has: the answer says what that is.
+  const create = change('group-create', { key: (key) => isText(key) && KEY.test(key), name: cleanName, agreed: ticked }, async (id, { key, name, about = '' }) => {
     await needName(id);
     const group = await idOf(id, key);
     const today = utcDay(clock());
     try {
       await db.batch([
-        [`INSERT INTO groups (id, name, created_day) SELECT ?, ?, ? WHERE ${ROOM_FOR_ONE_MORE}`, group, cleanName(name), today, id, MAX_GROUPS],
+        [`INSERT INTO groups (id, name, about, created_day) SELECT ?, ?, ?, ? WHERE ${ROOM_FOR_ONE_MORE}`, group, cleanName(name), cleanAbout(about).text, today, id, MAX_GROUPS],
         [`INSERT INTO group_members (group_id, account_id, ref, role, may_invite, joined_day, words_version)
           SELECT id, ?, ?, 'OWNER', 1, ?, ? FROM groups WHERE id = ? AND state = 'NEW'`, id, newRef(), today, WORDS_VERSION, group],
         ["UPDATE groups SET state = 'ACTIVE' WHERE id = ? AND state = 'NEW'", group],
@@ -95,8 +102,8 @@ export function createGroups({ db, deletion, clock, log, principal, changer, set
     }
     const made = await membership(group, id);
     need(made, 'GROUP_LIMIT');
-    return { status: 201, outcome: 'CREATED', body: { group, name: made.name } };
-  });
+    return { status: 201, outcome: 'CREATED', body: { group, name: made.name, ...words(made) } };
+  }, { about: isAbout }, MAX_TEXT_BODY_BYTES);
 
   const needRight = (member) => {
     need(member, 'GROUP_NOT_FOUND');
@@ -124,8 +131,8 @@ export function createGroups({ db, deletion, clock, log, principal, changer, set
   };
 
   const look = change('group-look', { token: isText }, async (id, { token }) => {
-    const { id: group, name, member } = await byLink(id, token);
-    return { status: 200, outcome: 'SEEN', body: { name, ...(member && { group }) } };
+    const { id: group, name, about, member } = await byLink(id, token);
+    return { status: 200, outcome: 'SEEN', body: { name, ...words({ about }), ...(member && { group }) } };
   });
 
   const join = change('group-join', { token: isText, agreed: ticked }, async (id, { token }) => {
@@ -153,10 +160,10 @@ export function createGroups({ db, deletion, clock, log, principal, changer, set
     need(member, 'GROUP_NOT_FOUND');
     need(member.role === 'OWNER', 'NOT_ALLOWED');
   };
-  const byOwner = (event, fields, work) => inGroup(event, fields, async (id, body, member) => {
+  const byOwner = (event, fields, work, size) => inGroup(event, fields, async (id, body, member) => {
     isOwner(member);
     return work(id, body);
-  });
+  }, {}, size);
   const find = async (group, ref) => (await db.all('SELECT account_id, role, may_invite FROM group_members WHERE group_id = ? AND ref = ?', group, ref))[0];
 
   // All links of the group end with it, or whoever is removed could come straight back.
@@ -170,6 +177,16 @@ export function createGroups({ db, deletion, clock, log, principal, changer, set
     if (await find(group, ref)) isOwner(await membership(group, id));
     return { status: 200, outcome: 'REMOVED', body: {} };
   });
+
+  // from: the words that the owner started from, so that what another owner has written since is not overwritten unseen.
+  const setAbout = byOwner('group-about', { about: isAbout, from: isText }, async (id, { group, about, from }) => {
+    const { text } = cleanAbout(about);
+    await db.batch([[`UPDATE groups SET about = ? WHERE id = ? AND state = 'ACTIVE' AND about IS ? AND ${BY_AN_OWNER}`, text, group, from || null, group, id]]);
+    const now = await membership(group, id);
+    isOwner(now);
+    need(now.about === text, 'ABOUT_CHANGED'); // the same words are also right for a try that is sent again
+    return { status: 200, outcome: 'SET', body: {} };
+  }, MAX_TEXT_BODY_BYTES);
 
   const isFlag = (value) => value === null || typeof value === 'boolean';
   const asNumber = (flag) => (flag === null ? null : Number(flag));
@@ -218,6 +235,7 @@ export function createGroups({ db, deletion, clock, log, principal, changer, set
       outcome: 'READ',
       body: {
         ...told(mine),
+        ...words(mine),
         members: sorted.map((m) => ({ member: m.ref, name: m.name, you: m.account_id === id, ...rights(m) })),
         month,
         contributions: lines.filter((l) => l.member === null || known(l)).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : (place.get(a.member) ?? Infinity) - (place.get(b.member) ?? Infinity))),
@@ -232,7 +250,7 @@ export function createGroups({ db, deletion, clock, log, principal, changer, set
 
   return {
     reads: { 'GET /v1/groups': list, 'GET /v1/group': show },
-    changes: { create, invite, look, join, leave, remove, member: setMember, withdraw, delete: deleteGroup },
+    changes: { create, invite, look, join, leave, remove, member: setMember, about: setAbout, withdraw, delete: deleteGroup },
     clean: () => db.batch([removeEnded(clock())]),
   };
 }
