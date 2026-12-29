@@ -1,0 +1,107 @@
+// Public groups on the server (#151): made-up people, made-up words. SQLite here, D1's engine in `npm run test:d1`.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { GROUP_SETTINGS, people, said } from './lib/people.mjs';
+
+const make = (p, name = 'Open circle', more = {}) => p.post('create', { key: crypto.randomUUID(), name, agreed: true, public: true, ...more });
+const list = async (p) => (await p.get('/v1/groups/public')).body.groups;
+const join = (p, group, more = {}) => p.post('join-public', { group, agreed: true, ...more });
+
+test('a public group is listed at once, with its words and its owners, A to Z', async (t) => {
+  const s = await people(t, 2);
+  const [p, q] = s.everybody;
+  const { body: made } = await make(p, 'Zebra circle', { about: 'Made-up words' });
+  assert.equal(made.public, true);
+  const { body: other } = await make(p, 'Apple circle');
+  await p.create('Private circle');
+  const owner = (await p.page(made.group)).members[0].name;
+  assert.deepEqual(await list(q), [
+    { group: other.group, name: 'Apple circle', owners: [owner], member: false },
+    { group: made.group, name: 'Zebra circle', about: 'Made-up words', owners: [owner], member: false },
+  ]);
+  assert.equal((await list(p))[0].member, true);
+});
+
+test('who is not signed in sees no public group', async (t) => {
+  const s = await people(t, 1);
+  await make(s.everybody[0]);
+  const { status, body } = await s.browser().ask('GET /v1/groups/public', { headers: { 'x-account': s.everybody[0].account } });
+  assert.equal(status, 401);
+  assert.ok(!('groups' in body));
+});
+
+test('anybody signed in joins from the list, once, after a tick, and counts for it', async (t) => {
+  const s = await people(t, 2);
+  const [p, q] = s.everybody;
+  const { body: { group } } = await make(p);
+  assert.deepEqual(said(await join(q, group, { agreed: false })), [400, 'VALIDATION_FAILED']);
+  assert.deepEqual((await join(q, group)).body, { group, name: 'Open circle' });
+  assert.equal((await join(q, group)).status, 200);
+  assert.deepEqual(s.all('SELECT words_version FROM group_members WHERE group_id = ?', group), Array(2).fill({ words_version: `${GROUP_SETTINGS.WORDS_VERSION}-public` }));
+  assert.equal(s.all('SELECT * FROM group_members WHERE group_id = ?', group).length, 2);
+  assert.ok(await q.count(5, group));
+});
+
+test('a private, unknown or deleted group can’t be joined that way, and looks like no group', async (t) => {
+  const s = await people(t, 2);
+  const [p, q] = s.everybody;
+  const hidden = await p.create('Private circle');
+  const { body: { group: gone } } = await make(p);
+  await p.post('delete', { group: gone, agreed: true });
+  for (const group of [hidden, gone, 'f'.repeat(32)]) assert.deepEqual(said(await join(q, group)), [404, 'GROUP_NOT_FOUND']);
+  assert.deepEqual(await list(q), []);
+});
+
+test('no link and no right to invite is given in a public group', async (t) => {
+  const s = await people(t, 2);
+  const [p, q] = s.everybody;
+  const { body: { group } } = await make(p);
+  await join(q, group);
+  assert.deepEqual(said(await p.post('invite', { group, days: 7 })), [403, 'NOT_ALLOWED']);
+  const ref = (await p.page(group)).members.find((m) => !m.you).member;
+  assert.deepEqual(said(await p.post('member', { group, member: ref, owner: null, may_invite: true })), [403, 'NOT_ALLOWED']);
+  assert.equal((await p.post('member', { group, member: ref, owner: true, may_invite: null })).status, 200);
+  assert.equal((await p.post('member', { group, member: ref, owner: false, may_invite: null })).status, 200);
+  assert.equal(s.all("SELECT may_invite FROM group_members WHERE ref = ?", ref)[0].may_invite, 0);
+  const told = await p.page(group);
+  assert.deepEqual([told.may_invite, ...told.members.map((m) => m.may_invite)], [false, false, false]);
+  assert.equal((await p.get('/v1/groups')).body.groups[0].may_invite, false);
+});
+
+test('who is not an owner is told of the owners and of their own counts, and of no total', async (t) => {
+  const s = await people(t, 3);
+  const [p, q, r] = s.everybody;
+  const { body: { group } } = await make(p);
+  await join(q, group);
+  await join(r, group);
+  await p.count(7, group);
+  await q.count(5, group);
+  await r.count(3, group);
+  const seen = await q.page(group);
+  assert.deepEqual([seen.public, 'total_units' in seen], [true, false]);
+  assert.deepEqual(seen.members.map((m) => [m.owner, m.you]).sort(), [[false, true], [true, false]]);
+  assert.deepEqual(seen.members.map((m) => 'member' in m).sort(), [false, true], 'only one’s own reference');
+  assert.deepEqual(seen.contributions.map((l) => l.units), [5]);
+  const mine = (await q.get('/v1/groups')).body.groups[0];
+  assert.deepEqual([mine.public, 'total_units' in mine], [true, false]);
+  const owners = await p.page(group);
+  assert.deepEqual([owners.total_units, owners.members.length, owners.contributions.length], [15, 3, 3]);
+});
+
+test('there are only so many public groups and members, and a private one stays as it was', async (t) => {
+  const s = await people(t, GROUP_SETTINGS.MAX_MEMBERS + 1);
+  const [p, ...rest] = s.everybody;
+  const made = [];
+  for (let i = 0; i < GROUP_SETTINGS.MAX_PUBLIC_GROUPS; i += 1) made.push((await make(p, `Circle ${i}`)).body.group);
+  assert.deepEqual(said(await make(rest[0])), [422, 'PUBLIC_GROUPS_FULL']);
+  for (let i = GROUP_SETTINGS.MAX_PUBLIC_GROUPS; i < GROUP_SETTINGS.MAX_GROUPS; i += 1) await p.create(`Private ${i}`);
+  assert.deepEqual(said(await make(p)), [422, 'GROUP_LIMIT'], 'the person’s own limit is said first');
+  const full = made[0];
+  for (const q of rest.slice(0, -1)) assert.equal((await join(q, full)).status, 200);
+  assert.deepEqual(said(await join(rest.at(-1), full)), [422, 'GROUP_LIMIT']);
+  await p.post('delete', { group: full, agreed: true });
+  assert.equal((await make(rest[0])).status, 201);
+  const hidden = await rest[1].create('Private circle');
+  const page = await rest[1].page(hidden);
+  assert.deepEqual(['public' in page, page.total_units], [false, 0]);
+});

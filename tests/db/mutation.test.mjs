@@ -244,7 +244,14 @@ const ABOUT = [
   ["SELECT RAISE(ABORT, 'GROUP_NOT_ACTIVE');", 'SELECT 1;', 'a deletion empties'],
 ];
 
-const [tables, triggers, opaque, corrections, , , , , groups, deleteGroup, about] = MIGRATIONS.map((m) => m.sql);
+// Of 0012: public groups.
+const PUBLIC = [
+  [" CHECK (visibility IN ('PRIVATE', 'PUBLIC'))", '', 'a group is private unless'],
+  ["SELECT RAISE(ABORT, 'GROUP_KIND_FIXED');", 'SELECT 1;', 'a group is private unless'],
+  ...['group_invitations_private', 'group_invitations_stay_private', 'group_members_public', 'group_members_stay_public'].map((name) => [`CREATE TRIGGER ${name} `, null, 'a public group takes no link']),
+];
+
+const [tables, triggers, opaque, corrections, , , , , groups, deleteGroup, about, publicGroups] = MIGRATIONS.map((m) => m.sql);
 const mutants = [
   ...CONSTRAINTS.map(([table, text, expected]) => [`${table}: ${text.trim()}`, './schema.test.mjs', 0, expected,
     () => change(tables, `CREATE TABLE ${table} (`, ' STRICT;', (sql) => cut(sql, text))]),
@@ -264,6 +271,8 @@ const mutants = [
     () => cut(deleteGroup, text, replacement)]),
   ...ABOUT.map(([text, replacement, expected]) => [`what a group is for ${text}`, './about.test.mjs', 10, expected,
     () => cut(about, text, replacement)]),
+  ...PUBLIC.map(([text, replacement, expected]) => [`public groups ${text}`, './public.test.mjs', 11, expected,
+    () => (replacement === null ? change(publicGroups, text.trim(), '\nEND;', () => '') : cut(publicGroups, text, replacement))]),
 ];
 
 test('each protection has a test that fails without it', { concurrency: 4 }, async (t) => {
@@ -274,5 +283,5 @@ test('each protection has a test that fails without it', { concurrency: 4 }, asy
 });
 
 test('the unchanged migrations pass every file, so a failure above means the removal was noticed', async (t) => {
-  for (const file of ['./schema.test.mjs', './triggers.test.mjs', './opaque-id.test.mjs', './corrections.test.mjs', './groups.test.mjs', './delete-group.test.mjs', './about.test.mjs']) assert.deepEqual(await failingTests(t, file, 0, tables), []);
+  for (const file of ['./schema.test.mjs', './triggers.test.mjs', './opaque-id.test.mjs', './corrections.test.mjs', './groups.test.mjs', './delete-group.test.mjs', './about.test.mjs', './public.test.mjs']) assert.deepEqual(await failingTests(t, file, 0, tables), []);
 });

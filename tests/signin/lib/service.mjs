@@ -13,7 +13,7 @@ export const NOW = Date.now(); // the ID token is checked against the clock of t
 export const MINUTE = 60_000;
 export const DAY = 24 * 60 * MINUTE;
 export const ORIGIN = 'https://example.com';
-export const GROUP_SETTINGS = { MAX_GROUPS: 3, MAX_MEMBERS: 4, MAX_LINKS: 2, WORDS_VERSION: 'made-up-1', MAX_BODY_BYTES: 1000, MAX_TEXT_BODY_BYTES: 5000 };
+export const GROUP_SETTINGS = { MAX_GROUPS: 3, MAX_MEMBERS: 4, MAX_LINKS: 2, MAX_PUBLIC_GROUPS: 2, WORDS_VERSION: 'made-up-1', MAX_BODY_BYTES: 1000, MAX_TEXT_BODY_BYTES: 5000 };
 export const TEST_SETTINGS = { SIGN_IN_LASTS: 10 * MINUTE, SIGN_UP_LASTS: 15 * MINUTE, TERMS_VERSION: 'made-up-1', MAX_BODY_BYTES: 1000 };
 const TABLES = ['accounts', 'sign_in_identities', 'adult_confirmations', 'sessions', 'started_sign_ups'];
 
