@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { readEntries } from './api.mjs';
 import { Answers, Correct, Unanswered } from './Correct.jsx';
 import { Button, focusHeading, number } from './controls.jsx';
+import { Name } from './Groups.jsx';
 import { dateIn, dayName, monthName, timeIn } from './days.mjs';
 
 const month = (date) => date.slice(0, 7);
@@ -67,7 +68,7 @@ export function Day({ date, person, totals: { state, totals, readAfresh }, corre
             return (
               <li key={entry.id} className="card">
                 <div className="entry">
-                  <p><strong className="units">{number(entry.units)}</strong> <span className="muted">{saved(entry)}{entry.late && ', counted on this day because its own month had closed'}</span></p>
+                  <p><strong className="units">{number(entry.units)}</strong> <span className="muted">{saved(entry)}{entry.late && ', counted on this day because its own month had closed'}{entry.group && <><br />For {entry.group.name === null ? 'a group you’ve left' : <Name>{entry.group.name}</Name>}</>}</span></p>
                   {!item && (entry.units ? <Button aria-label={`Correct the entry of ${number(entry.units)} ${saved(entry)}`} onClick={() => setCorrecting(entry)}>Correct</Button> : <span className="muted">Nothing left to correct</span>)}
                 </div>
                 {item && <Unanswered item={item} corrections={corrections} />}

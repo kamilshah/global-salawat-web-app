@@ -10,14 +10,16 @@ const WHY = {
 };
 
 /** What each state of src/client/counter.mjs means for the person. month: this month, as the server gave it, or undefined. */
-function words({ state, reason, units, localDate }, month) {
+function words({ state, reason, units, localDate, groupId }, month) {
   const from = `${number(units)} from ${dayName(localDate)}`;
-  if (state === 'waiting') return [`${number(units)} waiting to be saved.`, ''];
+  const alone = groupId ? ' It was for a group. Added to today, it counts for you alone.' : '';
+  if (state === 'waiting') return [`${number(units)}${groupId ? ' for a group' : ''} waiting to be saved.`, ''];
   if (state === 'checking') return [`${number(units)} being checked.`, 'It may already be counted, so please don’t enter it again.'];
-  if (state === 'expired') return [`${from} not counted.`, 'It waited too long to be sent.'];
+  if (state === 'expired') return [`${from} not counted.`, `It waited too long to be sent.${alone}`];
   if (state === 'unknown' && localDate.slice(0, 7) === month) return [`${from} may already be counted.`, 'Look in History before you enter it again.'];
   if (state === 'unknown') return [`${from} may already be counted.`, `${month ? 'This month’s list can’t show it. ' : ''}Please don’t enter it again unless you are sure it is missing.`];
-  if (reason === 'OP_INVALID_TIME') return [`${from} not counted.`, 'Check the date and time of your device.'];
+  if (reason === 'GROUP_MEMBERSHIP_INVALID') return [`${from} not counted.`, 'You’re not in that group any more, or it has gone.'];
+  if (reason === 'OP_INVALID_TIME') return [`${from} not counted.`, `Check the date and time of your device.${alone}`];
   return [`${from} not counted.`, 'It couldn’t be saved and won’t be tried again.'];
 }
 
@@ -42,7 +44,7 @@ export function Held({ device, today }) {
               <p><strong>{what}</strong> {why}</p>
               {item.canRemove && (
                 <div className="row">
-                  {item.canAddAgain && <Button once onClick={() => done((c) => c.addAgain(item.opId))}>Add {number(item.units)} to today</Button>}
+                  {item.canAddAgain && <Button once onClick={() => done((c) => c.addAgain(item.opId))}>Add {number(item.units)} to {item.reason === 'GROUP_MEMBERSHIP_INVALID' ? 'my own total' : 'today'}</Button>}
                   <Button once onClick={() => setRemoving(item)}>Remove {number(item.units)}</Button>
                 </div>
               )}

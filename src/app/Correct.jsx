@@ -43,7 +43,7 @@ export function Correct({ entry, date, saved, most, start, onClose }) {
       <p>Entry of {number(entry.units)} for {dayName(date)}, {saved}.</p>
       {units ? (
         <>
-          <p>{number(entry.units - units)} will be left, and your totals go down by {number(units)}.</p>
+          <p>{number(entry.units - units)} will be left, and your totals{entry.group && ' and the group’s'} go down by {number(units)}.</p>
           {error && <p className="error" role="alert">{error}</p>}
           <div className="row"><Button key="yes" className="primary" once onClick={yes}>Take {number(units)} off</Button><Button key="no" onClick={() => dialog.current.close()}>Cancel</Button></div>
         </>

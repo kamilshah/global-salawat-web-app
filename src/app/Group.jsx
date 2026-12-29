@@ -47,6 +47,7 @@ export function Group({ person, totals, id }) {
         <p className="muted">Contributions to this group only. It also holds earlier months, and those of deleted accounts, which are not listed below.</p>
       </section>
       <p className="note">Members see each other’s display names and contributions to this group (number and date). They don’t see lifetime totals or other groups. Nothing about one person is public. <Draft /></p>
+      <a className="button primary wide" href={`#count.${id}`}>Count for this group</a>
       <section className="card">
         <h2>This month’s contributions</h2>
         <p className="muted">{monthName(`${group.month}-01`)}, newest first</p>
