@@ -171,12 +171,15 @@ export function createGroups({ db, deletion, clock, log, principal, changer, set
     return { status: 200, outcome: 'REMOVED', body: {} };
   });
 
-  const isFlag = (value) => typeof value === 'boolean';
+  const isFlag = (value) => value === null || typeof value === 'boolean';
+  const asNumber = (flag) => (flag === null ? null : Number(flag));
+  // null leaves it as it is by now: another owner may have changed it since the person looked.
   const setMember = byOwner('group-member', { member: isText, owner: isFlag, may_invite: isFlag }, async (id, { group, member: ref, owner, may_invite: mayInvite }) => {
-    await db.batch([[`UPDATE group_members SET role = ?, may_invite = ? WHERE group_id = ? AND ref = ? AND ${BY_AN_OWNER}`, owner ? 'OWNER' : 'MEMBER', Number(mayInvite), group, ref, group, id]]);
+    await db.batch([[`UPDATE group_members SET role = coalesce(?, role), may_invite = coalesce(?, may_invite) WHERE group_id = ? AND ref = ? AND ${BY_AN_OWNER}`, owner === null ? null : owner ? 'OWNER' : 'MEMBER', asNumber(mayInvite), group, ref, group, id]]);
     const now = await find(group, ref);
     need(now, 'NOT_FOUND');
-    if ((now.role === 'OWNER') !== owner || Boolean(now.may_invite) !== mayInvite) isOwner(await membership(group, id));
+    const is = (flag, wanted) => wanted === null || flag === wanted;
+    if (!is(now.role === 'OWNER', owner) || !is(Boolean(now.may_invite), mayInvite)) isOwner(await membership(group, id));
     return { status: 200, outcome: 'SET', body: {} };
   });
 

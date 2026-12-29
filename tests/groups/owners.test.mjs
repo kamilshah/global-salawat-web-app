@@ -78,6 +78,18 @@ test('an owner lets a member invite or not, and makes them an owner or not', asy
   assert.deepEqual((await page(p)).body.members.map((m) => [m.name, m.owner]), [['amber', true], ['Dune', false]]);
 });
 
+test('null leaves the role or the right to invite as it is by now', async (t) => {
+  const { everybody: [p, q], id, refOf, all } = await group(t, 2);
+  const set = async (who, x, owner, may_invite) => assert.equal((await who.post('member', { group: id, member: refOf(x), owner, may_invite })).status, 200);
+  await set(p, q, true, null);
+  await set(p, q, null, true);
+  assert.deepEqual(all('SELECT role, may_invite FROM group_members WHERE ref = ?', refOf(q)), [{ role: 'OWNER', may_invite: 1 }]);
+  await set(p, q, false, null);
+  assert.deepEqual(all('SELECT role, may_invite FROM group_members WHERE ref = ?', refOf(q)), [{ role: 'MEMBER', may_invite: 1 }]);
+  await set(p, q, null, false);
+  assert.deepEqual(all('SELECT role, may_invite FROM group_members WHERE ref = ?', refOf(q)), [{ role: 'MEMBER', may_invite: 0 }]);
+});
+
 test('an owner withdraws all links of the group, and of no other', async (t) => {
   const { everybody: [p, q, r], id, token } = await group(t, 3);
   const two = [await p.link(id), await q.link(await q.create('Other'))];

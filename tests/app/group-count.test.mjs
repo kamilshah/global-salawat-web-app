@@ -34,6 +34,8 @@ test('Counting for a group', { skip: binary ? false : 'no Chrome or Chromium on 
     p.choices = () => p.evaluate("[...(document.querySelector('#group')?.options ?? [])].map((o) => (o.selected ? '> ' : '') + o.textContent)");
     p.choose = async (id) => { await p.find('combobox', FIELD); await p.evaluate(`(() => { const s = document.querySelector('#group'); s.value = '${id}'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`); };
     p.enter = async (number) => { await p.click('textbox', 'How many?'); await p.type(String(number)); await p.click('button', 'Submit this number'); };
+    /** Pixels between the list of groups, or a button, and Submit under it, so that no press lands on the wrong one. */
+    p.space = (words) => p.evaluate(`(() => { const all = [...document.querySelectorAll('main button')]; const above = ${words ? `all.find((b) => b.textContent === '${words}')` : "document.querySelector('#group')"}; return all.find((b) => /^Submit/.test(b.textContent)).getBoundingClientRect().top - above.getBoundingClientRect().bottom; })()`);
     p.saved = (n) => p.shows(new RegExp(`Saved today\\s+${n}\\s`));
     p.pass = async (ms) => { s.clock.now += ms; await p.moveClock(ms); await p.again(); };
     await run(p, s);
@@ -47,6 +49,7 @@ test('Counting for a group', { skip: binary ? false : 'no Chrome or Chromium on 
       assert.deepEqual(await p.choices(), ['> Personal only', 'Amber Walk', 'Harbour Walk']);
       await p.shows('Goes to: Personal only');
       await p.fits('the choice');
+      assert.ok(await p.space() >= 8);
       await p.click('button', TAP, { times: 2 });
       await p.choose(s.group);
       await p.click('button', TAP);
@@ -77,6 +80,19 @@ test('Counting for a group', { skip: binary ? false : 'no Chrome or Chromium on 
       assert.deepEqual(s.ledger(), [[7, 'Harbour']]);
     }),
 
+    page('the same number for another group is another count, also while the first is still being stored', async (p, s) => {
+      await p.choose(s.group);
+      await p.shows('Everything submitted is saved.');
+      await p.evaluate("{ let open; const gate = new Promise((go) => { open = go; }); globalThis.release = open; Object.defineProperty(IDBTransaction.prototype, 'oncomplete', { set(done) { this.addEventListener('complete', () => gate.then(done)); } }); } true");
+      await p.enter(5);
+      await p.choose('');
+      await p.shows('Goes to: Personal only');
+      await p.click('button', 'Submit this number');
+      await p.evaluate('release()');
+      await p.saved(10);
+      assert.deepEqual(s.ledger(), [[5, 'Harbour'], [5, null]]);
+    }),
+
     page('from the page of a group, that group is chosen', async (p, s) => {
       await p.click('link', 'Count for this group');
       await p.find('heading', 'Count');
@@ -97,6 +113,7 @@ test('Counting for a group', { skip: binary ? false : 'no Chrome or Chromium on 
 
     page('a group that can’t be known is never counted for by mistake, nor quietly left out', async (p, s) => {
       await p.shows('Your groups can’t be loaded');
+      assert.ok(await p.space('Load them again') >= 8);
       await p.click('button', TAP);
       await p.shows(/Not submitted\s+1\s/);
       for (const name of ['Submit 1', 'Submit this number']) assert.equal((await p.find('button', name)).disabled, true, name);
@@ -145,6 +162,7 @@ test('Counting for a group', { skip: binary ? false : 'no Chrome or Chromium on 
       await p.click('button', 'Submit 5');
       await p.shows('5 from 31 January 2027 not counted. You’re not in that group any more, or it has gone.');
       await p.fits('refused');
+      await p.shows('You’re not in the group you chose any more.'); // so that the next one isn't refused too
       assert.deepEqual(s.ledger(), []);
       await p.click('button', 'Add 5 to my own total');
       await p.saved(5);

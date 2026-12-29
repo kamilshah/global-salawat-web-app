@@ -244,6 +244,14 @@ test('One group: its page, links and owner tools', { skip: binary ? false : 'no 
       assert.deepEqual(s.member(s.third.id), ['MEMBER', 0]);
     }, { at: 'manage' }),
 
+    page('letting somebody invite who has just been made an owner leaves them an owner', async (p, s) => {
+      await p.options('Amber Kite');
+      s.appoint(s.third.id);
+      await p.click('button', 'Let them invite');
+      await p.shows(/Amber Kite\s+owner/);
+      assert.deepEqual(s.member(s.third.id), ['OWNER', 1]);
+    }, { at: 'manage' }),
+
     page('an owner removes a member after a question, which ends every link', async (p, s) => {
       await p.click('button', 'Make an invitation link');
       await p.shows('It works until');

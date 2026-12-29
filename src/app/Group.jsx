@@ -105,6 +105,7 @@ export function ManageGroup({ person, totals, id }) {
   if (other) return other;
   const member = asking?.member;
   const name = member && <Name>{member.name}</Name>;
+  // Only what was pressed is sent, and null for the rest: another owner may have changed it since.
   const set = (owner, mayInvite, words) => () => change('member', { member: member.ref, owner, may_invite: mayInvite }, <>{name} {words}</>);
   return (
     <>
@@ -134,9 +135,9 @@ export function ManageGroup({ person, totals, id }) {
       )}
       {asking?.about === 'member' && (
         <Ask key="member" title={name} no="Cancel" onNo={() => setAsking(null)}
-          {...(member.owner ? { yes: 'Stop them being an owner', onYes: set(false, false, 'is not an owner any more.') } : { yes: 'Make an owner', onYes: set(true, member.mayInvite, 'is an owner now.') })}
+          {...(member.owner ? { yes: 'Stop them being an owner', onYes: set(false, false, 'is not an owner any more.') } : { yes: 'Make an owner', onYes: set(true, null, 'is an owner now.') })}
           more={{
-            ...(!member.owner && (member.mayInvite ? { 'Stop them inviting': set(false, false, 'can’t invite any more.') } : { 'Let them invite': set(false, true, 'can invite now.') })),
+            ...(!member.owner && (member.mayInvite ? { 'Stop them inviting': set(null, false, 'can’t invite any more.') } : { 'Let them invite': set(null, true, 'can invite now.') })),
             'Remove from the group': () => setAsking({ about: 'remove', member }),
           }}>
           <p>An owner can do all that you can: also remove you, stop you being an owner, and delete the group.</p>
