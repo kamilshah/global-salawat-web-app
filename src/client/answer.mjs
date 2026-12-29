@@ -1,6 +1,6 @@
 // What the server's answer to one attempt means (#101 scope 4). A status alone is never trusted: public Wi-Fi pages and
 // proxies answer too. So only a complete body counts as saved, and only the server's own code as refused.
-const REFUSED = { 400: 'VALIDATION_FAILED', 409: 'OP_CONFLICT', 422: 'OP_INVALID_TIME' };
+const REFUSED = { 400: 'VALIDATION_FAILED', 403: 'GROUP_MEMBERSHIP_INVALID', 409: 'OP_CONFLICT', 422: 'OP_INVALID_TIME' };
 
 /** The server's own word that the account is being deleted or is gone. The device keeps everything: the app then asks how it is. */
 export const isEnding = (status, body) => (status === 409 && body?.code === 'ACCOUNT_DELETING') || (status === 410 && body?.code === 'ACCOUNT_DELETED');

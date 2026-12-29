@@ -1,4 +1,4 @@
-// The answers a submission or correction can be refused with. OP_* names, MONTH_CLOSED and LIMIT_EXCEEDED are on the ADR-002 interface sheet.
+// The answers a submission or correction can be refused with. OP_* names, MONTH_CLOSED, LIMIT_EXCEEDED and GROUP_MEMBERSHIP_INVALID are on the ADR-002 interface sheet.
 // Proposed, sheet bump pending: VALIDATION_FAILED, UNAUTHENTICATED, SIGN_UP_ENDED, NOT_FROM_THE_APP, NOT_FOUND, ACCOUNT_DELETING, ACCOUNT_DELETED, STORAGE_TRANSIENT, INTERNAL, TOO_MANY, GROUP_NOT_FOUND, NOT_ALLOWED, INVITATION_ENDED, GROUP_NEEDS_OWNER, GROUP_LIMIT, and every status except 409, 401 and 500.
 export const ERRORS = Object.freeze({
   VALIDATION_FAILED: { status: 400, retryable: false, message: 'The request is not valid.' },
@@ -14,7 +14,8 @@ export const ERRORS = Object.freeze({
   LIMIT_EXCEEDED: { status: 422, retryable: false, message: 'This is more than is left.' },
   OP_TOO_OLD: { status: 422, retryable: false, message: 'This submission is too old to accept.' },
   OP_INVALID_TIME: { status: 422, retryable: false, message: 'The times in this submission do not agree.' },
-  // Private groups (#134). The first is also the answer about a group that the person isn't in.
+  // Private groups (#134). The first means that the count is not stored: see handler.mjs. The second is also the answer about a group that the person isn't in.
+  GROUP_MEMBERSHIP_INVALID: { status: 403, retryable: false, message: 'You are not in this group, so it was not counted.' },
   GROUP_NOT_FOUND: { status: 404, retryable: false, message: 'There is no such group.' },
   NOT_ALLOWED: { status: 403, retryable: false, message: 'You can’t do this in this group.' },
   INVITATION_ENDED: { status: 410, retryable: false, message: 'This invitation doesn’t work.' },

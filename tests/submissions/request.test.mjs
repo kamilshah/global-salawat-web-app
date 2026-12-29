@@ -14,7 +14,7 @@ test('a valid submission is read into plain values', async () => {
   const { payloadHash, ...parsed } = await parse();
   assert.match(payloadHash, /^sha256-1:[0-9a-f]{64}$/);
   assert.equal(parsed.opId, OP);
-  assert.deepEqual(validateSubmission(parsed, CONFIG), { units: 3, source: 'TAP', claimedAt: Date.UTC(2027, 0, 31, 10), sentAt: Date.UTC(2027, 0, 31, 10, 1) });
+  assert.deepEqual(validateSubmission(parsed, CONFIG), { units: 3, source: 'TAP', groupId: null, claimedAt: Date.UTC(2027, 0, 31, 10), sentAt: Date.UTC(2027, 0, 31, 10, 1) });
 });
 
 test('the hash covers every field that makes an op, and only those', async () => {
@@ -48,7 +48,8 @@ test('fields are checked after the hash: units, source, group, sent time and unk
   for (const units of [1, CONFIG.MAX_UNITS_PER_OP]) assert.equal((await check({ units })).units, units);
   for (const units of [0, -1, 1.5, CONFIG.MAX_UNITS_PER_OP + 1, 1e300]) await assert.rejects(check({ units }), INVALID, String(units));
   for (const source of ['TAP', 'MANUAL']) assert.equal((await check({ source })).source, source);
-  for (const bad of [{ source: 'tap' }, { source: 'MIXED' }, { group_id: OP }, { sent_at: undefined }, { sent_at: 'x' }, { sent_at: 5 }, { kind: 'CORRECTION' }, { account_id: 'acct-2' }, { accepted_at: 1 }]) {
+  assert.equal((await check({ group_id: OP })).groupId, OP);
+  for (const bad of [{ source: 'tap' }, { source: 'MIXED' }, { sent_at: undefined }, { sent_at: 'x' }, { sent_at: 5 }, { kind: 'CORRECTION' }, { account_id: 'acct-2' }, { accepted_at: 1 }]) {
     await assert.rejects(check(bad), INVALID, JSON.stringify(bad));
   }
 });

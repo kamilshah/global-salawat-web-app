@@ -61,7 +61,7 @@ const PARTS = {
     'only the named fields are stored, one record for each account': async () => {
       const db = await wait(indexedDB.open('global-salawat'));
       const records = await wait(db.transaction('counts').objectStore('counts').getAll());
-      same(records.map((r) => [Object.keys(r).sort(), Object.keys(r.items[0]).sort()]), [[['account', 'items'], ['claimedAt', 'localDate', 'opId', 'reason', 'source', 'state', 'units']]]);
+      same(records.map((r) => [Object.keys(r).sort(), Object.keys(r.items[0]).sort()]), [[['account', 'items'], ['claimedAt', 'groupId', 'localDate', 'opId', 'reason', 'source', 'state', 'units']]]);
       db.close();
     },
     'a write is asked to be safely on disk before it is reported': async () => {

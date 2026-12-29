@@ -78,7 +78,7 @@ test('entries are the own submissions of one day, newest first, with what is lef
   const result = await s.entries(TODAY);
   assert.equal(result.status, 200);
   assert.deepEqual(result.headers, { 'cache-control': 'private, no-store', 'content-type': 'application/json' });
-  assert.deepEqual(result.body, { entries: [{ ...third, units: 5, source: 'TAP' }, { ...second, units: 4, source: 'MANUAL' }, { ...first, units: 0, source: 'TAP' }] });
+  assert.deepEqual(result.body, { entries: [{ ...third, units: 5, source: 'TAP', group: null }, { ...second, units: 4, source: 'MANUAL', group: null }, { ...first, units: 0, source: 'TAP', group: null }] });
 });
 
 test('a day follows the zone of the account, on both sides of midnight, at the edges of the world and of a month', async () => {
@@ -121,7 +121,7 @@ test('a correction of a late submission lowers the day it was counted on', async
   const { body } = await s.send(1, { age: 10 * HOUR, units: 5 });
   await s.correct(2, body.submission_id, 2);
   assert.deepEqual(sums(await s.totals('')), { lifetime_units: 3, days: [{ local_date: '2027-02-01', units: 3 }] });
-  assert.deepEqual((await s.entries('2027-02-01')).body.entries, [{ ...body, units: 3, source: 'TAP' }]);
+  assert.deepEqual((await s.entries('2027-02-01')).body.entries, [{ ...body, units: 3, source: 'TAP', group: null }]);
   assert.equal(body.late_attribution, true);
 });
 

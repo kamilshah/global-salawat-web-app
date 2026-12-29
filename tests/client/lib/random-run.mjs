@@ -4,7 +4,7 @@
 // device and what is in the ledger. A request reaches the server at once or within 30 minutes, which is less than the time
 // that the server keeps its duplicate-check keys beyond the greatest age. An answer can come back at any time, or never.
 import { NotSavedError } from '../../../src/client/errors.mjs';
-import { dump } from '../../db/lib/database.mjs';
+import { dump, group } from '../../db/lib/database.mjs';
 import { TEST_VALUES } from '../../submissions/lib/config.mjs';
 import { drift } from '../../submissions/lib/oracle.mjs';
 import { mulberry32 } from '../../synthetic/lib/harness.mjs';
@@ -24,6 +24,8 @@ export async function randomRun(seed, steps) {
   const must = (ok, message) => { if (!ok) throw new Error(message); };
 
   const s = server();
+  s.sqlite.exec("INSERT INTO accounts (id, zone, created_at) VALUES ('acct-owner', 'UTC', 0)");
+  group(s.sqlite, 'g-1'); // with everybody, until somebody leaves
   const d = device();
   const { update } = d.store;
   let failing = 0; // the chance that a storage step fails
@@ -109,19 +111,25 @@ export async function randomRun(seed, steps) {
       const open = d.held(t.who.ref).some((i) => i.state === 'open' && d.clock - i.claimedAt <= SETTINGS.MAX_OP_AGE);
       await act(t, () => t.app.takeOff(), () => { if (open) t.who.person -= 1; });
     },
-    submit: (t) => act(t, () => t.app.submit()),
+    submit: (t) => act(t, () => t.app.submit(pick([null, 'g-1']))),
+    /** The person leaves the group, or is in it again. */
+    async membership({ who: { account } }) {
+      if (s.sqlite.prepare("DELETE FROM group_members WHERE account_id = ?").run(account).changes) return note('left the group');
+      return s.sqlite.prepare("INSERT INTO group_members (group_id, account_id, ref, role, may_invite, joined_day, words_version) VALUES ('g-1', ?, lower(hex(randomblob(16))), 'MEMBER', 0, '2027-01-01', 'v1')").run(account);
+    },
     async type(t) {
       const number = 1 + below(9);
       const form = t.app.form();
+      const chosen = pick([null, 'g-1']);
       let counted = false;
-      for (let i = 0; i < 2; i += 1) await act(t, () => form.add(String(number)), () => { counted = true; });
+      for (let i = 0; i < 2; i += 1) await act(t, () => form.add(String(number), chosen), () => { counted = true; });
       if (counted) t.who.person += number;
     },
     async addAgain(t) {
       const item = attention(t);
       if (!item) return;
-      const again = item.state === 'expired' || (item.state === 'refused' && item.reason === 'OP_INVALID_TIME');
-      await act(t, () => t.app.addAgain(item.opId), () => { if (again) { t.who.replaced.add(item.opId); note('added again'); } });
+      const again = item.state === 'expired' || (item.state === 'refused' && ['OP_INVALID_TIME', 'GROUP_MEMBERSHIP_INVALID'].includes(item.reason));
+      await act(t, () => t.app.addAgain(item.opId), () => { if (again) { t.who.replaced.add(item.opId); note('added again'); if (item.reason === 'GROUP_MEMBERSHIP_INVALID') note('added for the person alone'); } });
     },
     async remove(t) {
       const item = attention(t);
@@ -147,7 +155,7 @@ export async function randomRun(seed, steps) {
     async clockRight() { d.clock = s.clock.now; },
     async storage() { failing = failing ? 0 : 0.3; },
   };
-  const WEIGHTS = { tap: 6, takeOff: 2, submit: 4, type: 3, addAgain: 3, remove: 1, clear: 1, sync: 7, bothSync: 2, arrive: 5, lateArrive: 2, reopen: 2, wait: 3, deviceClock: 2, clockRight: 2, storage: 1 };
+  const WEIGHTS = { tap: 6, takeOff: 2, submit: 4, type: 3, addAgain: 3, remove: 1, clear: 1, sync: 7, bothSync: 2, arrive: 5, lateArrive: 2, reopen: 2, wait: 3, deviceClock: 2, clockRight: 2, storage: 1, membership: 2 };
   const choices = Object.entries(WEIGHTS).flatMap(([name, n]) => Array(n).fill(name));
 
   function check() {

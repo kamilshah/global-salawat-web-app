@@ -5,8 +5,8 @@ import { SubmissionError } from './errors.mjs';
 import { parseSubmission, readText, validateSubmission } from './request.mjs';
 import { attribute } from './time.mjs';
 
-const INSERT_LEDGER = `INSERT INTO ledger (public_id, account_id, op_id, salawat_type_id, kind, units, source, accepted_at, effective_at,
-  occurred_local_date, attributed_local_date, attributed_month, late_attribution) VALUES (?, ?, ?, 1, 'ADD', ?, ?, ?, ?, ?, ?, ?, ?)`;
+const INSERT_LEDGER = `INSERT INTO ledger (public_id, account_id, op_id, salawat_type_id, kind, units, source, group_id, accepted_at, effective_at,
+  occurred_local_date, attributed_local_date, attributed_month, late_attribution) VALUES (?, ?, ?, 1, 'ADD', ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
 
 /**
  * db: { all, batch } as in src/db/local.mjs. clock(): UTC milliseconds. principal(request): { accountId } or null.
@@ -25,19 +25,23 @@ export function createSubmissionHandler({ db, clock, principal, settings, log, i
     const now = clock();
     const known = replay(key, op.payloadHash, now);
     if (known) return known;
-    const { units, source, claimedAt, sentAt } = validateSubmission(op, config);
+    const { units, source, groupId, claimedAt, sentAt } = validateSubmission(op, config);
     const when = attribute({ claimedAt, sentAt, now, creationZone: zone, history, config, isOpen });
 
     const publicId = newId();
     try {
       await save(db, { accountId, op, now, config, publicId },
-        [INSERT_LEDGER, publicId, accountId, op.opId, units, source, now, when.effectiveAt, when.occurredLocalDate, when.attributedLocalDate, when.attributedMonth, Number(when.lateAttribution)]);
+        [INSERT_LEDGER, publicId, accountId, op.opId, units, source, groupId, now, when.effectiveAt, when.occurredLocalDate, when.attributedLocalDate, when.attributedMonth, Number(when.lateAttribution)]);
     } catch (error) {
-      if (!error.message.includes('LEDGER_LIVE_DUPLICATE')) throw error;
-      // Another request saved this op first. It was refused against `now`, so it is looked up at the same time.
+      const [refused] = /LEDGER_LIVE_DUPLICATE|GROUP_MEMBERSHIP_INVALID/.exec(error.message) ?? [];
+      if (!refused) throw error;
+      // Another request can have saved this op first. It was refused against `now`, so it is looked up at the same time.
       const winner = replay(await findKey(db, accountId, op.opId), op.payloadHash, now);
-      if (!winner) throw new SubmissionError('STORAGE_TRANSIENT');
-      return winner;
+      if (winner) return winner;
+      if (refused === 'LEDGER_LIVE_DUPLICATE') throw new SubmissionError('STORAGE_TRANSIENT');
+      // Only now is it sure that nothing of it is stored, so that the app may offer to add it for the person alone (#134).
+      await signedIn(db, principal, request); // an account that is being deleted has left its groups, and is told that instead
+      throw new SubmissionError(refused);
     }
     return answer(201, { public_id: publicId, accepted_at: now, attributed_local_date: when.attributedLocalDate, late_attribution: when.lateAttribution });
   });

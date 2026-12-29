@@ -3,9 +3,9 @@ import { readAnswer } from './answer.mjs';
 import { loadSettings } from './settings.mjs';
 
 /**
- * An item: { opId, units, source, claimedAt, localDate, state, reason }. States:
+ * An item: { opId, units, source, claimedAt, localDate, state, reason, groupId }. groupId: null for the person alone. States:
  *   open      tapped, not submitted
- *   waiting   submitted, no attempt to send it has started. From here on opId, units, source and claimedAt never change
+ *   waiting   submitted, no attempt to send it has started. From here on opId, units, source, claimedAt and groupId never change
  *   sent      one attempt has started; resent: more than one. It may already be counted, so it never becomes expired by age
  *   refused   the server refused it, for the reason given
  *   expired   too old to send, and surely never counted
@@ -15,8 +15,9 @@ import { loadSettings } from './settings.mjs';
 const TO_SEND = ['waiting', 'sent', 'resent'];
 const NEEDS_ATTENTION = ['refused', 'expired', 'unknown'];
 const canRemove = (item) => NEEDS_ATTENTION.includes(item.state);
+const NOT_COUNTED = ['OP_INVALID_TIME', 'GROUP_MEMBERSHIP_INVALID'];
 /** Only what was surely not counted. */
-const canAddAgain = (item) => item.state === 'expired' || (item.state === 'refused' && item.reason === 'OP_INVALID_TIME');
+const canAddAgain = (item) => item.state === 'expired' || (item.state === 'refused' && NOT_COUNTED.includes(item.reason));
 
 /**
  * store.update(account, change): reads the items of one account, lets change(items) alter them, stores them and gives back
@@ -29,7 +30,7 @@ export function createCounter({ store, account, clock, dateOf, settings, send, o
   const config = loadSettings(settings);
   if (typeof account !== 'string' || !account) throw new Error('an account is needed');
 
-  const newItem = (state, source, units, now) => ({ opId: newId(), units, source, claimedAt: now, localDate: dateOf(now), state, reason: null });
+  const newItem = (state, source, units, at, groupId = null) => ({ opId: newId(), units, source, claimedAt: at, localDate: dateOf(at), state, reason: null, groupId });
   const tooOld = (item, now) => now - item.claimedAt > config.MAX_OP_AGE;
 
   function describe(stored, now) {
@@ -73,7 +74,7 @@ export function createCounter({ store, account, clock, dateOf, settings, send, o
     const item = items[at];
     if (kind === 'saved') items.splice(at, 1);
     else if (['sent', 'resent'].includes(item.state)) {
-      const maybeCounted = item.state === 'resent' && ['OP_TOO_OLD', 'OP_INVALID_TIME'].includes(code);
+      const maybeCounted = item.state === 'resent' && ['OP_TOO_OLD', ...NOT_COUNTED].includes(code);
       item.state = maybeCounted ? 'unknown' : kind === 'tooOld' ? 'expired' : 'refused';
       item.reason = code;
     }
@@ -89,7 +90,7 @@ export function createCounter({ store, account, clock, dateOf, settings, send, o
       const item = await start(tried);
       if (!item) return { stopped: null, after: 0 };
       tried.add(item.opId);
-      const body = { op_id: item.opId, units: item.units, source: item.source, claimed_occurred_at: new Date(item.claimedAt).toISOString(), sent_at: new Date(clock()).toISOString() };
+      const body = { op_id: item.opId, units: item.units, source: item.source, group_id: item.groupId ?? null, claimed_occurred_at: new Date(item.claimedAt).toISOString(), sent_at: new Date(clock()).toISOString() };
       const answer = await Promise.resolve(body).then(send).then(readAnswer).catch(() => ({ kind: 'later', after: 0 }));
       if (['later', 'signIn', 'locked'].includes(answer.kind)) return { stopped: answer.kind, after: answer.after };
       if (answer.kind !== 'skip') await settle(item.opId, answer);
@@ -131,25 +132,26 @@ export function createCounter({ store, account, clock, dateOf, settings, send, o
       items[at].units -= 1;
       if (items[at].units === 0) items.splice(at, 1);
     }),
-    submit: () => step((items) => {
-      for (const item of items) if (item.state === 'open') item.state = 'waiting';
+    /** groupId: the group that all of it is also for, or null. */
+    submit: (groupId = null) => step((items) => {
+      for (const item of items) if (item.state === 'open') Object.assign(item, { state: 'waiting', groupId });
     }),
     /**
      * One form for one typed number. Until something is stored, the number can be changed. After that the form is used up:
-     * the same number adds nothing, even if its entry has gone, and another number is an error.
+     * the same number for the same group adds nothing, even if its entry has gone, and another number or group is an error.
      */
     form() {
       let stored = null;
       let turn = Promise.resolve();
       return {
-        async add(value) {
+        async add(value, groupId = null) {
           const text = String(value).trim();
           const number = /^\d+$/.test(text) ? Number(text) : 0;
           if (number < 1 || number > config.MAX_UNITS_PER_OP) throw new RangeError(`a whole number from 1 to ${config.MAX_UNITS_PER_OP} is needed`);
           const added = turn.then(async () => {
-            if (stored !== null && stored !== number) throw new Error('this form was already sent with another number');
-            const view = await step((items, now) => { if (stored === null) items.push(newItem('waiting', 'MANUAL', number, now)); });
-            stored = number;
+            if (stored && (stored.number !== number || stored.groupId !== groupId)) throw new Error('this form was already sent with another number or group');
+            const view = await step((items, now) => { if (!stored) items.push(newItem('waiting', 'MANUAL', number, now, groupId)); });
+            stored = { number, groupId };
             return view;
           });
           turn = added.catch(() => {});
@@ -157,10 +159,15 @@ export function createCounter({ store, account, clock, dateOf, settings, send, o
         },
       };
     },
-    /** Puts a count that was surely not counted into today, as a new entry in place of the old one, so that both can never be sent. */
+    /**
+     * Puts a count that was surely not counted into today, as a new entry in place of the old one, so that both can never be sent. It is for
+     * the person alone. One that was only refused for its group keeps its own time.
+     */
     addAgain: (opId) => step((items, now) => {
       const at = items.findIndex((i) => i.opId === opId && canAddAgain(i));
-      if (at >= 0) items[at] = newItem('waiting', 'MANUAL', items[at].units, now);
+      if (at < 0) return;
+      const { units, source, claimedAt, reason } = items[at];
+      items[at] = reason === 'GROUP_MEMBERSHIP_INVALID' && !tooOld(items[at], now) ? newItem('waiting', source, units, claimedAt) : newItem('waiting', 'MANUAL', units, now);
     }),
     remove: (opId) => step((items) => {
       const at = items.findIndex((i) => i.opId === opId && canRemove(i));

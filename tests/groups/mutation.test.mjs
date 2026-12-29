@@ -23,6 +23,9 @@ const REMOVES = 'an owner removes a member';
 const NOBODY = 'nobody but an owner';
 const AGAINST = 'two owners who act';
 const STOPS = 'who stops being an owner';
+const NEVER = 'a count that is stored is never';
+const ONCE = 'a count for a group counts once';
+const LINES = 'lines are of this month';
 const LIMITS = 'no more groups, members';
 const NOTHING = 'who has no name';
 
@@ -70,6 +73,22 @@ const GROUPS = [
     ['who may invite', 'may_invite = ? WHERE group_id', 'may_invite = 0 * ? WHERE group_id', 'an owner lets a member'],
     ['an owner when links are withdrawn', 'WHERE group_id = ? AND ${BY_AN_OWNER}`, group, group, id]', 'WHERE group_id = ?`, group]', STOPS],
     ['only the links of the group', 'DELETE FROM group_invitations WHERE group_id = ? AND ${BY_AN_OWNER}`, group, group, id]', 'DELETE FROM group_invitations WHERE ${BY_AN_OWNER}`, group, id]', 'an owner withdraws'],
+  ]],
+  ['counting', 'src/submissions/handler.mjs', [
+    ['stored is said first', 'if (winner) return winner;', "if (refused === 'LEDGER_LIVE_DUPLICATE' && winner) return winner;", NEVER],
+    ['a deleted account is said first', 'await signedIn(db, principal, request); // an', '// an', 'an account that is being deleted is told'],
+    ['the group is stored', 'op.opId, units, source, groupId, now', 'op.opId, units, source, null, now', ONCE],
+    ['refused is refused', '/LEDGER_LIVE_DUPLICATE|GROUP_MEMBERSHIP_INVALID/', '/LEDGER_LIVE_DUPLICATE/', 'a count for a group that the person'],
+  ]],
+  ['counting', 'src/submissions/request.mjs', [['the group is part of the op', "units, source, groupId, claimedAt, null, null", 'units, source, null, claimedAt, null, null', 'the same op for another group']]],
+  ['counting', 'src/submissions/read.mjs', [['nothing of a group that they left', ' AND group_members.account_id = entry.account_id) AS', ') AS', 'a person’s own entries']]],
+  ['counting', HANDLER, [
+    ['nothing left is not shown', ' HAVING sum(l.units) > 0', '', 'a correction takes it off'],
+    ['only this group', 'WHERE l.group_id = ? AND l.attributed_month', 'WHERE ? IS NOT NULL AND l.attributed_month', ONCE],
+    ['only this month', 'AND l.attributed_month = ?', 'AND ? IS NOT NULL', LINES],
+    ['the newest first', 'a.date < b.date ? 1 : a.date > b.date ? -1', 'a.date < b.date ? -1 : a.date > b.date ? 1', LINES],
+    ['who has left is one', 'GROUP BY l.attributed_local_date, m.ref', 'GROUP BY l.attributed_local_date, l.account_id', 'everybody who has left'],
+    ['who has left is last', '(place.get(a.member) ?? Infinity) - (place.get(b.member) ?? Infinity)', '(place.get(a.member) ?? -1) - (place.get(b.member) ?? -1)', LINES],
   ]],
   ['joining', 'src/routes.mjs', [['only from the app', 'change(`group-${name}`, handle)', 'handle', NOTHING]]],
   ['joining', 'src/submissions/accept.mjs', [['the only owner is told why', "['ACCOUNT_DELETING', 'GROUP_NEEDS_OWNER'].includes(error?.message)", "error?.message === 'ACCOUNT_DELETING'", 'the only owner can’t leave']]],
