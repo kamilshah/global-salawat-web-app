@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { findBrowser } from '../client/lib/chromium.mjs';
+import { focus } from './lib/audit.mjs';
 import { LAYOUTS, acting, another, handy, rowsOf } from './lib/groups.mjs';
 import { buildApp, chrome, only, serve } from './lib/page.mjs';
 
@@ -124,6 +125,13 @@ test('What a group is for', { skip: binary ? false : 'no Chrome or Chromium on t
       await p.find('button', 'Save');
       await p.fits('manage');
     }, { about: WIDE, ...options, before: script })),
+
+    ...[480, 660, 854, 868, 882, 896].map((height) => page(`with the keyboard the whole field is seen on a screen ${height} high`, async (p) => {
+      await p.find('button', 'Save');
+      let at = {};
+      for (let i = 0; i < 30 && at.tag !== 'TEXTAREA'; i += 1) { await p.key('Tab'); at = await p.evaluate(`(${focus})()`); }
+      assert.deepEqual([at.tag, at.ring, at.hidden], ['TEXTAREA', true, false]);
+    }, { at: 'manage', height, before: 'addEventListener("DOMContentLoaded", () => { document.documentElement.style.letterSpacing = "0.05em"; });' })),
 
     page('words in another writing direction don’t disturb the line around them', async (p) => {
       await p.shows('Group total');

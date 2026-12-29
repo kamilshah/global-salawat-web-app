@@ -13,7 +13,8 @@ export function AboutField({ value, onChange, wrong }) {
   return (
     <>
       <label htmlFor="about">What is this group for? (optional)</label>
-      <textarea id="about" rows="4" dir="auto" value={value} onChange={(event) => onChange(event.target.value)} aria-invalid={wrong ? true : undefined} aria-describedby={wrong ? 'about-wrong about-help' : 'about-help'} />
+      {/* A browser shows only the caret of a field this tall, which can leave the rest under the navigation. */}
+      <textarea id="about" rows="4" dir="auto" onFocus={(event) => event.target.scrollIntoView({ block: 'nearest' })} value={value} onChange={(event) => onChange(event.target.value)} aria-invalid={wrong ? true : undefined} aria-describedby={wrong ? 'about-wrong about-help' : 'about-help'} />
       {wrong && <p id="about-wrong" className="error" role="alert">{wrong}</p>}
       <p id="about-help" className="muted">{MADE_UP && <strong>Write made-up text. </strong>}Everybody in the group sees it, also people who join later, and anybody who opens a working invitation link, which can be passed on. Don’t write anything private about anyone.</p>
     </>

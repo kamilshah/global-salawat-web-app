@@ -388,6 +388,7 @@ GROUPS.push(
     ['its own writing direction', 'dir="auto">{words}', '>{words}', 'words in another writing direction'],
     ['made-up text is asked for', '{MADE_UP && <strong>Write made-up text. </strong>}', '', MAKING],
     ['who sees it is told', 'and anybody who opens a working invitation link, which can be passed on. ', '', MAKING],
+    ['the whole field comes into view', " onFocus={(event) => event.target.scrollIntoView({ block: 'nearest' })}", '', 'with the keyboard the whole field'],
     ['checked before saving', 'if (wrong) { setTold', 'if (false) { setTold', CHANGE],
     ['from the words the typing started from', 'from: typed === null ? about : from', 'from: about', THEIRS],
     ['the start is noted', 'if (typed === null) setFrom(about);', '', CHANGE],
