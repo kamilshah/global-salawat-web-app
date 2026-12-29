@@ -28,8 +28,8 @@ export function FindGroups({ person, totals }) {
         <ul className="list">
           {groups.map((g) => (
             <li key={g.id}><a className="item" href={g.member ? `#group.${g.id}` : `#public.${g.id}`}>
-              <span><strong><Name>{g.name}</Name></strong>{g.member && <> <span className="tag">you are in it</span></>}<br /><span className="muted">Run by <Owners names={g.owners} /></span><About words={g.about} /></span>
-            </a></li>
+              <span><strong><Name>{g.name}</Name></strong>{g.member && <> <span className="tag">you are in it</span></>}<br /><span className="muted">Run by <Owners names={g.owners} /></span></span>
+            </a><About words={g.about} /></li>
           ))}
         </ul>
       ))}

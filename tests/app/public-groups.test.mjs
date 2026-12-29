@@ -82,6 +82,7 @@ test('Public groups on the screens', { skip: binary ? false : 'no Chrome or Chro
       await p.shows('For anybody who likes.');
       await p.shows('Run by Quiet River 9');
       assert.ok(!(await p.text()).includes('Quiet River 8'));
+      assert.equal(await p.evaluate("document.querySelectorAll('main a .about').length"), 0); // the words are not part of the link
       await p.click('link', /Open Harbour/);
       await p.shows('Owners see your display name and what you contribute');
       await p.shows('If an owner later makes you an owner, your name is shown to everybody signed in.');
@@ -134,7 +135,24 @@ test('Public groups on the screens', { skip: binary ? false : 'no Chrome or Chro
       assert.ok(!(await p.text()).includes('Let them invite'));
     }, { role: 'owner', at: 'manage.*' }),
 
-    ...LAYOUTS.map(([how, options, script]) => page(`the new screens fit ${how}`, async (p, s) => {
+    page('an owner gets to Manage group from the group, and can change the words there', async (p) => {
+      await p.click('link', 'Manage group');
+      await p.shows('Anyone signed in can join from the list of public groups.');
+    }, { role: 'owner', at: 'group.*' }),
+
+    page('who stops being an owner of a public group is not said to have lost inviting', async (p) => {
+      await p.click('button', 'Options for Quiet River 9');
+      await p.click('button', 'Stop them being an owner');
+      await p.shows('Quiet River 9 is not an owner any more.');
+      assert.ok(!(await p.text()).includes('invite any more'));
+    }, { role: 'owner', at: 'manage.*' }),
+
+    page('a member who opens Manage group by its address is told that it is for owners', async (p) => {
+      await p.shows('Only owners can manage a public group.');
+      assert.ok(!(await p.text()).includes('Delete'));
+    }, { role: 'member', at: 'manage.*' }),
+
+    ...LAYOUTS.map(([how, options, before]) => page(`the new screens fit ${how}`, async (p, s) => {
       await p.shows('Run by Quiet River 9');
       await p.fits('the list');
       await p.click('link', /Open Harbour/);
@@ -145,6 +163,6 @@ test('Public groups on the screens', { skip: binary ? false : 'no Chrome or Chro
       await p.select('#kind', 'public');
       await p.shows('Nobody checks them first.');
       await p.fits('making');
-    }, { at: 'find', ...options, script })),
+    }, { at: 'find', ...options, before })),
   ]);
 });

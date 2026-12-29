@@ -89,7 +89,7 @@ export function Group({ person, totals, id }) {
       )}
       {group.onlyOwner && <p className="muted">You are the only owner. Before you can leave, make another member an owner, or delete the group.</p>}
       <div className="row">
-        {group.mayInvite && <a className="button" href={`#${group.owner ? 'manage' : 'invite'}.${id}`}>{group.owner ? 'Manage group' : 'Invite'}</a>}
+        {(group.mayInvite || group.owner) && <a className="button" href={`#${group.owner ? 'manage' : 'invite'}.${id}`}>{group.owner ? 'Manage group' : 'Invite'}</a>}
         {!group.onlyOwner && <Button className="danger" once onClick={() => setLeaving(true)}>Leave group</Button>}
       </div>
       {leaving && (
@@ -135,6 +135,7 @@ export function ManageGroup({ person, totals, id }) {
       {stale}
       {told.problem && <Problem>{told.problem}</Problem>}
       <div role="status">{told.note && <p className="note">{told.note}</p>}</div>
+      {group.public && !group.owner && <p>Only owners can manage a public group.</p>}
       {group.public ? <p>Anyone signed in can join from the list of public groups.</p>
         : group.mayInvite ? <Invite person={person} id={id} link={link} onLink={setLink} refresh={refresh} onWithdraw={group.owner ? () => setAsking({ about: 'links' }) : null} /> : <p>Only owners, and members they allow, can invite.</p>}
       {group.owner && (
@@ -159,7 +160,7 @@ export function ManageGroup({ person, totals, id }) {
       )}
       {asking?.about === 'member' && (
         <Ask key="member" title={name} no="Cancel" onNo={() => setAsking(null)}
-          {...(member.owner ? { yes: 'Stop them being an owner', onYes: set(false, false, 'is not an owner and can’t invite any more.') } : { yes: 'Make an owner', onYes: set(true, null, 'is an owner now.') })}
+          {...(member.owner ? { yes: 'Stop them being an owner', onYes: set(false, false, group.public ? 'is not an owner any more.' : 'is not an owner and can’t invite any more.') } : { yes: 'Make an owner', onYes: set(true, null, 'is an owner now.') })}
           more={{
             ...(!group.public && !member.owner && (member.mayInvite ? { 'Stop them inviting': set(null, false, (m) => (m?.owner ? 'is an owner now, so they can still invite.' : 'can’t invite any more.')) } : { 'Let them invite': set(null, true, 'can invite now.') })),
             'Remove from the group': () => setAsking({ about: 'remove', member }),

@@ -302,7 +302,7 @@ const GROUPS = [
       ['the only owner is told', '{group.onlyOwner && <p', '{false && <p', 'the only owner is told'],
       ['the only owner has no button', '!group.onlyOwner && <Button', '<Button', 'the only owner is told'],
       ['why it was refused', "answer?.code === 'GROUP_NEEDS_OWNER' ?", 'false ?', 'the only owner is told'],
-      ['only who may invite', '{group.mayInvite && <a', '{<a', 'a member who may not invite'],
+      ['only who may invite', '{(group.mayInvite || group.owner) && <a', '{<a', 'a member who may not invite'],
       ['no form for who may not', ': group.mayInvite ? <Invite', ': true ? <Invite', 'a member who may not invite'],
       ['the tools are for owners', '{group.owner && (', '{group.mayInvite && (', 'a member who may not invite'],
       ['withdrawing is for owners', "onWithdraw={group.owner ?", 'onWithdraw={group.mayInvite ?', 'a member who may not invite'],
@@ -421,6 +421,7 @@ const PUB_MEMBER = 'a member sees the owners';
 const PUB_LIST = 'the list of a member';
 const PUB_OWNER = 'who is made an owner';
 const PUB_MANAGE = 'an owner of a public group';
+const PUB_BUTTON = 'an owner gets to Manage group';
 GROUPS.push(
   ['public-groups', 'src/app/api.mjs', [['no total for who may not be told', '|| (g.public === true && g.owner !== true && g.total_units === undefined)', '', PUB_LIST]]],
   ['public-groups', 'src/app/Groups.jsx', [
@@ -440,6 +441,9 @@ GROUPS.push(
     ['how to come back', "{group.public ? 'You can join again from the list.' : 'To come back you need a new invitation.'}", 'To come back you need a new invitation.', PUB_MEMBER],
     ['no links', '{group.public ? <p>Anyone', '{false ? <p>Anyone', PUB_MANAGE],
     ['told before making an owner', '{group.public && !member.owner && <p>', '{false && <p>', PUB_MANAGE],
+    ['owners have the button', '{(group.mayInvite || group.owner) && <a', '{group.mayInvite && <a', PUB_BUTTON],
+    ['no word of inviting', "group.public ? 'is not an owner any more.' : ", '', 'who stops being an owner'],
+    ['for owners', '{group.public && !group.owner && <p>', '{false && <p>', 'a member who opens Manage group'],
     ['no right to invite to give', '...(!group.public && !member.owner', '...(!member.owner', PUB_MANAGE],
   ]],
 );
