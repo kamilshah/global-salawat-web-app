@@ -17,9 +17,9 @@ const MEMBERSHIP = `SELECT g.id, g.name, g.about, g.visibility, m.role, m.may_in
   WHERE m.group_id = ? AND m.account_id = ? AND g.state = 'ACTIVE'`;
 const BY_LINK = `SELECT g.id, g.name, g.about, EXISTS (SELECT 1 FROM group_members WHERE group_id = g.id AND account_id = ?) AS member
   FROM group_invitations i JOIN groups g ON g.id = i.group_id WHERE i.token_hash = ? AND i.ends_at > ? AND g.state = 'ACTIVE'`;
-const MINE = `SELECT g.id, g.name, g.about, g.visibility, m.role, m.may_invite, c.total_units,
+const MINE = `SELECT g.id, g.name, g.about, g.visibility, m.role, m.may_invite, c.total_units, f.published_units,
     NOT EXISTS (SELECT 1 FROM group_members o WHERE o.group_id = g.id AND o.role = 'OWNER' AND o.account_id <> m.account_id) AS alone
-  FROM group_members m JOIN groups g ON g.id = m.group_id JOIN group_counters c ON c.group_id = g.id
+  FROM group_members m JOIN groups g ON g.id = m.group_id JOIN group_counters c ON c.group_id = g.id LEFT JOIN group_figures f ON f.group_id = g.id
   WHERE m.account_id = ? AND g.state = 'ACTIVE' ORDER BY g.id`;
 const MEMBERS = `SELECT m.account_id, m.ref, m.role, m.may_invite, a.display_name AS name FROM group_members m JOIN accounts a ON a.id = m.account_id
   WHERE m.group_id = ? ORDER BY m.ref`;
@@ -28,8 +28,8 @@ const LINES = `SELECT l.attributed_local_date AS date, m.ref AS member, sum(l.un
   FROM ledger l LEFT JOIN group_members m ON m.group_id = l.group_id AND m.account_id = l.account_id
   WHERE l.group_id = ? AND l.attributed_month = ? GROUP BY l.attributed_local_date, m.ref HAVING sum(l.units) > 0`;
 /** Every public group, with a row for each of its owners. */
-const LISTED = `SELECT g.id, g.name, g.about, a.display_name AS owner, EXISTS (SELECT 1 FROM group_members WHERE group_id = g.id AND account_id = ?) AS member
-  FROM groups g JOIN group_members m ON m.group_id = g.id AND m.role = 'OWNER' JOIN accounts a ON a.id = m.account_id
+const LISTED = `SELECT g.id, g.name, g.about, f.published_units, a.display_name AS owner, EXISTS (SELECT 1 FROM group_members WHERE group_id = g.id AND account_id = ?) AS member
+  FROM groups g JOIN group_members m ON m.group_id = g.id AND m.role = 'OWNER' JOIN accounts a ON a.id = m.account_id LEFT JOIN group_figures f ON f.group_id = g.id
   WHERE g.visibility = 'PUBLIC' AND g.state = 'ACTIVE' ORDER BY g.id, m.ref`;
 const ROOM_FOR_A_PUBLIC_ONE = "(? = 'PRIVATE' OR (SELECT count(*) FROM groups WHERE visibility = 'PUBLIC' AND state <> 'DELETING') < ?)";
 /** Asked for once more in each statement of an owner, as it can have been taken away since the look. */
@@ -50,8 +50,10 @@ const words = ({ about }) => (about ? { about } : {});
 const kind = ({ visibility }) => (visibility === 'PUBLIC' ? { public: true } : {});
 /** Whether this member may be told of everybody in the group, and of its total as it is now: in a public group only an owner may. */
 const seesAll = (g) => g.visibility !== 'PUBLIC' || g.role === 'OWNER';
+/** A public group's published total, if there is one to show. */
+const shown = ({ published_units: units }) => (units > 0 ? { shown_units: units } : {});
 /** What a member is told of the group itself. */
-const told = (g) => ({ group: g.id, name: g.name, ...kind(g), ...rights(g, g.visibility === 'PUBLIC'), only_owner: g.role === 'OWNER' && Boolean(g.alone), ...(seesAll(g) && { total_units: g.total_units }) });
+const told = (g) => ({ group: g.id, name: g.name, ...kind(g), ...rights(g, g.visibility === 'PUBLIC'), only_owner: g.role === 'OWNER' && Boolean(g.alone), ...(seesAll(g) ? { total_units: g.total_units } : shown(g)) });
 
 /** No limit is approved, so each must be given, and the version of the words about what members see. */
 function check(settings = {}) {
@@ -294,7 +296,7 @@ export function createGroups({ db, deletion, clock, log, principal, changer, set
     const { id } = await signedIn(db, principal, request);
     const found = new Map();
     for (const g of await db.all(LISTED, id)) {
-      if (!found.has(g.id)) found.set(g.id, { group: g.id, name: g.name, ...words(g), owners: [], member: Boolean(g.member) });
+      if (!found.has(g.id)) found.set(g.id, { group: g.id, name: g.name, ...words(g), ...shown(g), owners: [], member: Boolean(g.member) });
       found.get(g.id).owners.push(g.owner);
     }
     const order = new Intl.Collator('en', { sensitivity: 'base' });
