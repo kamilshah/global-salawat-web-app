@@ -260,6 +260,8 @@ const GROUPS = [
     ['deleting', 'src/app/api.mjs', [['why the server refused', ".code === 'GROUP_NEEDS_OWNER'", '.code === 0', 'who becomes the only owner']]],
     ['deleting', 'src/client/answer.mjs', [['the code of the server', " && body?.code === 'ACCOUNT_DELETED'", '', 'an answer that does not come']]],
     ['group-count', 'src/app/Count.jsx', [
+      ['where both go is said first', 'Tapped and typed numbers both go to {', '{', 'tapping and typing are one card'],
+      ['the buttons name the group', '(group ? <> to <Name>', '(false ? <> to <Name>', 'tapping and typing are one card'],
       ['nothing is chosen beforehand', 'useState(first || null)', "useState(first || 'x')", 'nothing is chosen'],
       ['the group of the page is chosen', 'useState(first || null)', 'useState(null)', 'from the page of a group'],
       ['the choice goes with a tapped count', 'c.submit(choice.id)', 'c.submit()', 'nothing is chosen'],
@@ -272,7 +274,6 @@ const GROUPS = [
       ['read again after a refusal', 'if (refused) refresh();', '', 'a count refused for the group'],
       ['no question without a group', 'if (!data?.length && chosen === null)', 'if (false)', 'somebody without a group'],
     ]],
-    ['group-count', 'src/app/app.css', [['Submit does not touch the choice', '.choice{margin-bottom:.75rem}\n', '', 'nothing is chosen']]],
     ['group-count', 'src/app/useGroups.mjs', [['what was known stays known', '{ data: old.data, ...next }', 'next', 'a group that can’t be known']]],
     ['group-count', 'src/app/Held.jsx', [
       ['why it was refused', "if (reason === 'GROUP_MEMBERSHIP_INVALID') return", 'if (false) return', 'a count refused for the group'],

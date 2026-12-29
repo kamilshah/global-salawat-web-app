@@ -24,16 +24,17 @@ function useChoice(person, totals, device, first) {
   return { ...groups, chosen, choose, group, id: chosen === null ? null : group?.id };
 }
 
-function GroupChoice({ choice: { state, data, readAgain, chosen, choose, id } }) {
+function GroupChoice({ choice: { state, data, readAgain, chosen, choose, group, id } }) {
   if (!data?.length && chosen === null) return state === 'failed' && !data && <p className="muted">Your groups can’t be loaded just now, so what you submit is for your own total only.</p>;
   return (
     <div className="choice">
-      <label htmlFor="group">Also count towards a group (optional)</label>
+      <label htmlFor="group">Everything you count goes into</label>
       <select id="group" value={chosen ?? ''} onChange={(event) => choose(event.target.value || null)}>
         {id === undefined && <option value={chosen}>Choose</option>}
         <option value="">Personal only</option>
         {data?.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
       </select>
+      {id !== undefined && <p className="muted">Tapped and typed numbers both go to {group ? <><strong><Name>{group.name}</Name></strong> and your own total.</> : <strong>your own total only.</strong>}</p>}
       {id === undefined && data && <Problem>You’re not in the group you chose any more. Please choose again.</Problem>}
       {id === undefined && !data && state === 'loading' && <p>Loading your groups…</p>}
       {id === undefined && !data && state === 'failed' && <><Problem>Your groups can’t be loaded, so nothing can be submitted for this one yet. Your count is kept.</Problem><Button onClick={() => { focusHeading(); readAgain(); }}>Load them again</Button></>}
@@ -48,18 +49,21 @@ export function Count({ person, totals, device, id }) {
   const pending = view ? view.waiting + view.checking : 0;
   const { today, days } = totals.totals ?? {};
   const submit = async () => { if (await act((c) => c.submit(choice.id))) sync(); };
+  const to = <To group={choice.group} />;
   return (
     <>
-      <div className="counter"><Button className="primary tap" onClick={() => act((c) => c.tap())}>Tap to count one</Button></div>
-      {notSaved && <div className="note bad" role="alert"><strong>Not saved. This device couldn’t keep your count.</strong><div className="row"><Button onClick={() => { focusHeading(); look(); }}>Try again</Button></div></div>}
-      <img className="art small" src={art} width="760" height="552" alt={`The Salawat in Arabic. Meaning: ${MEANING}`} />
-      <section className="card">
-        <p className="tally"><span className="muted">Not submitted</span> {view && <span className="big">{number(open)}</span>}</p>
+      <section className="card one">
         <GroupChoice choice={choice} />
-        <Button className="primary wide" off={!open || choice.id === undefined} once onClick={submit}>{open ? `Submit ${number(open)}` : 'Submit'}</Button>
+        <div className="counter"><Button className="primary tap" onClick={() => act((c) => c.tap())}>Tap to count one</Button></div>
+        {notSaved && <div className="note bad" role="alert"><strong>Not saved. This device couldn’t keep your count.</strong><div className="row"><Button onClick={() => { focusHeading(); look(); }}>Try again</Button></div></div>}
+        <img className="art small" src={art} width="760" height="552" alt={`The Salawat in Arabic. Meaning: ${MEANING}`} />
+        <p className="tally"><span className="muted">Not submitted</span> {view && <span className="big">{number(open)}</span>}</p>
+        <Button className="primary wide" off={!open || choice.id === undefined} once onClick={submit}>{open ? <>Submit {number(open)}{to}</> : 'Submit'}</Button>
         {view?.oldest != null && <p className={view.remind ? 'note warn' : 'muted'}>Counted {ago(view.oldest)}.{view.remind && ' Submit it soon: a count held too long can’t be accepted.'}</p>}
         <p className="muted">Kept on this device until you submit it. Clearing this browser’s data loses it.</p>
         <Button off={!open} onClick={() => act((c) => c.takeOff())}>Remove one</Button>
+        <hr />
+        <TypedNumber device={device} most={person.settings.MAX_UNITS_PER_OP} choice={choice} />
       </section>
       <div className="pair">
         <section className="card">
@@ -72,11 +76,13 @@ export function Count({ person, totals, device, id }) {
         </section>
       </div>
       <Held device={device} today={today} />
-      <TypedNumber device={device} most={person.settings.MAX_UNITS_PER_OP} choice={choice} />
       <p className="muted">Counts are your own and self-reported.</p>
     </>
   );
 }
+
+/** On a button, the group that pressing it counts for. Nothing is added for the person's own total. */
+const To = ({ group }) => (group ? <> to <Name>{group.name}</Name></> : null);
 
 function TypedNumber({ device: { newForm, act, sync }, most, choice }) {
   const [value, setValue] = useState('');
@@ -101,8 +107,8 @@ function TypedNumber({ device: { newForm, act, sync }, most, choice }) {
     setValue('');
   };
   return (
-    <section className="card">
-      <h2>Submit a number</h2>
+    <>
+      <h2>Or type a number</h2>
       <p className="muted">For Salawat you recited away from the app.</p>
       <form noValidate onSubmit={(event) => { event.preventDefault(); add(); }}>
         <label htmlFor="units">How many?</label>
@@ -110,8 +116,8 @@ function TypedNumber({ device: { newForm, act, sync }, most, choice }) {
           onKeyDown={(event) => { if (event.key === 'Enter' && event.repeat) event.preventDefault(); }} aria-invalid={wrong || undefined} aria-describedby={wrong ? 'units-wrong' : undefined} />
         {wrong && <p id="units-wrong" className="error" role="alert">Enter a whole number from 1 to {number(most)}.</p>}
         {(choice.group || choice.data?.length > 0) && <p className="muted">Goes to: {choice.group ? <Name>{choice.group.name}</Name> : choice.id === null ? 'Personal only' : 'choose above'}</p>}
-        <div className="row"><Button type="submit" className="primary" off={choice.id === undefined} once>Submit this number</Button></div>
+        <div className="row"><Button type="submit" className="primary" off={choice.id === undefined} once>Submit this number<To group={choice.group} /></Button></div>
       </form>
-    </section>
+    </>
   );
 }

@@ -8,7 +8,7 @@ import { NOW, PERSON, buildApp, chrome, deviceClock, only, serve, until } from '
 const HOUR = 3_600_000;
 const LONG = 'W'.repeat(40);
 const TAP = 'Tap to count one';
-const FIELD = /Also count towards a group/;
+const FIELD = 'Everything you count goes into';
 const binary = findBrowser();
 
 test('Counting for a group', { skip: binary ? false : 'no Chrome or Chromium on this machine (set CHROME_BIN)', concurrency: 4 }, async (t) => {
@@ -33,7 +33,7 @@ test('Counting for a group', { skip: binary ? false : 'no Chrome or Chromium on 
     const p = handy(await browser.open(`${s.url}/#${at(s)}`, { ...options, before: deviceClock(NOW) + script }));
     p.choices = () => p.evaluate("[...(document.querySelector('#group')?.options ?? [])].map((o) => (o.selected ? '> ' : '') + o.textContent)");
     p.choose = async (id) => { await p.find('combobox', FIELD); await p.evaluate(`(() => { const s = document.querySelector('#group'); s.value = '${id}'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`); };
-    p.enter = async (number) => { await p.click('textbox', 'How many?'); await p.type(String(number)); await p.click('button', 'Submit this number'); };
+    p.enter = async (number) => { await p.click('textbox', 'How many?'); await p.type(String(number)); await p.click('button', /^Submit this number/); };
     /** Pixels between the list of groups, or a button, and Submit under it, so that no press lands on the wrong one. */
     p.space = (words) => p.evaluate(`(() => { const all = [...document.querySelectorAll('main button')]; const above = ${words ? `all.find((b) => b.textContent === '${words}')` : "document.querySelector('#group')"}; return all.find((b) => /^Submit/.test(b.textContent)).getBoundingClientRect().top - above.getBoundingClientRect().bottom; })()`);
     p.saved = (n) => p.shows(new RegExp(`Saved today\\s+${n}\\s`));
@@ -44,6 +44,21 @@ test('Counting for a group', { skip: binary ? false : 'no Chrome or Chromium on 
   });
 
   await Promise.all([
+    page('tapping and typing are one card, which says first where both go, and both buttons name it', async (p, s) => {
+      await p.find('combobox', FIELD);
+      await p.shows('Tapped and typed numbers both go to your own total only.');
+      await p.find('button', 'Submit this number');
+      const inOne = "(() => { const card = document.querySelector('#group').closest('section'); return ['.tap', '#units', '.tally'].map((part) => card.contains(document.querySelector('main ' + part))); })()";
+      assert.deepEqual(await p.evaluate(inOne), [true, true, true]);
+      assert.ok(await p.evaluate("document.querySelector('#group').getBoundingClientRect().bottom <= document.querySelector('.tap').getBoundingClientRect().top"), 'the choice is above the tap button');
+      await p.choose(s.group);
+      await p.shows('Tapped and typed numbers both go to Harbour Walk and your own total.');
+      await p.click('button', TAP);
+      await p.find('button', 'Submit 1 to Harbour Walk');
+      await p.find('button', 'Submit this number to Harbour Walk');
+      await p.fits('one card');
+    }),
+
     page('nothing is chosen beforehand; the choice at Submit is for all of it, and for a typed number', async (p, s) => {
       await p.find('combobox', FIELD);
       assert.deepEqual(await p.choices(), ['> Personal only', 'Amber Walk', 'Harbour Walk']);
@@ -54,7 +69,7 @@ test('Counting for a group', { skip: binary ? false : 'no Chrome or Chromium on 
       await p.choose(s.group);
       await p.click('button', TAP);
       await p.shows('Goes to: Harbour Walk');
-      await p.click('button', 'Submit 3');
+      await p.click('button', /^Submit 3/);
       await p.saved(3);
       await p.enter(20);
       await p.saved(23);
@@ -75,7 +90,7 @@ test('Counting for a group', { skip: binary ? false : 'no Chrome or Chromium on 
       await p.click('textbox', 'How many?');
       await p.type('7');
       await p.choose(s.group);
-      await p.click('button', 'Submit this number');
+      await p.click('button', /^Submit this number/);
       await p.saved(7);
       assert.deepEqual(s.ledger(), [[7, 'Harbour']]);
     }),
@@ -98,7 +113,7 @@ test('Counting for a group', { skip: binary ? false : 'no Chrome or Chromium on 
       await p.find('heading', 'Count');
       await until(async () => (await p.choices()).includes('> Harbour Walk'), 'the group to be chosen');
       await p.click('button', TAP);
-      await p.click('button', 'Submit 1');
+      await p.click('button', /^Submit 1/);
       await p.saved(1);
       assert.deepEqual(s.ledger(), [[1, 'Harbour']]);
     }, { at: (s) => `group.${s.group}` }),
@@ -123,7 +138,7 @@ test('Counting for a group', { skip: binary ? false : 'no Chrome or Chromium on 
       await until(async () => (await p.choices()).includes('> Harbour Walk'), 'the group to be chosen');
       await p.block('*/v1/groups'); // once known it stays chosen, also without a connection
       await p.again();
-      await p.click('button', 'Submit 1');
+      await p.click('button', /^Submit 1/);
       await p.saved(1);
       assert.deepEqual(s.ledger(), [[1, 'Harbour']]);
     }, { at: (s) => `count.${s.group}`, script: "{ const real = fetch; let first = true; window.fetch = (url, ...more) => { if (String(url).endsWith('/v1/groups') && first) { first = false; return Promise.reject(new TypeError('made up')); } return real(url, ...more); }; }" }),
@@ -134,11 +149,11 @@ test('Counting for a group', { skip: binary ? false : 'no Chrome or Chromium on 
       await p.click('button', TAP);
       await p.again();
       await p.shows('You’re not in the group you chose any more.');
-      assert.equal((await p.find('button', 'Submit 1')).disabled, true);
+      assert.equal((await p.find('button', /^Submit 1/)).disabled, true);
       assert.deepEqual(await p.choices(), ['> Choose', 'Personal only', 'Amber Walk']);
       await p.fits('choose again');
       await p.choose('');
-      await p.click('button', 'Submit 1');
+      await p.click('button', /^Submit 1/);
       await p.saved(1);
       assert.deepEqual(s.ledger(), [[1, null]]);
     }, { at: (s) => `count.${s.group}` }),
@@ -159,7 +174,7 @@ test('Counting for a group', { skip: binary ? false : 'no Chrome or Chromium on 
       await p.click('button', TAP, { times: 5 });
       await p.shows(/Not submitted\s+5\s/);
       await s.remove();
-      await p.click('button', 'Submit 5');
+      await p.click('button', /^Submit 5/);
       await p.shows('5 from 31 January 2027 not counted. You’re not in that group any more, or it has gone.');
       await p.fits('refused');
       await p.shows('You’re not in the group you chose any more.'); // so that the next one isn't refused too
