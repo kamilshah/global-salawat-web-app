@@ -32,7 +32,7 @@ export class EndedError extends Error {
 const checkEnded = ({ status }, body) => { if (isEnding(status, body)) throw new EndedError(status === 410); };
 
 /**
- * Who is signed in: { account, zone, settings, test }, or null for nobody. Throws if it can't be known. named: an account that the
+ * Who is signed in: { account, zone, name, settings, test }, name null if they have none yet, or null for nobody. Throws if it can't be known. named: an account that the
  * device knows. If nobody is signed in, and that one is being deleted or is gone, it throws an EndedError.
  */
 export async function readSession(named) {
@@ -50,11 +50,19 @@ async function sent(response) {
   if (![200, 201, 400, 401].includes(response.status) || (response.status >= 400 && !code)) throw new Error('not an answer');
   return code ?? 'DONE';
 }
-/** name: which started sign-up the screen is about, from its address. Makes the account: 'DONE', 'VALIDATION_FAILED' (the zone) or 'SIGN_UP_ENDED'. */
-export const signUp = (name, zone) => post('/v1/sign-up', { for: name, adult: true, zone }).then(sent);
+/** started: which started sign-up the screen is about, from its address. Makes the account: 'DONE', 'VALIDATION_FAILED' (the zone) or 'SIGN_UP_ENDED'. */
+export const signUp = (started, zone, name) => post('/v1/sign-up', { for: started, adult: true, zone, name }).then(sent);
 export const stopSignUp = (name) => post('/v1/sign-up/under-18', { for: name }).then(sent);
 /** 'DONE', or 'UNAUTHENTICATED' if this account is not signed in here any more. */
 export const signOut = (account, everywhere) => post(everywhere ? '/v1/sign-out/everywhere' : '/v1/sign-out', {}, naming(account)).then(sent);
+
+/** Gives the name as the server keeps it. Anything else throws. */
+export async function changeName(account, name) {
+  const response = await post('/v1/me/name', { name }, naming(account));
+  const body = await response.json();
+  if (response.status !== 200 || typeof body.name !== 'string') throw new Error('not saved');
+  return body.name;
+}
 
 /** Its answer is not used: what the server says of the account afterwards is. */
 export const deleteAccount = (account) => post('/v1/me/delete', {}, naming(account));

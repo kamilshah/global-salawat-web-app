@@ -1,11 +1,16 @@
 import { useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { signOut } from './api.mjs';
+import { NameForm } from './Name.jsx';
 import { Ask, Button, Problem, number, takeAway } from './controls.jsx';
 
-export function Account({ person, device, corrections, onSignOut }) {
+export function Account({ person, device, corrections, onSignOut, onNamed }) {
   return (
     <>
+      <section className="card">
+        <h2>Your name</h2>
+        <NameForm person={person} onNamed={onNamed} />
+      </section>
       <section className="card">
         <h2>Sign-in</h2>
         <p>With Google. The app keeps only Google’s own number for your Google account, not your name, email address or picture.</p>

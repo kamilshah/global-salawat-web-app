@@ -22,6 +22,7 @@ const CHANGED = 'a number changed while';
 const FAILS = 'when the device fails while sending';
 const TRIED = 'it is tried again when';
 const NEW = 'a new person signs in';
+const RENAMES = 'a person changes their name';
 // test file, source file, then: what is protected, the text to replace (exactly one), the replacement, the test that must notice
 const GROUPS = [
   ['server', 'src/local/server.mjs', [
@@ -178,7 +179,7 @@ const GROUPS = [
       ['no silent failure', 'setThere(!done); setFailed(!done);', 'setThere(false);', 'if the device can’t discard'],
     ]],
     ['everybody', 'src/app/SignedOut.jsx', [
-      ['the reason belongs to the field', ", 'aria-describedby': `${name}-wrong`", '', 'what is wrong is told'],
+      ['the reason belongs to the field', ", 'aria-describedby': `${field}-wrong`", '', 'what is wrong is told'],
       ['a wrong field is told', 'className="error" role="alert"', 'className="error"', 'what is wrong is told'],
       ['a sign-out is told', '<p className="note" role="status">', '<p className="note">', 'what is wrong is told'],
       ['the zone has a name', '<label htmlFor="zone">', '<label>', 'every screen in light'],
@@ -193,11 +194,25 @@ const GROUPS = [
       ['the box must be ticked', "adult: !adult && 'Tick", "adult: false && 'Tick", NEW],
       ['the box starts empty', 'useState(false)', 'useState(true)', NEW],
       ['a zone must be chosen', "zone: !zone && 'Choose", "zone: false && 'Choose", 'if the device has no time zone'],
-      ['a lost yes is still a yes', "await onSignedIn(answer === 'DONE', await accountOf(name))", "answer === 'DONE' ? await onSignedIn(true) : 'nobody'", 'a lost answer to Continue'],
-      ['under 18 is told only once it is true', "return (await stopSignUp(name)) === 'LOCKED' ? 'UNREACHABLE' : 'STOPPED';", "stopSignUp(name).catch(() => {}); return 'STOPPED';", 'someone under 18'],
+      ['a lost yes is still a yes', "await onSignedIn(answer === 'DONE', await accountOf(started))", "answer === 'DONE' ? await onSignedIn(true) : 'nobody'", 'a lost answer to Continue'],
+      ['under 18 is told only once it is true', "return (await stopSignUp(started)) === 'LOCKED' ? 'UNREACHABLE' : 'STOPPED';", "stopSignUp(started).catch(() => {}); return 'STOPPED';", 'someone under 18'],
       ['nor while the site is locked', "=== 'LOCKED' ? 'UNREACHABLE' : 'STOPPED'", "=== 0 ? 'UNREACHABLE' : 'STOPPED'", 'someone under 18'],
       ['pressing again works', 'busy.current = false;', '', 'Continue that reaches nothing'],
       ['only words of the app', "Object.hasOwn(WHY, why ?? '')", 'why', 'each way that signing in'],
+    ]],
+    ['name', 'src/app/Name.jsx', [
+      ['a name that is one', 'if (!cleanName(name)) { setTold({ wrong: NAME_WRONG }); return; }', '', RENAMES],
+      ['not saved is told', "if (kept === null) { setTold({ problem: 'Your name was not saved. Please try again.' }); return; }", 'if (kept === null) return;', RENAMES],
+      ['the name as it is kept', 'setName(kept);', '', RENAMES],
+      ['the words for a made-up one', '<strong>Use a made-up name. Don’t enter a real one.</strong>', "''", 'sign-up asks for'],
+      ['filled in', "MADE_UP ? madeUpName() : ''", "''", 'sign-up asks for'],
+    ]],
+    ['name', 'src/app/SignedOut.jsx', [['the app looks first', 'name: !cleanName(name) && NAME_WRONG', 'name: false', 'sign-up asks for']]],
+    ['name', 'src/app/App.jsx', [
+      ['asked if there is none', 'const nameless = !person.name && ', 'const nameless = false && ', 'somebody from before'],
+      ['but can leave', " && (SCREENS[name].under ?? name) !== 'account'", '', 'somebody from before'],
+      ['the app goes on with the new name', '{ ...now, person: { ...now.person, name } }', 'now', RENAMES],
+      ['the focus after the question', 'takeAway(() => onNamed(name))', 'onNamed(name)', 'somebody from before'],
     ]],
     ['signin', 'src/app/App.jsx', [
       ['a lost sign-out is still one', 'await readSession().catch(() => undefined)', 'undefined', 'a lost answer to Sign out'],
@@ -269,5 +284,5 @@ test('each protection of the app and the local server has a test that fails with
 
 test('the unchanged copy passes, so a failure above means the removal was noticed', async (t) => {
   assert.deepEqual(await failingTests(t, 'server', 'src/app/app.css', (source) => source), []);
-  if (findBrowser()) for (const file of ['home', 'count', 'history', 'access', 'signin', 'leaving', 'everybody', 'deleting', 'total']) assert.deepEqual(await failingTests(t, file, 'src/app/app.css', (source) => source), []);
+  if (findBrowser()) for (const file of ['home', 'count', 'history', 'access', 'signin', 'leaving', 'everybody', 'deleting', 'total', 'name']) assert.deepEqual(await failingTests(t, file, 'src/app/app.css', (source) => source), []);
 });

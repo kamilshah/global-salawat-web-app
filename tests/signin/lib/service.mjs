@@ -69,10 +69,10 @@ export async function service(t, { sqlite = openDatabase(), journal = openDataba
     }
     const choose = async (n) => comeBack((await atGoogle())[`Made-up person ${n}`]);
     /** body: besides the name of the started sign-up. */
-    const agree = (body = { adult: true, zone: 'Europe/London' }) => ask('POST /v1/sign-up', { body: body?.constructor === Object ? { for: shown, ...body } : body });
+    const agree = (body = { adult: true, zone: 'Europe/London', name: 'Blue Lantern' }) => ask('POST /v1/sign-up', { body: body?.constructor === Object ? { for: shown, ...body } : body });
     const tooYoung = () => ask('POST /v1/sign-up/under-18', { body: { for: shown } });
     /** A second tab, with the same cookies, that shows another screen. */
-    const leaveOpen = () => { const name = shown; return { agree: () => ask('POST /v1/sign-up', { body: { for: name, adult: true, zone: 'Asia/Karachi' } }), tooYoung: () => ask('POST /v1/sign-up/under-18', { body: { for: name } }) }; };
+    const leaveOpen = () => { const name = shown; return { agree: () => ask('POST /v1/sign-up', { body: { for: name, adult: true, zone: 'Asia/Karachi', name: 'Blue Lantern' } }), tooYoung: () => ask('POST /v1/sign-up/under-18', { body: { for: name } }) }; };
     /** All of it: a person who is new or known ends up signed in. Gives what the app is told of them. */
     async function signIn(n = 1) {
       if ((await choose(n)).to === '/#confirm') await agree();

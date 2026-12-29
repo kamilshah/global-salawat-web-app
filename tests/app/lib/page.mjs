@@ -44,14 +44,15 @@ function within(promise, what, ms = 3 * PATIENCE) {
   return Promise.race([promise, late]).finally(() => clearTimeout(timer));
 }
 
-export async function buildApp() {
+/** more: for the build, such as define. */
+export async function buildApp(more = {}) {
   const dist = mkdtempSync(join(tmpdir(), 'app-dist-'));
-  await build({ configFile: fileURLToPath(new URL('../../../vite.config.mjs', import.meta.url)), logLevel: 'error', build: { outDir: dist } });
+  await build({ configFile: fileURLToPath(new URL('../../../vite.config.mjs', import.meta.url)), logLevel: 'error', ...more, build: { outDir: dist } });
   return { dist, remove: () => rmSync(dist, { recursive: true, force: true }) };
 }
 
 /** The made-up person that most tests are about. account: what the app is told, not the id in the database. */
-export const PERSON = { id: 'made-up-account-1', account: 'made-up-person', zone: 'Europe/London' };
+export const PERSON = { id: 'made-up-account-1', account: 'made-up-person', zone: 'Europe/London', name: 'Blue Lantern' };
 const TOKEN = 'made-up-session-of-person-1';
 const cookiesOf = new Map(); // the address of a server: the cookie that a browser starts with there
 
@@ -70,7 +71,7 @@ export async function serve(dist, { signedIn = true, ...more } = {}) {
     sqlite.prepare('INSERT INTO sessions (token_hash, account_id, created_day, renewed_day, ends_day) VALUES (?, ?, ?, ?, ?)').run(createHash('sha256').update(TOKEN).digest('hex'), PERSON.id, day, day, '2028-03-06');
   };
   if (signedIn) {
-    sqlite.prepare('INSERT INTO accounts (id, zone, created_at, ref) VALUES (?, ?, ?, ?)').run(PERSON.id, PERSON.zone, NOW, PERSON.account);
+    sqlite.prepare('INSERT INTO accounts (id, zone, created_at, ref, display_name) VALUES (?, ?, ?, ?, ?)').run(PERSON.id, PERSON.zone, NOW, PERSON.account, PERSON.name);
     startSession();
     cookiesOf.set(server.url, cookie);
   }

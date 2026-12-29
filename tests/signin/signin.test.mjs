@@ -21,7 +21,7 @@ test('a new person signs in, confirms 18 or over, and is signed in; next time th
   const made = await p.agree();
   assert.equal(made.status, 201);
   const { body } = await p.ask('GET /v1/session');
-  assert.deepEqual(Object.keys(body).sort(), ['account', 'test', 'zone']);
+  assert.deepEqual(Object.keys(body).sort(), ['account', 'name', 'test', 'zone']);
   assert.equal(body.zone, 'Europe/London');
   assert.equal(s.rows().started_sign_ups.length, 0);
   const { id } = s.rows().accounts[0];
@@ -43,7 +43,7 @@ test('only what the plan names is kept, and no log line holds more than the outc
   const { account } = await p.signIn(1);
   await s.browser().choose(2);
   const { accounts: [{ id, ...person }], sign_in_identities: ids, adult_confirmations: said, sessions } = s.rows();
-  assert.deepEqual(person, { zone: 'Europe/London', created_at: NOW, ref: account, state: 'ACTIVE', deletion_reason: null, deletion_month: null, entry_stored: 0, display_name: null });
+  assert.deepEqual(person, { zone: 'Europe/London', created_at: NOW, ref: account, state: 'ACTIVE', deletion_reason: null, deletion_month: null, entry_stored: 0, display_name: 'Blue Lantern' });
   assert.deepEqual(ids, [{ sub: PEOPLE[0].sub, account_id: id }]);
   assert.deepEqual(said, [{ account_id: id, confirmed_at: NOW, terms_version: 'made-up-1' }]);
   assert.deepEqual(sessions.map(({ token_hash: h, ...rest }) => [/^[0-9a-f]{64}$/.test(h), rest]), [[true, { account_id: id, created_day: day(NOW), renewed_day: day(NOW), ends_day: day(NOW + 400 * DAY) }]]);
@@ -173,10 +173,11 @@ test('Continue is refused without the tick, with an unknown time zone, or with a
   const p = s.browser();
   await p.choose(1);
   const before = s.rows();
+  const name = 'Blue Lantern';
   for (const body of [
-    { zone: 'Europe/London' }, { adult: false, zone: 'Europe/London' }, { adult: 'true', zone: 'Europe/London' }, { adult: 1, zone: 'Europe/London' },
-    { adult: true }, { adult: true, zone: 'Mars/Phobos' }, { adult: true, zone: '+01:00' }, { adult: true, zone: '' }, { adult: true, zone: 5 },
-    { adult: true, zone: 'Europe/London', born: 1990 }, { adult: true, zone: 'Europe/London', for: 5 }, null, [], 'x', '{', 'x'.repeat(1001),
+    { zone: 'Europe/London', name }, { adult: false, zone: 'Europe/London', name }, { adult: 'true', zone: 'Europe/London', name }, { adult: 1, zone: 'Europe/London', name },
+    { adult: true, name }, { adult: true, zone: 'Mars/Phobos', name }, { adult: true, zone: '+01:00', name }, { adult: true, zone: '', name }, { adult: true, zone: 5, name },
+    { adult: true, zone: 'Europe/London' }, { adult: true, zone: 'Europe/London', name, born: 1990 }, { adult: true, zone: 'Europe/London', name, for: 5 }, null, [], 'x', '{', 'x'.repeat(1001),
   ]) {
     const { status, body: said, set } = await p.agree(body);
     assert.deepEqual([status, said.code, set], [400, 'VALIDATION_FAILED', []], JSON.stringify(body));
@@ -381,7 +382,7 @@ test('a change is taken only from the app’s own address and as JSON', async (t
   await q.choose(2);
   const before = s.rows();
   for (const wrong of [{ origin: 'https://evil.example' }, { origin: null }, { origin: 'null' }, { origin: 'http://example.com' }, { origin: `${ORIGIN}.evil.example` }, { 'content-type': 'text/plain' }, { 'content-type': null }, { 'content-type': 'text/plain; application/json' }]) {
-    for (const [b, route, body] of [[q, 'POST /v1/sign-up', { adult: true, zone: 'UTC' }], [q, 'POST /v1/sign-up/under-18'], [p, 'POST /v1/sign-out'], [p, 'POST /v1/sign-out/everywhere']]) {
+    for (const [b, route, body] of [[q, 'POST /v1/sign-up', { adult: true, zone: 'UTC', name: 'Blue Lantern' }], [q, 'POST /v1/sign-up/under-18'], [p, 'POST /v1/me/name', { name: 'Other' }], [p, 'POST /v1/sign-out'], [p, 'POST /v1/sign-out/everywhere']]) {
       const { status, body: said, set } = await b.ask(route, { body, headers: { 'x-account': account, ...wrong } });
       assert.deepEqual([status, said.code, set], [403, 'NOT_FROM_THE_APP', []], `${route} ${JSON.stringify(wrong)}`);
     }

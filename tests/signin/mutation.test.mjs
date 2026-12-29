@@ -27,6 +27,7 @@ const EVERYWHERE = 'signing out on all devices';
 const OTHERS = 'a change is taken only from';
 const FIXED = 'Google’s addresses are fixed';
 
+const MISLEADS = 'what is no name';
 const LIMITED = 'whatever changes something is counted';
 // [test file, code to change, [[protection, text, replacement, start of the test that must fail], ...]]
 const GROUPS = [
@@ -37,7 +38,7 @@ const GROUPS = [
     ['the old session ends, new person', 'await db.batch([endOld, [\'INSERT INTO started', 'await db.batch([[\'INSERT INTO started', OVER],
     ['the tick', 'body.adult === true && ', '', CONTINUE],
     ['a known zone', "ZONE.test(zone) ? new", 'zone ? new', CONTINUE],
-    ['nothing else in the body', ' && Object.keys(body).length === 3', '', CONTINUE],
+    ['nothing else in the body', ' && Object.keys(body).length === 4', '', CONTINUE],
     ['ended sign-ups are refused', "const from = 'FROM started_sign_ups WHERE token_hash = ? AND ends_at > ?'", "const from = 'FROM started_sign_ups WHERE token_hash = ? AND ends_at + 1e12 > ?'", LEFT],
     ['ended sign-ups are removed', ", ['DELETE FROM started_sign_ups WHERE ends_at <= ?', now]", '', LEFT],
     ['ended sessions are removed', "['DELETE FROM sessions WHERE ends_day <= ?', utcDay(now)], ", '', RENEWED],
@@ -50,7 +51,7 @@ const GROUPS = [
     ['under 18 on every device', "sub IN (SELECT sub FROM started_sign_ups WHERE substr(token_hash, 1, 16) = ?)', name", "substr(token_hash, 1, 16) = ?', name", YOUNG],
     ['ended sessions are refused', 'AND s.ends_day > ?`, hash, utcDay(now)', '`, hash', RENEWED],
     ['Continue only for its own person', "need(body.for === nameOf(started), 'SIGN_UP_ENDED');", '', 'an 18+ screen left open'],
-    ['the app can know its own account', 'await accountOf(nameOf(started)), started', 'newId(), started', 'the app can tell the account'],
+    ['the app can know its own account', 'await accountOf(nameOf(started)), name', 'newId(), name', 'the app can tell the account'],
     ['the cookie of the next person stays', "cookies: own ? [dropCookie('sign-up')] : []", "cookies: [dropCookie('sign-up')]", 'an 18+ screen left open'],
     ['once a day', 'const renew = session.renewed_day < today;', 'const renew = true;', RENEWED],
     ['renewed at all', 'const renew = session.renewed_day < today;', 'const renew = false;', RENEWED],
@@ -70,15 +71,40 @@ const GROUPS = [
   ]],
   ['account', 'src/signin/handler.mjs', [
     ['counting names the account', 'session && names(request, session) ?', 'session ?', 'a request that names another account'],
-    ['not in the address', "request.headers.get('x-account') === session.ref", "[request.headers.get('x-account'), new URL(request.url).searchParams.get('account')].includes(session.ref)", 'there are these thirteen routes'],
+    ['not in the address', "request.headers.get('x-account') === session.ref", "[request.headers.get('x-account'), new URL(request.url).searchParams.get('account')].includes(session.ref)", 'there are these fourteen routes'],
   ]],
   ['account', 'src/routes.mjs', [
     ['counts only from the app', "change('submission', createSubmissionHandler({ ...services, principal: changer }))", 'createSubmissionHandler({ ...services, principal: changer })', 'counts and corrections too'],
     ['corrections only from the app', "change('correction', createCorrectionHandler({ ...services, principal: changer }))", 'createCorrectionHandler({ ...services, principal: changer })', 'counts and corrections too'],
   ]],
+  ['display-name', 'src/signin/handler.mjs', [
+    ['a name at sign-up', '&& zone && name &&', '&& zone &&', 'signing up needs a name'],
+    ['kept as it was meant', 'const name = cleanName(body.name);\n    need(body.adult', 'const { name } = body;\n    need(body.adult', 'signing up needs a name'],
+    ['the app is told it', ', name: session.display_name }', ' }', 'signing up needs a name'],
+    ['no name while it is deleted', "SET display_name = ? WHERE id = ? AND state = 'ACTIVE'", 'SET display_name = ? WHERE id = ?', 'a name that arrives as the deletion starts'],
+    ['told that it is deleted', "    need((await db.all(\"SELECT 1 FROM accounts WHERE id = ? AND state = 'ACTIVE'\", id)).length, 'ACCOUNT_DELETING');\n", '', 'a name that arrives as the deletion starts'],
+    ['a new name is one', 'need(name && Object.keys(body).length === 1);', '', 'a person can change'],
+    ['only their own', "WHERE id = ? AND state = 'ACTIVE'\", name, id]", "WHERE id = id OR id = ?\", name, id]", 'a person can change'],
+    ['the limit on a new name', "need(await limits.account(id), 'TOO_MANY');\n    const body", 'const body', 'changing a name is counted'],
+  ]],
+  ['display-name', 'src/signin/display-name.mjs', [
+    ['nothing unseen', "UNSEEN.test(seen.replace(JOINERS, '')) || ", '', MISLEADS],
+    ['joiners only inside a word', ' || JOINER_OUT_OF_PLACE.test(given)', '', MISLEADS],
+    ['joiners where they are needed', "seen.replace(JOINERS, '')", 'seen', 'a name is one line'],
+    ['one way of writing', ".normalize('NFC')", '', 'a name is one line'],
+    ['one space', ".replace(/\\p{Zs}+/gu, ' ')", '', 'a name is one line'],
+    ['something to see', 'SOMETHING_SEEN.test(name) && ', '', MISLEADS],
+    ['not too long', '[...name].length <= LONGEST_NAME && ', '', MISLEADS],
+    ['letters, not halves', '[...name].length', 'name.length', 'a name is one line'],
+    ['no words of the app', '!WORDS_OF_THE_APP.includes(plain)', 'true', MISLEADS],
+    ['in any writing', "name.normalize('NFKC').replace(JOINERS, '').toLowerCase()", 'name.toLowerCase()', MISLEADS],
+    ['no heap of marks', " && !MARKS_IN_A_HEAP.test(name.normalize('NFD'))", '', MISLEADS],
+    ['no address', ' && !ADDRESS.test(plain)', '', MISLEADS],
+    ['no long number', ' && !LONG_NUMBER.test(plain)', '', MISLEADS],
+  ]],
   ['limits', 'src/signin/handler.mjs', [
     ['the limit on counting', "need(await limits.account(who.accountId), 'TOO_MANY');", '', LIMITED],
-    ['the limit on deleting', "need(await limits.account(id), 'TOO_MANY');", '', LIMITED],
+    ['the limit on deleting', "need(await limits.account(id), 'TOO_MANY');\n    await deletion", 'await deletion', LIMITED],
     ['no limit on signing out', 'if (session) await db.batch(', "if (session) need(await limits.account(session.id), 'TOO_MANY');\n    if (session) await db.batch(", 'signing out is never limited'],
     ['the limit on signing in', "if (!await limits.signIn(request)) throw new NotSignedIn('busy');", '', 'starting to sign in is counted'],
   ]],
