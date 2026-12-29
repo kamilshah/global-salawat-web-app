@@ -13,6 +13,7 @@ import { clearDevice, keepLast, lastAccount } from './device.mjs';
 import { NameForm } from './Name.jsx';
 import { Group, ManageGroup } from './Group.jsx';
 import { CreateGroup, Groups, JoinGroup } from './Groups.jsx';
+import { FindGroups, PublicGroup } from './PublicGroups.jsx';
 import { dropInvitation, dropOldInvitation, invitationWaited } from './invitation.mjs';
 import { useCorrections } from './useCorrections.mjs';
 import { useCounter } from './useCounter.mjs';
@@ -27,6 +28,8 @@ const SCREENS = {
   account: { title: 'Account', Screen: Account },
   create: { title: 'Create a group', Screen: CreateGroup, under: 'groups' },
   join: { title: 'Join a group', Screen: JoinGroup, under: 'groups' },
+  find: { title: 'Public groups', Screen: FindGroups, under: 'groups' },
+  public: { title: 'Public group', Screen: PublicGroup, under: 'groups' }, // #public.<id>, before joining
   group: { title: 'Group', Screen: Group, under: 'groups' }, // #group.<id>; its name is in no title, which the browser keeps in its history
   manage: { title: 'Manage group', Screen: ManageGroup, under: 'groups' },
   invite: { title: 'Invite', Screen: ManageGroup, under: 'groups' },
@@ -127,7 +130,7 @@ export function App() {
 /** For who signed up before names were asked for. They are asked once, and can still sign out or delete their account. */
 const NameFirst = ({ person, totals, onNamed }) => (
   <>
-    <p>From now on everybody has a display name, for private groups. Please choose yours to go on.</p>
+    <p>From now on everybody has a display name, for groups. Please choose yours to go on.</p>
     <NameForm person={person} onFail={totals.read} words="Continue" onNamed={(name) => takeAway(() => onNamed(name))} />
   </>
 );
