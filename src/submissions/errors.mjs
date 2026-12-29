@@ -5,7 +5,7 @@ export const ERRORS = Object.freeze({
   UNAUTHENTICATED: { status: 401, retryable: false, message: 'Sign in first.' },
   SIGN_UP_ENDED: { status: 401, retryable: false, message: 'This took too long, or is already done. Sign in again.' },
   NOT_FROM_THE_APP: { status: 403, retryable: false, message: 'This did not come from the app.' },
-  NOT_FOUND: { status: 404, retryable: false, message: 'There is no such submission.' },
+  NOT_FOUND: { status: 404, retryable: false, message: 'There is nothing like that here.' },
   OP_CONFLICT: { status: 409, retryable: false, message: 'This was already sent with different details.' },
   ACCOUNT_DELETING: { status: 409, retryable: true, message: 'This account is being deleted.' },
   ACCOUNT_DELETED: { status: 410, retryable: false, message: 'This account is deleted.' },

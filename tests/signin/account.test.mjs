@@ -31,7 +31,7 @@ test('a request that names another account, or none, is refused on every route a
   for (const wrong of [first, undefined, '', id2, second.toUpperCase(), `${second}, ${first}`]) {
     for (const [route, more] of [
       ['POST /v1/submissions', { body: submission(1) }], ['POST /v1/corrections', { body: { op_id: uuid(), submission_id: id, units: 1 } }],
-      ['GET /v1/me/totals', {}], ['GET /v1/groups', {}], ['GET /v1/me/entries', { query: `?date=${date}` }],
+      ['GET /v1/me/totals', {}], ['GET /v1/groups', {}], ['GET /v1/group', {}], ['GET /v1/me/entries', { query: `?date=${date}` }],
     ]) {
       const { status, body } = await p.ask(route, { ...as(wrong), ...more });
       assert.deepEqual([status, body.code], [401, 'UNAUTHENTICATED'], `${route} ${wrong}`);
@@ -77,10 +77,10 @@ test('counts and corrections too are taken only from the app’s own address and
   assert.deepEqual(s.logs.at(-1), { event: 'correction', status: 403, outcome: 'NOT_FROM_THE_APP' });
 });
 
-test('there are these twenty routes, and the reference of an account is in no address', async (t) => {
+test('there are these twenty-four routes, and the reference of an account is in no address', async (t) => {
   const { s, p } = await twoPeople(t);
   assert.deepEqual(Object.keys(s.routes).sort(), [
-    'GET /v1/groups', 'GET /v1/me/entries', 'GET /v1/me/totals', 'GET /v1/session', 'GET /v1/sign-in', 'GET /v1/sign-in/return', 'GET /v1/total', 'POST /v1/corrections', 'POST /v1/groups/create', 'POST /v1/groups/invite', 'POST /v1/groups/join', 'POST /v1/groups/leave', 'POST /v1/groups/look', 'POST /v1/me/delete', 'POST /v1/me/name', 'POST /v1/sign-out',
+    'GET /v1/group', 'GET /v1/groups', 'GET /v1/me/entries', 'GET /v1/me/totals', 'GET /v1/session', 'GET /v1/sign-in', 'GET /v1/sign-in/return', 'GET /v1/total', 'POST /v1/corrections', 'POST /v1/groups/create', 'POST /v1/groups/invite', 'POST /v1/groups/join', 'POST /v1/groups/leave', 'POST /v1/groups/look', 'POST /v1/groups/member', 'POST /v1/groups/remove', 'POST /v1/groups/withdraw', 'POST /v1/me/delete', 'POST /v1/me/name', 'POST /v1/sign-out',
     'POST /v1/sign-out/everywhere', 'POST /v1/sign-up', 'POST /v1/sign-up/under-18', 'POST /v1/submissions',
   ]);
   const { account } = await p.signIn(1);

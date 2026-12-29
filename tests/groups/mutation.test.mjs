@@ -18,6 +18,11 @@ const ENDS = 'a link works until it ends';
 const SAME_LINK = 'an ended, wrong';
 const SAME_GROUP = 'to somebody who is not a member';
 const BETWEEN = 'what changes between';
+const NAMES = 'members see each other';
+const REMOVES = 'an owner removes a member';
+const NOBODY = 'nobody but an owner';
+const AGAINST = 'two owners who act';
+const STOPS = 'who stops being an owner';
 const LIMITS = 'no more groups, members';
 const NOTHING = 'who has no name';
 
@@ -48,6 +53,23 @@ const GROUPS = [
     ['joining twice at once', ' AND NOT EXISTS (SELECT 1 FROM group_members WHERE group_id = g.id AND account_id = ?)\n', ' AND ? IS NOT NULL\n', BETWEEN],
     ['a name first', 'const needName = async (id) => need(', 'const needName = async (id) => Boolean(', NOTHING],
     ['a change is limited', 'signedIn(db, changer, request)', 'signedIn(db, principal, request)', NOTHING],
+  ]],
+  ['owners', HANDLER, [
+    ['only to its members', "need(mine, 'GROUP_NOT_FOUND');", '', 'a group is shown only'],
+    ['no account is told', 'member: m.ref, name', 'member: m.account_id, name', NAMES],
+    ['A to Z', '.sort((a, b) => order.compare(a.name, b.name))', '', NAMES],
+    ['links end with a removal', '      [`DELETE FROM group_invitations WHERE group_id = ? AND EXISTS (SELECT 1 FROM group_members WHERE group_id = ? AND ref = ?) AND ${BY_AN_OWNER}`, group, group, ref, group, id],\n', '', REMOVES],
+    ['but not by a repeat', ' AND EXISTS (SELECT 1 FROM group_members WHERE group_id = ? AND ref = ?) AND ${BY_AN_OWNER}`, group, group, ref, group, id]', ' AND ${BY_AN_OWNER}`, group, group, id]', REMOVES],
+    ['leaving is not removing', 'need(found?.account_id !== id);', '', NOBODY],
+    ['only an owner', "need(member.role === 'OWNER', 'NOT_ALLOWED');", '', NOBODY],
+    ['an owner when it is removed', 'DELETE FROM group_members WHERE group_id = ? AND ref = ? AND ${BY_AN_OWNER}`, group, ref, group, id]', 'DELETE FROM group_members WHERE group_id = ? AND ref = ?`, group, ref]', STOPS],
+    ['an owner when it is set', 'WHERE group_id = ? AND ref = ? AND ${BY_AN_OWNER}`, owner', 'WHERE group_id = ? AND ref = ? AND (1 OR ${BY_AN_OWNER})`, owner', STOPS],
+    ['told that it was not done', "if ((now.role === 'OWNER') !== owner || Boolean(now.may_invite) !== mayInvite) isOwner(await membership(group, id));", '', AGAINST],
+    ['told that nobody was removed', 'if (await find(group, ref)) isOwner(await membership(group, id));', '', AGAINST],
+    ['only of that group', "may_invite FROM group_members WHERE group_id = ? AND ref = ?'", "may_invite FROM group_members WHERE ? IS NOT NULL AND ref = ?'", NOBODY],
+    ['who may invite', 'may_invite = ? WHERE group_id', 'may_invite = 0 * ? WHERE group_id', 'an owner lets a member'],
+    ['an owner when links are withdrawn', 'WHERE group_id = ? AND ${BY_AN_OWNER}`, group, group, id]', 'WHERE group_id = ?`, group]', STOPS],
+    ['only the links of the group', 'DELETE FROM group_invitations WHERE group_id = ? AND ${BY_AN_OWNER}`, group, group, id]', 'DELETE FROM group_invitations WHERE ${BY_AN_OWNER}`, group, id]', 'an owner withdraws'],
   ]],
   ['joining', 'src/routes.mjs', [['only from the app', 'change(`group-${name}`, handle)', 'handle', NOTHING]]],
   ['joining', 'src/submissions/accept.mjs', [['the only owner is told why', "['ACCOUNT_DELETING', 'GROUP_NEEDS_OWNER'].includes(error?.message)", "error?.message === 'ACCOUNT_DELETING'", 'the only owner can’t leave']]],

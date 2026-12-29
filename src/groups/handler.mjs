@@ -19,6 +19,10 @@ const MINE = `SELECT g.id, g.name, m.role, m.may_invite, c.total_units,
     NOT EXISTS (SELECT 1 FROM group_members o WHERE o.group_id = g.id AND o.role = 'OWNER' AND o.account_id <> m.account_id) AS alone
   FROM group_members m JOIN groups g ON g.id = m.group_id JOIN group_counters c ON c.group_id = g.id
   WHERE m.account_id = ? AND g.state = 'ACTIVE' ORDER BY g.id`;
+const MEMBERS = `SELECT m.account_id, m.ref, m.role, m.may_invite, a.display_name AS name FROM group_members m JOIN accounts a ON a.id = m.account_id
+  WHERE m.group_id = ? ORDER BY m.ref`;
+/** Asked for once more in each statement of an owner, as it can have been taken away since the look. */
+const BY_AN_OWNER = "EXISTS (SELECT 1 FROM group_members WHERE group_id = ? AND account_id = ? AND role = 'OWNER')";
 const ROOM_FOR_ONE_MORE = '(SELECT count(*) FROM group_members WHERE account_id = ?) < ?';
 
 const need = (ok, code = 'VALIDATION_FAILED') => { if (!ok) throw new SubmissionError(code); };
@@ -27,6 +31,10 @@ const utcDay = (ms) => new Date(ms).toISOString().slice(0, 10);
 const newRef = () => crypto.randomUUID().replaceAll('-', '');
 /** No key is stored. The same key of another person is another group, and tells them nothing. */
 const idOf = async (accountId, key) => (await hashToken(`group of ${accountId} ${key}`)).slice(0, 32);
+
+const rights = ({ role, may_invite: mayInvite }) => ({ owner: role === 'OWNER', may_invite: role === 'OWNER' || Boolean(mayInvite) });
+/** What a member is told of the group itself. */
+const told = (g) => ({ group: g.id, name: g.name, ...rights(g), only_owner: g.role === 'OWNER' && Boolean(g.alone), total_units: g.total_units });
 
 /** No limit is approved, so each must be given, and the version of the words about what members see. */
 function check(settings = {}) {
@@ -135,18 +143,69 @@ export function createGroups({ db, clock, log, principal, changer, settings }) {
     return { status: 200, outcome: 'LEFT', body: {} };
   });
 
+  // ---- Only for owners. Doing it again after a lost answer does nothing more.
+  const isOwner = (member) => {
+    need(member, 'GROUP_NOT_FOUND');
+    need(member.role === 'OWNER', 'NOT_ALLOWED');
+  };
+  const byOwner = (event, fields, work) => inGroup(event, fields, async (id, body, member) => {
+    isOwner(member);
+    return work(id, body);
+  });
+  const find = async (group, ref) => (await db.all('SELECT account_id, role, may_invite FROM group_members WHERE group_id = ? AND ref = ?', group, ref))[0];
+
+  // All links of the group end with it, or whoever is removed could come straight back.
+  const remove = byOwner('group-remove', { member: isText }, async (id, { group, member: ref }) => {
+    const found = await find(group, ref);
+    need(found?.account_id !== id); // that is leaving
+    await db.batch([
+      [`DELETE FROM group_invitations WHERE group_id = ? AND EXISTS (SELECT 1 FROM group_members WHERE group_id = ? AND ref = ?) AND ${BY_AN_OWNER}`, group, group, ref, group, id],
+      [`DELETE FROM group_members WHERE group_id = ? AND ref = ? AND ${BY_AN_OWNER}`, group, ref, group, id],
+    ]);
+    if (await find(group, ref)) isOwner(await membership(group, id));
+    return { status: 200, outcome: 'REMOVED', body: {} };
+  });
+
+  const isFlag = (value) => typeof value === 'boolean';
+  const setMember = byOwner('group-member', { member: isText, owner: isFlag, may_invite: isFlag }, async (id, { group, member: ref, owner, may_invite: mayInvite }) => {
+    await db.batch([[`UPDATE group_members SET role = ?, may_invite = ? WHERE group_id = ? AND ref = ? AND ${BY_AN_OWNER}`, owner ? 'OWNER' : 'MEMBER', Number(mayInvite), group, ref, group, id]]);
+    const now = await find(group, ref);
+    need(now, 'NOT_FOUND');
+    if ((now.role === 'OWNER') !== owner || Boolean(now.may_invite) !== mayInvite) isOwner(await membership(group, id));
+    return { status: 200, outcome: 'SET', body: {} };
+  });
+
+  const withdraw = byOwner('group-withdraw', {}, async (id, { group }) => {
+    await db.batch([[`DELETE FROM group_invitations WHERE group_id = ? AND ${BY_AN_OWNER}`, group, group, id]]);
+    isOwner(await membership(group, id));
+    return { status: 200, outcome: 'WITHDRAWN', body: {} };
+  });
+
+  // The group is named in a header, so that it is in no address.
+  const show = respond('group', log, async (request) => {
+    const { id } = await signedIn(db, principal, request);
+    const group = request.headers.get('x-group') ?? '';
+    const [members, mine] = [await db.all(MEMBERS, group), (await db.all(MINE, id)).find((g) => g.id === group)];
+    need(mine, 'GROUP_NOT_FOUND');
+    const order = new Intl.Collator('en', { sensitivity: 'base' });
+    return {
+      status: 200,
+      outcome: 'READ',
+      body: {
+        ...told(mine),
+        members: members.map((m) => ({ member: m.ref, name: m.name, you: m.account_id === id, ...rights(m) })).sort((a, b) => order.compare(a.name, b.name)),
+      },
+    };
+  });
+
   const list = respond('groups', log, async (request) => {
     const { id } = await signedIn(db, principal, request);
-    const groups = (await db.all(MINE, id)).map((g) => {
-      const owner = g.role === 'OWNER';
-      return { group: g.id, name: g.name, owner, only_owner: owner && Boolean(g.alone), may_invite: owner || Boolean(g.may_invite), total_units: g.total_units };
-    });
-    return { status: 200, outcome: 'READ', body: { groups } };
+    return { status: 200, outcome: 'READ', body: { groups: (await db.all(MINE, id)).map(told) } };
   });
 
   return {
-    reads: { 'GET /v1/groups': list },
-    changes: { create, invite, look, join, leave },
+    reads: { 'GET /v1/groups': list, 'GET /v1/group': show },
+    changes: { create, invite, look, join, leave, remove, member: setMember, withdraw },
     clean: () => db.batch([removeEnded(clock())]),
   };
 }

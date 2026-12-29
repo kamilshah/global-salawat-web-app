@@ -71,7 +71,7 @@ const GROUPS = [
   ]],
   ['account', 'src/signin/handler.mjs', [
     ['counting names the account', 'session && names(request, session) ?', 'session ?', 'a request that names another account'],
-    ['not in the address', "request.headers.get('x-account') === session.ref", "[request.headers.get('x-account'), new URL(request.url).searchParams.get('account')].includes(session.ref)", 'there are these twenty routes'],
+    ['not in the address', "request.headers.get('x-account') === session.ref", "[request.headers.get('x-account'), new URL(request.url).searchParams.get('account')].includes(session.ref)", 'there are these twenty-four routes'],
   ]],
   ['account', 'src/routes.mjs', [
     ['counts only from the app', "change('submission', createSubmissionHandler({ ...services, principal: changer }))", 'createSubmissionHandler({ ...services, principal: changer })', 'counts and corrections too'],
