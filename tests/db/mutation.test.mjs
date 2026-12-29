@@ -130,7 +130,6 @@ const WHOLE = 'what is stored about a group';
 const COUNTED = 'a count for a group is stored';
 const LEAVES = 'when an account is deleted it leaves';
 const CLOSED = 'once a group is being deleted';
-const STAYS = 'a group is not removed';
 const ANOTHER_OWNER = "NOT EXISTS (SELECT 1 FROM group_members WHERE group_id = OLD.group_id AND role = 'OWNER' AND account_id <> OLD.account_id)";
 const NAME = 'nobody is in a group without a name';
 const GROUPS = [
@@ -166,7 +165,6 @@ const GROUPS = [
   ['DELETE FROM group_members WHERE group_id = NEW.id;', 'DELETE FROM group_members;', CLOSED],
   ['DELETE FROM group_invitations WHERE group_id = NEW.id;', '', CLOSED],
   ['DELETE FROM group_invitations WHERE group_id = NEW.id;', 'DELETE FROM group_invitations;', CLOSED],
-  ["SELECT RAISE(ABORT, 'GROUP_NOT_READY');", 'SELECT 1;', STAYS],
   ["SELECT RAISE(ABORT, 'ACCOUNT_DELETING') WHERE EXISTS (SELECT 1 FROM accounts WHERE id = NEW.account_id AND state <> 'ACTIVE');", '', LEAVES],
   ["(state = 'ACTIVE' OR (state = 'NEW' AND NEW.role = 'OWNER'))", "state <> 'DELETING'", IN_USE],
   ["(state = 'ACTIVE' OR (state = 'NEW' AND NEW.role = 'OWNER'))", '1', CLOSED],
@@ -220,7 +218,26 @@ function failingTests(t, file, index, sql) {
   });
 }
 
-const [tables, triggers, opaque, corrections, , , , , groups] = MIGRATIONS.map((m) => m.sql);
+// Of 0010: how a group is deleted.
+const OUT = 'a count leaves its group only';
+const FIXED = 'nothing else in a stored row';
+const GOES = 'a group goes only once';
+const DELETE_GROUP = [
+  ['NEW.group_id IS NOT NULL OR ', '', FIXED],
+  ['WHERE id = OLD.group_id AND entry_stored = 1)', 'WHERE id = OLD.group_id)', OUT],
+  ['WHERE id = OLD.group_id AND entry_stored = 1)', 'WHERE entry_stored = 1)', OUT],
+  ...['id', 'public_id', 'account_id', 'op_id', 'salawat_type_id', 'kind', 'units', 'source', 'accepted_at', 'effective_at', 'occurred_local_date', 'attributed_local_date', 'attributed_month',
+    'late_attribution', 'corrected_submission_id', 'reason_code'].map((c) => [`NEW.${c} IS NOT OLD.${c}`, '0', FIXED]),
+  ["SELECT RAISE(ABORT, 'GROUP_COUNTER_MISSING')", 'SELECT 1', 'a count can’t leave a group'],
+  ['folded_units = folded_units + OLD.units', 'folded_units = folded_units', 'each count that leaves'],
+  ['folded_units + OLD.units WHERE group_id = OLD.group_id', 'folded_units + OLD.units', 'each count that leaves'],
+  ['OLD.entry_stored = 0 OR ', '', 'a group without a count'],
+  [' OR EXISTS (SELECT 1 FROM ledger WHERE group_id = OLD.id)', '', GOES],
+  ['INSERT INTO deleted_group_markers (id, deletion_month) VALUES (OLD.id, OLD.deletion_month);', 'SELECT 1;', GOES],
+  ["SELECT RAISE(ABORT, 'GROUP_DELETED');", 'SELECT 1;', GOES],
+];
+
+const [tables, triggers, opaque, corrections, , , , , groups, deleteGroup] = MIGRATIONS.map((m) => m.sql);
 const mutants = [
   ...CONSTRAINTS.map(([table, text, expected]) => [`${table}: ${text.trim()}`, './schema.test.mjs', 0, expected,
     () => change(tables, `CREATE TABLE ${table} (`, ' STRICT;', (sql) => cut(sql, text))]),
@@ -236,6 +253,8 @@ const mutants = [
     () => cut(corrections, text, replacement)]),
   ...GROUPS.map(([text, replacement, expected]) => [`groups ${text}`, './groups.test.mjs', 8, expected,
     () => cut(groups, text, replacement)]),
+  ...DELETE_GROUP.map(([text, replacement, expected]) => [`delete a group ${text}`, './delete-group.test.mjs', 9, expected,
+    () => cut(deleteGroup, text, replacement)]),
 ];
 
 test('each protection has a test that fails without it', { concurrency: 4 }, async (t) => {
@@ -246,5 +265,5 @@ test('each protection has a test that fails without it', { concurrency: 4 }, asy
 });
 
 test('the unchanged migrations pass every file, so a failure above means the removal was noticed', async (t) => {
-  for (const file of ['./schema.test.mjs', './triggers.test.mjs', './opaque-id.test.mjs', './corrections.test.mjs', './groups.test.mjs']) assert.deepEqual(await failingTests(t, file, 0, tables), []);
+  for (const file of ['./schema.test.mjs', './triggers.test.mjs', './opaque-id.test.mjs', './corrections.test.mjs', './groups.test.mjs', './delete-group.test.mjs']) assert.deepEqual(await failingTests(t, file, 0, tables), []);
 });

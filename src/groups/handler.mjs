@@ -1,5 +1,5 @@
-// Private groups: making one, inviting, joining and leaving (#134). What must never happen is refused by the database itself:
-// migrations/0009_groups.sql. The group and the link are in the body, never in an address, as addresses end up in logs.
+// Private groups: making one, inviting, joining, leaving and deleting (#134). What must never happen is refused by the database itself:
+// migrations/0009_groups.sql and 0010. The group and the link are in the body, never in an address, as addresses end up in logs.
 import { cleanName } from '../signin/display-name.mjs';
 import { hashToken, newToken } from '../signin/cookies.mjs';
 import { respond, signedIn, zoneHistory } from '../submissions/accept.mjs';
@@ -48,8 +48,8 @@ function check(settings = {}) {
   return settings;
 }
 
-/** db, clock, log: as for createSubmissionHandler. principal: for reading; changer: for a change, within the limit. Gives { reads, changes, clean }. */
-export function createGroups({ db, clock, log, principal, changer, settings }) {
+/** db, clock, log: as for createSubmissionHandler. deletion: from createDeletion. principal: for reading; changer: for a change, within the limit. Gives { reads, changes, clean }. */
+export function createGroups({ db, deletion, clock, log, principal, changer, settings }) {
   const { MAX_GROUPS, MAX_MEMBERS, MAX_LINKS, WORDS_VERSION, MAX_BODY_BYTES } = check(settings);
   const removeEnded = (now) => ['DELETE FROM group_invitations WHERE ends_at <= ?', now];
   const membership = async (group, accountId) => (await db.all(MEMBERSHIP, group, accountId))[0];
@@ -90,7 +90,7 @@ export function createGroups({ db, clock, log, principal, changer, settings }) {
         ["UPDATE groups SET state = 'ACTIVE' WHERE id = ? AND state = 'NEW'", group],
       ]);
     } catch (error) {
-      if (error.message !== 'GROUP_EXISTS') throw error; // it was made by an earlier try, and the person may have left since
+      if (!['GROUP_EXISTS', 'GROUP_DELETED'].includes(error.message)) throw error; // it was made by an earlier try, and since then the person may have left or it may be deleted
       need(await membership(group, id), 'GROUP_NOT_FOUND');
     }
     const made = await membership(group, id);
@@ -186,6 +186,16 @@ export function createGroups({ db, clock, log, principal, changer, settings }) {
     return { status: 200, outcome: 'WITHDRAWN', body: {} };
   });
 
+  // From the first step on it is gone for everybody. If the rest can't be done now, it is gone on with later.
+  const deleteGroup = byOwner('group-delete', { agreed: ticked }, async (id, { group }) => {
+    await deletion.beginGroup(group, id);
+    if ((await db.all("SELECT 1 FROM groups WHERE id = ? AND state = 'ACTIVE'", group)).length) {
+      isOwner(await membership(group, id)); // it can have been taken away meanwhile
+      need(false, 'STORAGE_TRANSIENT');
+    }
+    return { status: 200, outcome: await deletion.tryToGoOnGroup(group), body: {} };
+  });
+
   // The group is named in a header, so that it is in no address.
   const show = respond('group', log, async (request) => {
     const { id, zone } = await signedIn(db, principal, request);
@@ -219,7 +229,7 @@ export function createGroups({ db, clock, log, principal, changer, settings }) {
 
   return {
     reads: { 'GET /v1/groups': list, 'GET /v1/group': show },
-    changes: { create, invite, look, join, leave, remove, member: setMember, withdraw },
+    changes: { create, invite, look, join, leave, remove, member: setMember, withdraw, delete: deleteGroup },
     clean: () => db.batch([removeEnded(clock())]),
   };
 }

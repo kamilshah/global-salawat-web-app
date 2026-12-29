@@ -191,12 +191,3 @@ test('once a group is being deleted, its members and links are gone, and it is n
   insert(db, 'ledger', correct(3, { units: -1 })); // a person can always take off what they counted
   assert.deepEqual(counter(db), [4, 0, 1000]);
 });
-
-test('a group is not removed, and no count is taken out of one, before the rules for deleting a group (#134, PR 6)', () => {
-  const db = open();
-  insert(db, 'ledger', add(1));
-  refused(db, "UPDATE ledger SET group_id = NULL", /LEDGER_APPEND_ONLY/);
-  db.exec(CLOSING);
-  db.exec("UPDATE groups SET entry_stored = 1 WHERE id = 'g-1'");
-  refused(db, "DELETE FROM groups WHERE id = 'g-1'", /GROUP_NOT_READY/);
-});

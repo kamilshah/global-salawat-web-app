@@ -8,10 +8,11 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
-const COPIED = ['package.json', 'src', 'migrations', 'tests/db', 'tests/deletion', 'tests/submissions', 'tests/signin', 'tests/synthetic'];
+const COPIED = ['package.json', 'src', 'migrations', 'tests/db', 'tests/deletion', 'tests/groups', 'tests/submissions', 'tests/signin', 'tests/synthetic'];
 const DATABASE = 'tests/db/delete-account.test.mjs';
 const STEPS = 'tests/deletion/steps.test.mjs';
 const SERVER = 'tests/deletion/server.test.mjs';
+const OF_GROUPS = 'tests/deletion/groups.test.mjs';
 const LEAVES = 'a ledger row leaves only';
 const POOL = 'each row that leaves';
 const TAKES_NOTHING = 'an account that is being deleted';
@@ -22,6 +23,11 @@ const EVERYTHING = 'everything of the person goes';
 const ONLY = 'only the person who is signed in';
 const WHILE = 'while it can’t be finished';
 const STOPPED = 'stopped before or after any write';
+
+const DATABASE_OF_GROUPS = 'tests/db/delete-group.test.mjs';
+const AFTER = 'restored from before, a deleted group';
+const HEIR = 'restored from before, a group whose only owner';
+const OF_JOURNAL = 'the journal holds a group’s id';
 
 // [test file, changed file, [[what, text, replacement, start of the test that must fail]]]
 const GROUPS = [
@@ -61,13 +67,13 @@ const GROUPS = [
   ]],
   [STEPS, 'src/deletion/steps.mjs', [
     ['signed out at once', "['DELETE FROM sessions WHERE account_id = ?', id],\n  ]);", ']);', EVERYTHING],
-    ['only what was asked for', "if (account.state !== 'DELETING') return 'ACTIVE';", '', 'going on never deletes'],
+    ['only what was asked for', "await enter(ACCOUNT, id);\n    if (state !== 'DELETING') return state;", 'await enter(ACCOUNT, id);', 'going on never deletes'],
     ['the month of the start', " AND state = 'ACTIVE'\"", '"', 'the month of the entry'],
-    ['a repeated entry is no error', ' ON CONFLICT DO NOTHING', '', 'two at once'],
+    ['a repeated entry is no error', '(?, ?) ON CONFLICT DO NOTHING`', '(?, ?)`', 'two at once'],
     ['the journal is read back', "if (!await find()) throw new Error('JOURNAL_ENTRY_MISSING');", '', 'an entry that the journal only seemed'],
-    ['the journal comes first', "if (!account.entry_stored) {\n", 'if (!account.entry_stored) {\n      await db.batch([[\'UPDATE accounts SET entry_stored = 1 WHERE id = ?\', id]]);\n', 'without the journal'],
+    ['the journal comes first', "&& !found.entry_stored) {\n", '&& !found.entry_stored) {\n      await db.batch([[`UPDATE ${table} SET entry_stored = 1 WHERE id = ?`, id]]);\n', 'without the journal'],
     ['corrections leave first', 'ORDER BY id DESC', 'ORDER BY id', STOPPED],
-    ['every piece', 'while ((await db.all', 'if ((await db.all', EVERYTHING],
+    ['every piece', "while ((await db.all('SELECT 1 FROM ledger WHERE account_id", "if ((await db.all('SELECT 1 FROM ledger WHERE account_id", EVERYTHING],
     ['a started sign-up', "      ['DELETE FROM started_sign_ups WHERE sub IN (SELECT sub FROM sign_in_identities WHERE account_id = ?)', id],\n", '', EVERYTHING],
     ['one does not hold up another', 'return outcome; }, stopped);', 'return outcome; });', 'one deletion that can’t go on'],
     ['only fixed names in the log', '/^[A-Z_]+$/.test(error.message) && ', '', 'without the journal'],
@@ -75,12 +81,45 @@ const GROUPS = [
     ['a number of rows', "if (!Number.isSafeInteger(rows) || rows < 1) throw", 'if (false) throw', 'it does not start without'],
   ]],
   [SERVER, 'src/deletion/steps.mjs', [
-    ['deleted again only who is there', "      if (!(await db.all('SELECT 1 FROM accounts WHERE id = ?', id)).length) continue;\n", '', 'restored from'],
+    ['deleted again only who is there', '      if (!there) continue;\n', '', 'restored from'],
     ['deleted again with its own month', 'await begin(id, month);', 'await begin(id);', 'restored from'],
     ['deleted again or known', "await begin(id, month);\n      await goOn(id);", "await begin(id, month);\n      await tryToGoOn(id);", 'after a restore'],
     ['an entry of an earlier month is enough', 'if (!await find()) await journal', 'await journal', 'restored but not'],
     ['a device goes on with it', 'if (waiting) return tryToGoOn(waiting.id);', "if (waiting) return 'STOPPED';", WHILE],
     ['a device is told', "return gone ? 'DELETED' : null;", 'return null;', 'the other devices'],
+  ]],
+  [OF_GROUPS, 'src/deletion/steps.mjs', [
+    ['only by an owner', "\n    AND (? IS NULL OR EXISTS (SELECT 1 FROM group_members WHERE group_id = groups.id AND account_id = ? AND role = 'OWNER'))`, month, id, owner, owner", '`, month, id', 'who stops being an owner'],
+    ['an owner, not a member', "account_id = ? AND role = 'OWNER'))`", 'account_id = ?))`', 'who stops being an owner'],
+    ['of that group', 'group_id = groups.id AND account_id', 'account_id', 'who stops being an owner'],
+    ['only what was asked for', "await enter(GROUP, id);\n    if (state !== 'DELETING') return state;", 'await enter(GROUP, id);', 'two at once delete once'],
+    ['every piece', "while ((await db.all('SELECT 1 FROM ledger WHERE group_id", "if ((await db.all('SELECT 1 FROM ledger WHERE group_id", 'an owner deletes a group'],
+    ['groups are gone on with', "SELECT id, 1 AS is_group FROM groups WHERE state = 'DELETING' UNION ALL SELECT id, 0 FROM", 'SELECT id, 0 AS is_group FROM', 'stopped before or after'],
+    ['no old link', "    await db.batch([['DELETE FROM group_invitations']]);", '   ', AFTER],
+    ['groups first, from the journal', '      await beginGroup(id, null, month);\n      await goOnGroup(id);\n', '', AFTER],
+    ['with its own month', 'beginGroup(id, null, month)', "beginGroup(id, null, '2020-01')", AFTER],
+    ['a marker for one that was never there', "await db.batch([['INSERT INTO deleted_group_markers (id, deletion_month) VALUES (?, ?) ON CONFLICT DO NOTHING', id, month]]);", '', AFTER],
+    ['a marker that is there already', '(?, ?) ON CONFLICT DO NOTHING\', id, month', "(?, ?)', id, month", AFTER],
+    ['no group without an owner', '      await handOver(id);\n', '', HEIR],
+    ['not to who is deleted', "AND account_id <> ? ORDER BY joined_day, ref LIMIT 1', group, id", "ORDER BY joined_day, ref LIMIT 1', group", HEIR],
+    ['who joined first', 'ORDER BY joined_day, ref', 'ORDER BY joined_day DESC, ref', HEIR],
+    ['the lowest reference', 'ORDER BY joined_day, ref', 'ORDER BY joined_day, ref DESC', 'two owners who are both'],
+    ['it goes if nobody stays', 'else { await beginGroup(group); await goOnGroup(group); }', '', HEIR],
+    ['only what needs one', "\n  AND NOT EXISTS (SELECT 1 FROM group_members o WHERE o.group_id = m.group_id AND o.role = 'OWNER' AND o.account_id <> m.account_id)`", '`', 'another owner keeps'],
+  ]],
+  [OF_GROUPS, 'src/groups/handler.mjs', [
+    ['with a tick', "'group-delete', { agreed: ticked }", "'group-delete', { agreed: () => true }", 'an owner deletes a group'],
+    ['told if nothing was deleted', "      isOwner(await membership(group, id)); // it can have been taken away meanwhile\n      need(false, 'STORAGE_TRANSIENT');\n", '', 'who stops being an owner'],
+    ['no new one by a late repeat', "['GROUP_EXISTS', 'GROUP_DELETED']", "['GROUP_EXISTS']", 'a creation that is sent again'],
+  ]],
+  [OF_GROUPS, 'src/submissions/correct.mjs', [
+    ['sent again after its group went', '|CORRECTION_ORIGINAL', '', 'a count or a correction at the moment'],
+  ]],
+  [DATABASE_OF_GROUPS, 'migrations/journal/0002_groups.sql', [
+    ['a month only', " CHECK (deletion_month IS strftime('%Y-%m', deletion_month || '-01'))", '', OF_JOURNAL],
+    ['no change', 'BEFORE UPDATE ON group_deletion_entries BEGIN', 'BEFORE UPDATE ON group_deletion_entries WHEN 0 BEGIN', OF_JOURNAL],
+    ['no removal', 'BEFORE DELETE ON group_deletion_entries BEGIN', 'BEFORE DELETE ON group_deletion_entries WHEN 0 BEGIN', OF_JOURNAL],
+    ['no replacement', 'WHEN EXISTS (SELECT 1', 'WHEN 0 AND EXISTS (SELECT 1', OF_JOURNAL],
   ]],
   [SERVER, 'src/signin/handler.mjs', [
     ['from the app only', "change('delete-account', async (request) => {", "respond('delete-account', log, async (request) => {", ONLY],
@@ -122,5 +161,5 @@ test('each protection of deleting an account has a test that fails without it', 
 });
 
 test('the unchanged copy passes, so a failure above means the removal was noticed', async (t) => {
-  for (const file of [DATABASE, STEPS, SERVER]) assert.deepEqual(await failingTests(t, file), []);
+  for (const file of [DATABASE, DATABASE_OF_GROUPS, STEPS, OF_GROUPS, SERVER]) assert.deepEqual(await failingTests(t, file), []);
 });

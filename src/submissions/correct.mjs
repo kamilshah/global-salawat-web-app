@@ -52,9 +52,9 @@ export function createCorrectionHandler({ db, clock, principal, settings, log, i
         [INSERT_LEDGER, publicId, accountId, op.opId, -units, original.source, original.group_id, now, original.effective_at, original.occurred_local_date,
           original.attributed_local_date, original.attributed_month, original.late_attribution, original.id]);
     } catch (error) {
-      const [refused] = /LEDGER_LIVE_DUPLICATE|CORRECTION_REPEATED|CORRECTION_TOO_LARGE/.exec(error.message) ?? [];
-      if (!refused) throw error;
-      // Another request was saved first. If it was this same correction, the answer is that of a retry.
+      const [refused] = /LEDGER_LIVE_DUPLICATE|CORRECTION_REPEATED|CORRECTION_TOO_LARGE|CORRECTION_ORIGINAL/.exec(error.message) ?? [];
+      if (!refused || (refused === 'CORRECTION_ORIGINAL' && original.group_id === null)) throw error;
+      // Another request was saved first, or the group of the count has just been deleted. If it was this same correction, the answer is that of a retry.
       const winner = replay(await findKey(db, accountId, op.opId), op.payloadHash, now) ?? repeat(await findEarlier(accountId, op), op);
       if (!winner) throw new SubmissionError(refused === 'CORRECTION_TOO_LARGE' ? 'LIMIT_EXCEEDED' : 'STORAGE_TRANSIENT');
       return winner;

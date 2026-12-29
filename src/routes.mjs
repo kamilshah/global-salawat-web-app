@@ -12,14 +12,14 @@ import { createPublicTotalHandler } from './total/read.mjs';
 
 /** countSettings: see submissions/config.mjs. totalSettings: see total/read.mjs. groupSettings: see groups/handler.mjs. The rest is as for createSignIn. Gives { routes, principal, clean }, routes as { 'GET /path': handler }. */
 export function createRoutes({ countSettings, totalSettings, groupSettings, ...signIn }) {
-  const { db, clock, log, origin } = signIn;
+  const { db, deletion, clock, log, origin } = signIn;
   const { routes, principal, changer, clean } = createSignIn(signIn);
   const services = { db, clock, log, principal, settings: countSettings };
   const change = (event, handle) => {
     const refuse = respond(event, log, async () => { throw new SubmissionError('NOT_FROM_THE_APP'); });
     return async (request) => (isFromTheApp(request, origin) ? handle(request) : refuse(request));
   };
-  const groups = createGroups({ db, clock, log, principal, changer, settings: groupSettings });
+  const groups = createGroups({ db, deletion, clock, log, principal, changer, settings: groupSettings });
   return {
     principal,
     clean: async () => { await clean(); await groups.clean(); },

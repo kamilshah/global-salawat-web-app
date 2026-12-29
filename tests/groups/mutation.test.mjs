@@ -38,7 +38,7 @@ const GROUPS = [
     ['the name as it is kept', 'group, cleanName(name), today', 'group, name, today', WHOLE],
     ['only these days', 'LINK_DAYS.includes(days)', 'days > 0', RIGHT],
     ['the key belongs to the person', 'group of ${accountId} ${key}', 'group of ${key}', AGAIN],
-    ['a repeat is no fault', "if (error.message !== 'GROUP_EXISTS') throw error;", 'throw error;', AGAIN],
+    ['a repeat is no fault', "if (!['GROUP_EXISTS', 'GROUP_DELETED'].includes(error.message)) throw error;", 'throw error;', AGAIN],
     ['nobody comes back by a repeat', "need(await membership(group, id), 'GROUP_NOT_FOUND');", '', AGAIN],
     ['only the hash is kept', 'const hash = await hashToken(token);\n    // The', 'const hash = token.padEnd(64);\n    // The', WHOLE],
     ['the account stays on the server', "body: { group, name: made.name }", 'body: { group, name: made.name, by: id }', WHOLE],

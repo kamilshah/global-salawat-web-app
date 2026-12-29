@@ -18,7 +18,7 @@ async function tampered(sql) {
   await s.send(1, { account: 'acct-2' });
   for (const n of [3, 4]) assert.equal((await s.correct(n, body.submission_id, 1)).status, 201);
   assert.deepEqual(drift(s.sqlite, { now: NOW, retention: RETENTION }), []);
-  for (const name of ['ledger_no_update', 'ledger_no_delete', 'ledger_to_pool', 'ledger_count', 'ledger_no_live_duplicate', 'ledger_correction']) s.sqlite.exec(`DROP TRIGGER ${name}`);
+  for (const name of ['ledger_no_update', 'ledger_leaves_group', 'ledger_no_delete', 'ledger_to_pool', 'ledger_count', 'ledger_no_live_duplicate', 'ledger_correction']) s.sqlite.exec(`DROP TRIGGER ${name}`);
   s.sqlite.exec(sql);
   return ids(drift(s.sqlite, { now: NOW, retention: RETENTION }));
 }
@@ -55,6 +55,10 @@ test('the separate calculation notices each kind of wrong total', async () => {
     ['UPDATE total_cohort SET n = n - 1', 'EVER'],
     ['UPDATE account_counters SET ever_contributed = 0', 'PART'],
     ['UPDATE account_counters SET last_period_id = 2', 'PART'],
+    ["INSERT INTO groups (id, name, created_day) VALUES ('g-1', 'Test group', '2027-01-01'); UPDATE group_counters SET total_units = 1", 'I2'],
+    ["INSERT INTO groups (id, name, created_day) VALUES ('g-1', 'Test group', '2027-01-01'); UPDATE group_counters SET folded_units = 1", 'I2'],
+    ["UPDATE ledger SET group_id = 'gone' WHERE id = 2", 'I2'],
+    ["UPDATE ledger SET group_id = 'gone' WHERE id = 4", 'FIX'],
   ];
   for (const [sql, expected] of cases) {
     const found = await tampered(sql);
