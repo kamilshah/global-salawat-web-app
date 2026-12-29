@@ -211,6 +211,7 @@ export function createSignIn({ db, clock, google, deletion, origin, settings, lo
     const name = cleanName(body.name);
     need(name && Object.keys(body).length === 1);
     await db.batch([["UPDATE accounts SET display_name = ? WHERE id = ? AND state = 'ACTIVE'", name, id]]);
+    need((await db.all("SELECT 1 FROM accounts WHERE id = ? AND state = 'ACTIVE'", id)).length, 'ACCOUNT_DELETING');
     return { status: 200, outcome: 'RENAMED', body: { name } };
   });
 
