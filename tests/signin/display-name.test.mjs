@@ -65,3 +65,13 @@ test('changing a name is counted against the limit', async (t) => {
   assert.equal((await p.ask('POST /v1/me/name', { headers: { 'x-account': account }, body: { name: 'Other' } })).status, 429);
   assert.equal(s.rows().accounts[0].display_name, name);
 });
+
+test('a name that arrives as the deletion starts is not stored, and the person is told why', async (t) => {
+  let act = null;
+  const s = await service(t, { wrap: (db) => ({ ...db, batch: async (steps) => { act?.(); act = null; return db.batch(steps); } }) });
+  const p = s.browser();
+  const { account } = await p.signIn(1);
+  act = () => s.sqlite.exec("UPDATE accounts SET state = 'DELETING', deletion_reason = 'USER', deletion_month = '2027-01'");
+  const { status, body } = await p.ask('POST /v1/me/name', { headers: { 'x-account': account }, body: { name: 'Other' } });
+  assert.deepEqual([status, body.code, s.rows().accounts[0].display_name], [409, 'ACCOUNT_DELETING', null]);
+});
