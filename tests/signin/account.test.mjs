@@ -80,7 +80,7 @@ test('counts and corrections too are taken only from the app’s own address and
 test('there are these twenty-four routes, and the reference of an account is in no address', async (t) => {
   const { s, p } = await twoPeople(t);
   assert.deepEqual(Object.keys(s.routes).sort(), [
-    'GET /v1/group', 'GET /v1/groups', 'GET /v1/me/entries', 'GET /v1/me/totals', 'GET /v1/session', 'GET /v1/sign-in', 'GET /v1/sign-in/return', 'GET /v1/total', 'POST /v1/corrections', 'POST /v1/groups/create', 'POST /v1/groups/invite', 'POST /v1/groups/join', 'POST /v1/groups/leave', 'POST /v1/groups/look', 'POST /v1/groups/member', 'POST /v1/groups/remove', 'POST /v1/groups/withdraw', 'POST /v1/me/delete', 'POST /v1/me/name', 'POST /v1/sign-out',
+    'GET /v1/group', 'GET /v1/groups', 'GET /v1/me/entries', 'GET /v1/me/totals', 'GET /v1/session', 'GET /v1/sign-in', 'GET /v1/sign-in/return', 'GET /v1/total', 'POST /v1/corrections', 'POST /v1/groups/create', 'POST /v1/groups/delete', 'POST /v1/groups/invite', 'POST /v1/groups/join', 'POST /v1/groups/leave', 'POST /v1/groups/look', 'POST /v1/groups/member', 'POST /v1/groups/remove', 'POST /v1/groups/withdraw', 'POST /v1/me/delete', 'POST /v1/me/name', 'POST /v1/sign-out',
     'POST /v1/sign-out/everywhere', 'POST /v1/sign-up', 'POST /v1/sign-up/under-18', 'POST /v1/submissions',
   ]);
   const { account } = await p.signIn(1);

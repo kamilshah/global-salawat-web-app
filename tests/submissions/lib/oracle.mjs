@@ -18,7 +18,7 @@ export function snapshot(sqlite) {
   const [basis] = sqlite.prepare('SELECT * FROM publication_basis WHERE slot IS NOT NULL').all();
   return {
     accounts: Object.fromEntries(account_counters.map((a) => [a.account_id, { id: a.account_id, lifetime: a.lifetime_units, folded: a.folded_units }])),
-    groups: {},
+    groups: Object.fromEntries(sqlite.prepare('SELECT * FROM group_counters').all().map((g) => [g.group_id, { id: g.group_id, total: g.total_units, folded: g.folded_units }])),
     global: { gross: global.gross_added_units, corrected: global.corrected_units },
     months: Object.fromEntries(month_totals.map((m) => [m.attributed_month, {
       state: 'OPEN', accepted: m.accepted_units, live: m.live_units, aggregate: 0, pool: m.pool_units, acceptedRows: m.accepted_rows, liveRows: m.live_rows, aggregateRows: 0, poolRows: m.pool_rows,
@@ -60,11 +60,18 @@ export function drift(sqlite, { now, retention, prev = null }) {
     if (!same || key.expires_at !== key.accepted_at + retention) add('I4', `key:${opOf(key)}`, 'key disagrees with its row');
   }
 
+  // I2 is checked above for each group; here that no row names one that is gone.
+  for (const row of ledger) if (row.group_id !== null && !seen.groups[row.group_id]) add('I2', `row:${row.id}`, 'names a group that is not there');
+
+  // Half way through the deletion of a group, a correction can still be in it while its original is not, or the other way.
+  const leaving = new Set(sqlite.prepare("SELECT id FROM groups WHERE state = 'DELETING'").all().map((g) => g.id));
+  const inGroup = (row) => (leaving.has(row.group_id) ? null : row.group_id);
+
   // Corrections: each belongs to a submission it matches, and one op corrects once for good (#96 C-1)
   const fixes = ledger.filter((r) => r.kind === 'CORRECTION');
   for (const [i, row] of fixes.entries()) {
     const original = ledger.find((r) => r.id === row.corrected_submission_id && r.kind === 'ADD');
-    const same = original && ['account_id', 'source', 'group_id', 'effective_at', 'occurred_local_date', 'attributed_local_date', 'attributed_month', 'late_attribution'].every((c) => row[c] === original[c]);
+    const same = original && ['account_id', 'source', 'effective_at', 'occurred_local_date', 'attributed_local_date', 'attributed_month', 'late_attribution'].every((c) => row[c] === original[c]) && inGroup(row) === inGroup(original);
     if (!same) add('FIX', `row:${row.id}`, 'correction disagrees with its original');
     if (fixes.slice(i + 1).some((r) => opOf(r) === opOf(row))) add('FIX', `row:${row.id}`, 'the same correction is stored twice');
   }
