@@ -27,7 +27,7 @@ About 15 minutes. Never put the code or the key in a chat, an issue or a file.
 **As long as the key exists,** put no other Worker or D1 database into this account. The workflow then stops, but the key could still change them.
 
 ## Closing and opening
-Run the workflow with **closed**. The screens still open, but nothing is taken or shown, and counts stay on the devices. Run it with **open** to go on.
+Run the workflow with **closed**. The screens still open, but nothing is taken or shown, and counts stay on the devices. Run it with **open** to go on. Closing also ends every invitation link to a group, so invite again after opening.
 
 **A new code:** change the secret `SITE_CODE` and run the workflow again. Everybody has to enter the new one.
 

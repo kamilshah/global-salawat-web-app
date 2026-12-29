@@ -25,6 +25,7 @@ test('Groups: the list, making one and joining', { skip: binary ? false : 'no Ch
     s.rows = rowsOf(s);
     s.members = () => s.rows('SELECT account_id FROM group_members ORDER BY account_id').map((r) => r.account_id);
     const p = handy(await browser.open(`${s.url}/${at(token)}`, { ...options, before: script }));
+    p.becomes = ({ cookie }) => p.send('Network.setCookie', cookie); // somebody else signs in, in another tab
     p.kept = () => p.evaluate("sessionStorage.getItem('global-salawat-invitation')");
     await run(p, s, token);
     assert.ok(!p.asked.some((url) => url.includes(token)), 'the link was asked for in an address');
@@ -201,6 +202,85 @@ test('Groups: the list, making one and joining', { skip: binary ? false : 'no Ch
       await p.click('button', 'Sign out');
       await p.shows('You are signed out.');
       assert.equal(await p.kept(), null);
+    }, { at: (token) => `#join.${token}` }),
+
+    page('deleting the account forgets the invitation', async (p) => {
+      await p.shows('You’ve been invited to Harbour Walk.');
+      await p.click('link', 'Account');
+      await p.click('link', 'Delete account');
+      await p.click('checkbox', /can’t be undone/);
+      await p.click('button', 'Delete my account');
+      await p.find('heading', 'Account deleted');
+      assert.equal(await p.kept(), null);
+    }, { at: (token) => `#join.${token}` }),
+
+    ...[['while the app is open', (p) => p.again()], ['before the app is opened again', (p) => p.reload()]].map(([when, look]) => page(`an account deleted on another device ${when} leaves no invitation behind`, async (p, s) => {
+      await p.shows('You’ve been invited to Harbour Walk.');
+      assert.equal((await fetch(`${s.url}/v1/me/delete`, { method: 'POST', headers: s.headers, body: '{}' })).status, 200);
+      await look(p);
+      await p.find('heading', 'Account deleted');
+      assert.equal(await p.kept(), null);
+    }, { at: (token) => `#join.${token}` })),
+
+    page('somebody under 18 leaves no invitation behind', async (p) => {
+      await p.click('link', 'Sign in to join');
+      await p.click('link', 'Sign in with Google');
+      await p.click('link', PEOPLE[0].name);
+      await p.click('button', 'I am under 18');
+      await p.shows('No account has been made.');
+      assert.equal(await p.kept(), null);
+    }, { signedIn: false, at: (token) => `#join.${token}` }),
+
+    page('somebody else who has signed in meanwhile doesn’t get the invitation, but can open one of their own', async (p, s) => {
+      const other = another(s, 8);
+      await p.shows('You’ve been invited to Harbour Walk.');
+      await p.becomes(other);
+      await p.reload();
+      await p.shows('Open the invitation link that you were sent');
+      assert.equal(await p.kept(), null);
+      await p.evaluate(`location.hash = '#join.${await s.owner.link(s.group)}'`);
+      await p.shows('You’ve been invited to Harbour Walk.');
+      await p.becomes(another(s, 7));
+      await p.click('link', 'Account');
+      await p.click('button', 'Sign out');
+      await p.shows('Somebody else has signed in');
+      assert.equal(await p.kept(), null);
+    }, { at: (token) => `#join.${token}` }),
+
+    page('nor if they have signed in while the first one was signing up', async (p, s) => {
+      await p.click('link', 'Sign in to join');
+      await p.click('link', 'Sign in with Google');
+      await p.click('link', PEOPLE[0].name);
+      await p.find('button', 'Continue');
+      await p.becomes(another(s, 8));
+      await p.block('*/v1/sign-up');
+      await p.click('checkbox', /18 or over/);
+      await p.click('button', 'Continue');
+      await until(async () => await p.at() === '#signin.other', 'the words about somebody else');
+      assert.equal(await p.kept(), null);
+    }, { signedIn: false, at: (token) => `#join.${token}` }),
+
+    page('a link that opens the app is for who is signed in now, whoever it showed last', async (p) => {
+      await p.shows('You’ve been invited to Harbour Walk.');
+    }, { at: (token) => `#join.${token}`, script: "if (!localStorage.getItem('global-salawat-account')) localStorage.setItem('global-salawat-account', 'somebody-before');" }),
+
+    page('who is signed out meanwhile is told so when making a group or joining one', async (p, s) => {
+      await p.shows('You’ve been invited to Harbour Walk.');
+      s.sqlite.exec('DELETE FROM sessions WHERE account_id = \'' + PERSON.id + '\'');
+      await p.click('checkbox', /what members will see/);
+      await p.click('button', 'Join group');
+      await p.shows('You haven’t joined, as you are signed out here.');
+      await p.shows('Sign in again');
+      s.startSession();
+      await p.again();
+      await until(async () => !(await p.text()).includes('Sign in again'), 'signed in again');
+      await p.evaluate("location.hash = '#create'");
+      s.sqlite.exec('DELETE FROM sessions WHERE account_id = \'' + PERSON.id + '\'');
+      await p.write('Group name', 'Morning Kite');
+      await p.click('checkbox', /what members see/);
+      await p.click('button', 'Create group');
+      await p.shows('Your group was not made, as you are signed out here.');
+      await p.shows('Sign in again');
     }, { at: (token) => `#join.${token}` }),
 
     page('without a link the screen says how to get in, signed in or not', async (p, s) => {

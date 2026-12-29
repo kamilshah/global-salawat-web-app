@@ -13,7 +13,7 @@ import { clearDevice, keepLast, lastAccount } from './device.mjs';
 import { NameForm } from './Name.jsx';
 import { Group, ManageGroup } from './Group.jsx';
 import { CreateGroup, Groups, JoinGroup } from './Groups.jsx';
-import { dropInvitation, invitationWaited } from './invitation.mjs';
+import { dropInvitation, dropOldInvitation, invitationWaited } from './invitation.mjs';
 import { useCorrections } from './useCorrections.mjs';
 import { useCounter } from './useCounter.mjs';
 import { useScreen } from './useScreen.mjs';
@@ -53,17 +53,18 @@ export function App() {
     readSession(last).then((person) => {
       if (person) keepLast(person.account);
       if (person && ['', '#home'].includes(location.hash) && invitationWaited()) history.replaceState(null, '', '#join'); // back from signing in
+      else if (person && last && person.account !== last) dropOldInvitation();
       setSession({ state: person ? 'ready' : 'nobody', person });
-    }, (error) => (error instanceof EndedError ? end(last, error.deleted) : setSession({ state: 'failed' })));
+    }, (error) => (error instanceof EndedError ? (dropOldInvitation(), end(last, error.deleted)) : setSession({ state: 'failed' })));
   }, [end]);
   useEffect(start, [start]);
   const pressed = useRef(false);
   useEffect(() => { if (pressed.current) focusHeading(); }, [session.state, session.person?.account]);
-  /** Shows the first screen of whoever is signed in now, or of nobody. */
-  const enter = (person, note) => {
+  /** Shows the first screen of whoever is signed in now, or of nobody. mine: they are who was here before, and have just signed in. */
+  const enter = (person, note, mine = false) => {
     pressed.current = true;
     keepLast(person?.account);
-    if (!person) dropInvitation(); // it was for whoever has just left
+    if (!mine) dropInvitation(); // it was for whoever has just left
     history.replaceState(null, '', !person ? '#welcome' : invitationWaited() ? '#join' : '#home');
     setSession({ state: person ? 'ready' : 'nobody', person, note });
     return true;
@@ -75,8 +76,8 @@ export function App() {
   const onSignedIn = async (done, own) => {
     const person = await readSession().catch(() => null);
     if (person === null) return 'nobody';
-    if (!done && person.account !== own) return 'other';
-    enter(person);
+    if (!done && person.account !== own) { dropInvitation(); return 'other'; }
+    enter(person, '', true);
     return 'in';
   };
   /** discard: what to do on the device once this person is surely signed out. It gives whether the device did it. */
@@ -99,6 +100,7 @@ export function App() {
       enter(now, now ? 'Somebody else has signed in on this browser since. Your account was not deleted.' : 'You were signed out before, so your account was not deleted. Sign in again to delete it.');
     } catch (error) {
       if (!(error instanceof EndedError)) return 'The app can’t be reached, so it can’t say whether your account is deleted. What is on this device is still there. Please try again.';
+      dropInvitation();
       end(account, error.deleted);
     }
     return '';
@@ -142,7 +144,7 @@ function SignedIn({ person, note, onSignOut, onDelete, onNamed, onEnded }) {
   const { retry } = corrections;
   const asked = device.stopped === 'signIn' || corrections.signIn;
   useEffect(() => { if (asked) read(); }, [asked, read]);
-  useEffect(() => { if (ended) onEnded(person.account, ended === 'deleted'); }, [ended, onEnded, person.account]);
+  useEffect(() => { if (ended) { dropInvitation(); onEnded(person.account, ended === 'deleted'); } }, [ended, onEnded, person.account]);
   const was = useRef(false);
   useEffect(() => {
     if (was.current && !signedOut) { sync(); retry(); } // signed in again, such as in another tab

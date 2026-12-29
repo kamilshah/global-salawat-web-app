@@ -6,6 +6,7 @@ import { JoinFirst } from './Groups.jsx';
 import { signUp, stopSignUp } from './api.mjs';
 import { Button, Problem } from './controls.jsx';
 import { MEANING } from './Home.jsx';
+import { dropInvitation } from './invitation.mjs';
 import { NAME_WRONG, NameField, firstName } from './Name.jsx';
 import { PublicTotal } from './PublicTotal.jsx';
 import { useScreen } from './useScreen.mjs';
@@ -92,7 +93,7 @@ function Confirm({ why: started = '', onSignedIn }) {
     const now = answer === 'STOPPED' || answer === 'VALIDATION_FAILED' ? 'nobody' : await onSignedIn(answer === 'DONE', await accountOf(started));
     if (now === 'in') return;
     busy.current = false;
-    if (answer === 'STOPPED') location.hash = 'under18';
+    if (answer === 'STOPPED') { dropInvitation(); location.hash = 'under18'; }
     else if (now === 'other') location.hash = 'signin.other';
     else if (answer === 'SIGN_UP_ENDED') location.hash = 'signin.late';
     else setWrong(answer === 'VALIDATION_FAILED' ? { zone: 'Choose another time zone. If that doesn’t help, choose another name.' } : { all: UNREACHABLE });

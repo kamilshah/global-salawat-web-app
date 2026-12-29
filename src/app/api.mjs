@@ -128,11 +128,11 @@ export async function readPublicTotal() {
   return total;
 }
 
-/** The entries of one day of this month, newest first: [{ id, units, acceptedAt, late }]. units: what is left of it. */
+/** The entries of one day of this month, newest first: [{ id, units, acceptedAt, late, group }]. units: what is left of it. group: null, or { name }, null if they have left it. */
 export async function readEntries(account, date) {
   const response = await get(`/v1/me/entries?date=${date}`, naming(account));
   const { entries } = await response.json();
   const right = response.ok && entries.every((e) => typeof e.submission_id === 'string' && isCount(e.units) && !Number.isNaN(Date.parse(e.accepted_at)));
   if (!right) throw new Error('not entries');
-  return entries.map((e) => ({ id: e.submission_id, units: e.units, acceptedAt: Date.parse(e.accepted_at), late: e.late_attribution === true }));
+  return entries.map((e) => ({ id: e.submission_id, units: e.units, acceptedAt: Date.parse(e.accepted_at), late: e.late_attribution === true, group: e.group ? { name: e.group.name ?? null } : null }));
 }

@@ -1,18 +1,50 @@
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import art from '../../design/prototype/salawat-text.jpg';
-import { Button, focusHeading, number } from './controls.jsx';
+import { readGroups } from './api.mjs';
+import { Button, Problem, focusHeading, number } from './controls.jsx';
+import { Name } from './Groups.jsx';
 import { Held } from './Held.jsx';
 import { MEANING } from './Home.jsx';
+import { useFresh } from './useGroups.mjs';
 
 const HOUR = 3_600_000;
 const ago = (ms) => { const hours = Math.floor(ms / HOUR); return hours < 1 ? 'less than an hour ago' : hours === 1 ? '1 hour ago' : `${hours} hours ago`; };
 
-export function Count({ person, totals, device }) {
+/**
+ * For which group to count: id, or null for the person alone. id is undefined while the chosen one isn't surely a group of theirs: then nothing can be
+ * submitted, as it would go somewhere else than they chose. first: the group that is chosen when the screen opens, or nothing.
+ */
+function useChoice(person, totals, first) {
+  const groups = useFresh(useCallback(() => readGroups(person.account), [person.account]), totals.read);
+  const [chosen, choose] = useState(first || null);
+  const group = groups.data?.find((g) => g.id === chosen);
+  return { ...groups, chosen, choose, group, id: chosen === null ? null : group?.id };
+}
+
+function GroupChoice({ choice: { state, data, readAgain, chosen, choose, id } }) {
+  if (!data?.length && chosen === null) return state === 'failed' && !data && <p className="muted">Your groups can’t be loaded just now, so what you submit is for your own total only.</p>;
+  return (
+    <>
+      <label htmlFor="group">Also count towards a group (optional)</label>
+      <select id="group" value={chosen ?? ''} onChange={(event) => choose(event.target.value || null)}>
+        {id === undefined && <option value={chosen}>Choose</option>}
+        <option value="">Personal only</option>
+        {data?.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+      </select>
+      {id === undefined && data && <Problem>You’re not in the group you chose any more. Please choose again.</Problem>}
+      {id === undefined && !data && state === 'loading' && <p>Loading your groups…</p>}
+      {id === undefined && !data && state === 'failed' && <><Problem>Your groups can’t be loaded, so nothing can be submitted for this one yet. Your count is kept.</Problem><Button onClick={() => { focusHeading(); readAgain(); }}>Load them again</Button></>}
+    </>
+  );
+}
+
+export function Count({ person, totals, device, id }) {
+  const choice = useChoice(person, totals, id);
   const { view, notSaved, act, look, sync } = device;
   const open = view?.notSubmitted ?? 0;
   const pending = view ? view.waiting + view.checking : 0;
   const { today, days } = totals.totals ?? {};
-  const submit = async () => { if (await act((c) => c.submit())) sync(); };
+  const submit = async () => { if (await act((c) => c.submit(choice.id))) sync(); };
   return (
     <>
       <div className="counter"><Button className="primary tap" onClick={() => act((c) => c.tap())}>Tap to count one</Button></div>
@@ -20,7 +52,8 @@ export function Count({ person, totals, device }) {
       <img className="art small" src={art} width="760" height="552" alt={`The Salawat in Arabic. Meaning: ${MEANING}`} />
       <section className="card">
         <p className="tally"><span className="muted">Not submitted</span> {view && <span className="big">{number(open)}</span>}</p>
-        <Button className="primary wide" off={!open} once onClick={submit}>{open ? `Submit ${number(open)}` : 'Submit'}</Button>
+        <GroupChoice choice={choice} />
+        <Button className="primary wide" off={!open || choice.id === undefined} once onClick={submit}>{open ? `Submit ${number(open)}` : 'Submit'}</Button>
         {view?.oldest != null && <p className={view.remind ? 'note warn' : 'muted'}>Counted {ago(view.oldest)}.{view.remind && ' Submit it soon: a count held too long can’t be accepted.'}</p>}
         <p className="muted">Kept on this device until you submit it. Clearing this browser’s data loses it.</p>
         <Button off={!open} onClick={() => act((c) => c.takeOff())}>Remove one</Button>
@@ -36,23 +69,24 @@ export function Count({ person, totals, device }) {
         </section>
       </div>
       <Held device={device} today={today} />
-      <TypedNumber device={device} most={person.settings.MAX_UNITS_PER_OP} />
+      <TypedNumber device={device} most={person.settings.MAX_UNITS_PER_OP} choice={choice} />
       <p className="muted">Counts are your own and self-reported.</p>
     </>
   );
 }
 
-function TypedNumber({ device: { newForm, act, sync }, most }) {
+function TypedNumber({ device: { newForm, act, sync }, most, choice }) {
   const [value, setValue] = useState('');
   const [wrong, setWrong] = useState(false);
   // One form of the counter for each number typed: pressing again sends the same form, which adds nothing. Only typing ends it.
   // Storing must not: the field is drawn empty a moment later, and a press in between would send its number as a new one.
   const form = useRef(null);
   const add = async () => {
-    form.current ??= newForm();
+    const { id } = choice;
+    if (form.current?.id !== id) form.current = { id, form: newForm() }; // for another group it is another count
     const mine = form.current;
     try {
-      if (!(await act(() => mine.add(value)))) return; // not saved: the number stays, to try again
+      if (!(await act(() => mine.form.add(value, id)))) return; // not saved: the number stays, to try again
     } catch (error) {
       if (!(error instanceof RangeError)) throw error;
       setWrong(true);
@@ -72,7 +106,8 @@ function TypedNumber({ device: { newForm, act, sync }, most }) {
         <input id="units" type="text" inputMode="numeric" autoComplete="off" value={value} onChange={(event) => { form.current = null; setValue(event.target.value); }}
           onKeyDown={(event) => { if (event.key === 'Enter' && event.repeat) event.preventDefault(); }} aria-invalid={wrong || undefined} aria-describedby={wrong ? 'units-wrong' : undefined} />
         {wrong && <p id="units-wrong" className="error" role="alert">Enter a whole number from 1 to {number(most)}.</p>}
-        <div className="row"><Button type="submit" className="primary" once>Submit this number</Button></div>
+        {(choice.group || choice.data?.length > 0) && <p className="muted">Goes to: {choice.group ? <Name>{choice.group.name}</Name> : choice.id === null ? 'Personal only' : 'choose above'}</p>}
+        <div className="row"><Button type="submit" className="primary" off={choice.id === undefined} once>Submit this number</Button></div>
       </form>
     </section>
   );

@@ -60,7 +60,7 @@ function Agree({ agreed, onChange, wrong, children }) {
   );
 }
 
-export function CreateGroup({ person }) {
+export function CreateGroup({ person, totals }) {
   const [name, setName] = useState('');
   const [agreed, setAgreed] = useState(false);
   const key = useRef(crypto.randomUUID()); // the same one until it is made, so that a second try after a lost answer makes no second group
@@ -72,6 +72,8 @@ export function CreateGroup({ person }) {
       const answer = await changeGroup(person.account, 'create', { key: key.current, name, agreed: true }).catch(() => null);
       if (answer?.done && answer.name) return { done: answer };
       if (answer?.code === 'GROUP_LIMIT') return { problem: TOO_MANY };
+      totals.read(); // it tells whether the person is signed out
+      if (answer?.code === 'UNAUTHENTICATED') return { problem: 'Your group was not made, as you are signed out here.' };
       if (answer?.code === 'GROUP_NOT_FOUND') key.current = crypto.randomUUID(); // it was made, and has gone since
       return { problem: 'Your group was not made, as far as the app can tell. Please try again. You won’t get two.' };
     });
@@ -104,12 +106,12 @@ export function CreateGroup({ person }) {
 
 const NoLink = () => <p>Open the invitation link that you were sent, in this browser. If you don’t have it any more, ask the person who sent it.</p>;
 
-export function JoinGroup({ person }) {
+export function JoinGroup({ person, totals }) {
   const token = useInvitation();
-  return token ? <Invitation key={token} token={token} account={person.account} /> : <NoLink />;
+  return token ? <Invitation key={token} token={token} account={person.account} onFail={totals.read} /> : <NoLink />;
 }
 
-function Invitation({ token, account }) {
+function Invitation({ token, account, onFail }) {
   const [found, setFound] = useState({ state: 'loading' });
   const [agreed, setAgreed] = useState(false);
   const [told, run, setTold] = useAsk();
@@ -119,8 +121,8 @@ function Invitation({ token, account }) {
       if (answer.done && answer.name) { setFound({ state: answer.group ? 'member' : 'invited', name: answer.name, group: answer.group }); if (answer.group) dropInvitation(); }
       else if (answer.code === 'INVITATION_ENDED') { setFound({ state: 'ended' }); dropInvitation(); }
       else throw new Error('not an answer about it');
-    }).catch(() => setFound({ state: 'failed' }));
-  }, [account, token]);
+    }).catch(() => { setFound({ state: 'failed' }); onFail(); });
+  }, [account, token, onFail]);
   useEffect(() => { look(); }, [look]);
 
   const go = () => {
@@ -130,6 +132,8 @@ function Invitation({ token, account }) {
       if (answer?.done && answer.name) { dropInvitation(); return { done: answer }; }
       if (answer?.code === 'INVITATION_ENDED') { setFound({ state: 'ended' }); dropInvitation(); return {}; }
       if (answer?.code === 'GROUP_LIMIT') return { problem: 'You can’t join now. The group is full, or you are in as many groups as you can be.' };
+      onFail();
+      if (answer?.code === 'UNAUTHENTICATED') return { problem: 'You haven’t joined, as you are signed out here. The invitation is kept in this tab.' };
       return { problem: 'The app couldn’t be reached. Please try again. You can’t join twice.' };
     });
   };

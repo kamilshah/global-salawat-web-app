@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 /**
  * Something about groups, read when the screen opens and again when the app is looked at again or is back online: { state: 'loading' |
- * 'failed' | 'ready', data, readAgain, refresh }. refresh() leaves what is shown until the answer is there. read(): asks the server. onFail(): the totals can then tell whether the person is signed out.
+ * 'failed' | 'ready', data, readAgain, refresh }. After a failure, data is what was read before, if anything. refresh() leaves what is shown until the answer is there. read(): asks the server. onFail(): the totals can then tell whether the person is signed out.
  */
 export function useFresh(read, onFail) {
   const [shown, setShown] = useState({ state: 'loading' });
@@ -11,7 +11,7 @@ export function useFresh(read, onFail) {
     const turn = latest.current += 1;
     const next = await read().then((data) => ({ state: 'ready', data }), () => ({ state: 'failed' }));
     if (turn !== latest.current) return;
-    setShown(next);
+    setShown((old) => ({ data: old.data, ...next }));
     if (next.state === 'failed') onFail();
   }, [read, onFail]);
   useEffect(() => {
@@ -21,6 +21,6 @@ export function useFresh(read, onFail) {
     addEventListener('online', look);
     return () => { latest.current += 1; document.removeEventListener('visibilitychange', seen); removeEventListener('online', look); };
   }, [look]);
-  const readAgain = useCallback(() => { setShown({ state: 'loading' }); return look(); }, [look]);
+  const readAgain = useCallback(() => { setShown((old) => ({ ...old, state: 'loading' })); return look(); }, [look]);
   return { ...shown, readAgain, refresh: look };
 }
