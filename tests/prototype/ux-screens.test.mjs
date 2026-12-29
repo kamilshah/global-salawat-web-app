@@ -342,3 +342,13 @@ test('a new public group waits for approval before it is listed', () => {
   a.go('find');
   assert.doesNotMatch(a.text(), /Demo Reading Hour/);
 });
+
+test('a public group shows the person’s own total there, also in the list, and a typed number goes to the chosen group', () => {
+  const a = boot(); join(a, 'g3');
+  assert.match(a.text(), /Your count this month<\/h2><p class="big">0</);
+  a.go('count'); a.change('grp', 'g3'); add(a, 40); add(a, 2); a.change('grp', ''); add(a, 7);
+  a.go('group.g3');
+  assert.match(a.text(), /Your count this month<\/h2><p class="big">42</);
+  a.go('groups');
+  assert.match(a.text(), /href="#group.g3"[\s\S]*?Yours: 42</);
+});
