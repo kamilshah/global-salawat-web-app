@@ -22,6 +22,7 @@ const CHANGED = 'a number changed while';
 const FAILS = 'when the device fails while sending';
 const TRIED = 'it is tried again when';
 const NEW = 'a new person signs in';
+const RENAMES = 'a person changes their name';
 // test file, source file, then: what is protected, the text to replace (exactly one), the replacement, the test that must notice
 const GROUPS = [
   ['server', 'src/local/server.mjs', [
@@ -199,6 +200,20 @@ const GROUPS = [
       ['pressing again works', 'busy.current = false;', '', 'Continue that reaches nothing'],
       ['only words of the app', "Object.hasOwn(WHY, why ?? '')", 'why', 'each way that signing in'],
     ]],
+    ['name', 'src/app/Name.jsx', [
+      ['a name that is one', 'if (!cleanName(name)) { setTold({ wrong: NAME_WRONG }); return; }', '', RENAMES],
+      ['not saved is told', "if (kept === null) { setTold({ problem: 'Your name was not saved. Please try again.' }); return; }", 'if (kept === null) return;', RENAMES],
+      ['the name as it is kept', 'setName(kept);', '', RENAMES],
+      ['the words for a made-up one', '<strong>Use a made-up name. Don’t enter a real one.</strong>', "''", 'sign-up asks for'],
+      ['filled in', "MADE_UP ? madeUpName() : ''", "''", 'sign-up asks for'],
+    ]],
+    ['name', 'src/app/SignedOut.jsx', [['the app looks first', 'name: !cleanName(name) && NAME_WRONG', 'name: false', 'sign-up asks for']]],
+    ['name', 'src/app/App.jsx', [
+      ['asked if there is none', 'const nameless = !person.name && ', 'const nameless = false && ', 'somebody from before'],
+      ['but can leave', " && (SCREENS[name].under ?? name) !== 'account'", '', 'somebody from before'],
+      ['the app goes on with the new name', '{ ...now, person: { ...now.person, name } }', 'now', RENAMES],
+      ['the focus after the question', 'takeAway(() => onNamed(name))', 'onNamed(name)', 'somebody from before'],
+    ]],
     ['signin', 'src/app/App.jsx', [
       ['a lost sign-out is still one', 'await readSession().catch(() => undefined)', 'undefined', 'a lost answer to Sign out'],
       ['still signed in is told', 'now === undefined || now?.account', 'now?.account', 'signing out while'],
@@ -269,5 +284,5 @@ test('each protection of the app and the local server has a test that fails with
 
 test('the unchanged copy passes, so a failure above means the removal was noticed', async (t) => {
   assert.deepEqual(await failingTests(t, 'server', 'src/app/app.css', (source) => source), []);
-  if (findBrowser()) for (const file of ['home', 'count', 'history', 'access', 'signin', 'leaving', 'everybody', 'deleting', 'total']) assert.deepEqual(await failingTests(t, file, 'src/app/app.css', (source) => source), []);
+  if (findBrowser()) for (const file of ['home', 'count', 'history', 'access', 'signin', 'leaving', 'everybody', 'deleting', 'total', 'name']) assert.deepEqual(await failingTests(t, file, 'src/app/app.css', (source) => source), []);
 });

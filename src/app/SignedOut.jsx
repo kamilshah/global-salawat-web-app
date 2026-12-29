@@ -1,9 +1,11 @@
 import { useRef, useState } from 'react';
 import art from '../../design/prototype/salawat.jpg';
 import { accountOf } from '../signin/name.mjs';
+import { cleanName } from '../signin/display-name.mjs';
 import { signUp, stopSignUp } from './api.mjs';
 import { Button, Problem } from './controls.jsx';
 import { MEANING } from './Home.jsx';
+import { NAME_WRONG, NameField, firstName } from './Name.jsx';
 import { PublicTotal } from './PublicTotal.jsx';
 import { useScreen } from './useScreen.mjs';
 
@@ -66,11 +68,12 @@ function SignIn({ why }) {
 
 const zoneOfDevice = () => new Intl.DateTimeFormat().resolvedOptions().timeZone;
 
-function Confirm({ why: name = '', onSignedIn }) {
+function Confirm({ why: started = '', onSignedIn }) {
   const [zones] = useState(() => { // the device can use another name for its zone than the list has
     const [all, own] = [Intl.supportedValuesOf('timeZone'), zoneOfDevice()];
     return { own: own && own !== 'Etc/Unknown' ? own : '', all: all.includes(own) || !own || own === 'Etc/Unknown' ? all : [own, ...all] };
   });
+  const [name, setName] = useState(firstName);
   const [adult, setAdult] = useState(false);
   const [zone, setZone] = useState(zones.own);
   const [wrong, setWrong] = useState({});
@@ -83,7 +86,7 @@ function Confirm({ why: name = '', onSignedIn }) {
     setWrong({});
     const answer = await work().catch(() => 'UNREACHABLE');
     // Never into the account of somebody else, who has signed in in another tab: what is counted there would be theirs.
-    const now = answer === 'STOPPED' || answer === 'VALIDATION_FAILED' ? 'nobody' : await onSignedIn(answer === 'DONE', await accountOf(name));
+    const now = answer === 'STOPPED' || answer === 'VALIDATION_FAILED' ? 'nobody' : await onSignedIn(answer === 'DONE', await accountOf(started));
     if (now === 'in') return;
     busy.current = false;
     if (answer === 'STOPPED') location.hash = 'under18';
@@ -92,12 +95,12 @@ function Confirm({ why: name = '', onSignedIn }) {
     else setWrong(answer === 'VALIDATION_FAILED' ? { zone: 'Choose another time zone. The app doesn’t know this one.' } : { all: UNREACHABLE });
   };
   const go = () => {
-    const missing = { adult: !adult && 'Tick the box if you are 18 or over.', zone: !zone && 'Choose your time zone.' };
-    if (missing.adult || missing.zone) return setWrong(missing);
-    return run(() => signUp(name, zone));
+    const missing = { adult: !adult && 'Tick the box if you are 18 or over.', name: !cleanName(name) && NAME_WRONG, zone: !zone && 'Choose your time zone.' };
+    if (missing.adult || missing.name || missing.zone) return setWrong(missing);
+    return run(() => signUp(started, zone, name));
   };
-  const marked = (name) => (wrong[name] ? { 'aria-invalid': true, 'aria-describedby': `${name}-wrong` } : {});
-  const told = (name) => wrong[name] && <p id={`${name}-wrong`} className="error" role="alert">{wrong[name]}</p>;
+  const marked = (field) => (wrong[field] ? { 'aria-invalid': true, 'aria-describedby': `${field}-wrong` } : {});
+  const told = (field) => wrong[field] && <p id={`${field}-wrong`} className="error" role="alert">{wrong[field]}</p>;
   return (
     <form noValidate onSubmit={(event) => { event.preventDefault(); go(); }}>
       <p>This service is for people aged 18 or over.</p>
@@ -105,6 +108,7 @@ function Confirm({ why: name = '', onSignedIn }) {
       {told('adult')}
       <p className="muted">We record only that you confirmed, and when. This is your own declaration, not an age check.</p>
       <p className="placeholder">Terms and privacy notice: not yet written</p>
+      <NameField value={name} onChange={setName} wrong={wrong.name} />
       <label htmlFor="zone">Time zone</label>
       <select id="zone" value={zone} onChange={(event) => setZone(event.target.value)} {...marked('zone')}>
         {!zones.own && <option value="">Choose</option>}
@@ -114,7 +118,7 @@ function Confirm({ why: name = '', onSignedIn }) {
       <p className="muted">Your days start and end in this time zone. It can’t be changed later in this version.</p>
       {told('all')}
       <div className="row"><Button type="submit" className="primary wide" once>Continue</Button></div>
-      <div className="row"><Button className="wide" once onClick={() => run(async () => { return (await stopSignUp(name)) === 'LOCKED' ? 'UNREACHABLE' : 'STOPPED'; })}>I am under 18</Button></div>
+      <div className="row"><Button className="wide" once onClick={() => run(async () => { return (await stopSignUp(started)) === 'LOCKED' ? 'UNREACHABLE' : 'STOPPED'; })}>I am under 18</Button></div>
     </form>
   );
 }

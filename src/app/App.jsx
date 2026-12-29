@@ -3,13 +3,14 @@ import mark from '../../design/prototype/salawat-mark.jpg';
 import { Account } from './Account.jsx';
 import { EndedError, deleteAccount, onLocked, readSession } from './api.mjs';
 import { Count } from './Count.jsx';
-import { Button, Problem, focusHeading } from './controls.jsx';
+import { Button, Problem, focusHeading, takeAway } from './controls.jsx';
 import { DeleteAccount, Ended } from './Delete.jsx';
 import { Day, History } from './History.jsx';
 import { Home } from './Home.jsx';
 import { SignedOut } from './SignedOut.jsx';
 import { dayName } from './days.mjs';
 import { clearDevice, keepLast, lastAccount } from './device.mjs';
+import { NameForm } from './Name.jsx';
 import { useCorrections } from './useCorrections.mjs';
 import { useCounter } from './useCounter.mjs';
 import { useScreen } from './useScreen.mjs';
@@ -75,6 +76,8 @@ export function App() {
     return enter(now, `${now ? 'Somebody else has signed in on this browser since. They are still signed in.' : 'You are signed out.'}${!now && everywhere && !done ? ' Your other devices may still be signed in. To be sure, sign in and choose this again.' : ''}${kept}`);
   };
 
+  const onNamed = (name) => setSession((now) => (now.state === 'ready' ? { ...now, person: { ...now.person, name } } : now));
+
   /** Gives why the account is still there, or nothing once another screen is shown. */
   const onDelete = async () => {
     const { account } = session.person;
@@ -95,7 +98,7 @@ export function App() {
       {session.person?.test && <p className="test"><strong>Test version</strong> · made-up data · all limits are test values</p>}
       <header className="brand"><img src={mark} alt="" width="26" height="34" /><span>Global Salawat</span></header>
       {locked && <Problem><strong>This site has locked.</strong> What you count is kept on this device. <a href="/">Open the page again</a> and enter the code.</Problem>}
-      {session.state === 'ready' ? <SignedIn key={session.person.account} person={session.person} note={session.note} onSignOut={onSignOut} onDelete={onDelete} onEnded={end} />
+      {session.state === 'ready' ? <SignedIn key={session.person.account} person={session.person} note={session.note} onSignOut={onSignOut} onDelete={onDelete} onNamed={onNamed} onEnded={end} />
         : session.state === 'nobody' ? <SignedOut note={session.note} onSignedIn={onSignedIn} />
         : session.state === 'ended' ? <Ended deleted={session.deleted} cleared={session.cleared} onCheck={start} onLeave={() => { pressed.current = true; setSession({ state: 'nobody' }); }} /> : (
         <main>
@@ -108,7 +111,15 @@ export function App() {
   );
 }
 
-function SignedIn({ person, note, onSignOut, onDelete, onEnded }) {
+/** For who signed up before names were asked for. They are asked once, and can still sign out or delete their account. */
+const NameFirst = ({ person, onNamed }) => (
+  <>
+    <p>From now on everybody has a display name, for private groups. Please choose yours to go on.</p>
+    <NameForm person={person} words="Continue" onNamed={(name) => takeAway(() => onNamed(name))} />
+  </>
+);
+
+function SignedIn({ person, note, onSignOut, onDelete, onNamed, onEnded }) {
   const { screen, heading } = useScreen(SCREENS, titleOf);
   const { name, date } = screen;
   const totals = useTotals(person);
@@ -126,18 +137,19 @@ function SignedIn({ person, note, onSignOut, onDelete, onEnded }) {
     if (was.current && !signedOut) { sync(); retry(); } // signed in again, such as in another tab
     was.current = signedOut;
   }, [signedOut, sync, retry]);
-  const Screen = date ? Day : SCREENS[name].Screen;
+  const nameless = !person.name && (SCREENS[name].under ?? name) !== 'account';
+  const Screen = nameless ? NameFirst : date ? Day : SCREENS[name].Screen;
   return (
     <div className="shell">
       <nav aria-label="Main">
         {Object.entries(SCREENS).map(([key, { title, under }]) => !under && <a key={key} href={`#${key}`} aria-current={key === (SCREENS[name].under ?? name) ? 'page' : undefined}>{title}</a>)}
       </nav>
       <main>
-        <h1 ref={heading} tabIndex={-1}>{titleOf(screen)}</h1>
+        <h1 ref={heading} tabIndex={-1}>{nameless ? 'Choose a display name' : titleOf(screen)}</h1>
         {signedOut && <Problem><strong>You are signed out here.</strong> What you count is kept on this device until you sign in again. <a href="/v1/sign-in">Sign in again</a></Problem>}
         {note && name === 'home' && <p className="note warn" role="status">{note}</p>}
         {name !== 'history' && corrections.answers.some((a) => a.outcome === 'refused') && <p className="note bad" role="alert"><strong>A correction was not saved.</strong> <a href="#history">See why</a></p>}
-        <Screen key={date} date={date} person={person} totals={totals} device={device} corrections={corrections} onSignOut={onSignOut} onDelete={onDelete} />
+        <Screen key={date} date={date} person={person} totals={totals} device={device} corrections={corrections} onSignOut={onSignOut} onDelete={onDelete} onNamed={onNamed} />
       </main>
     </div>
   );

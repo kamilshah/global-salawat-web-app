@@ -45,7 +45,7 @@ async function signIn(server) {
   assert.equal(back.origin, server.url);
   const [screen, name] = (await step(back.pathname + back.search)).headers.location.split('.');
   assert.equal(screen, '/#confirm');
-  assert.equal((await step('/v1/sign-up', { method: 'POST', body: JSON.stringify({ for: name, adult: true, zone: 'Europe/London' }) })).status, 201);
+  assert.equal((await step('/v1/sign-up', { method: 'POST', body: JSON.stringify({ for: name, adult: true, zone: 'Europe/London', name: 'Blue Lantern' }) })).status, 201);
   const session = JSON.parse((await step('/v1/session')).text);
   assert.deepEqual([session.test, session.zone, session.settings.MAX_UNITS_PER_OP], [true, 'Europe/London', 1000]);
   return { ...headers(), 'x-account': session.account };

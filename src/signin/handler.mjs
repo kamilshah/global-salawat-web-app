@@ -3,6 +3,7 @@
 import { respond } from '../submissions/accept.mjs';
 import { SubmissionError } from '../submissions/errors.mjs';
 import { readText } from '../submissions/request.mjs';
+import { cleanName } from './display-name.mjs';
 import { dropCookie, hashToken, newToken, readCookie, setCookie } from './cookies.mjs';
 import { isFromTheApp } from './from-the-app.mjs';
 import { NotSignedIn } from './openid.mjs';
@@ -67,7 +68,7 @@ export function createSignIn({ db, clock, google, deletion, origin, settings, lo
     const token = readCookie(request, 'session');
     if (!token) return null;
     const hash = await hashToken(token);
-    const [found] = await db.all(`SELECT s.renewed_day, a.id, a.zone, a.ref FROM sessions s JOIN accounts a ON a.id = s.account_id
+    const [found] = await db.all(`SELECT s.renewed_day, a.id, a.zone, a.ref, a.display_name FROM sessions s JOIN accounts a ON a.id = s.account_id
       WHERE s.token_hash = ? AND s.ends_day > ?`, hash, utcDay(now));
     return found ? { ...found, token, hash } : null;
   }
@@ -147,7 +148,8 @@ export function createSignIn({ db, clock, google, deletion, origin, settings, lo
   const signUp = change('sign-up', async (request) => {
     const body = await readBody(request);
     const zone = knownZone(body.zone);
-    need(body.adult === true && zone && typeof body.for === 'string' && Object.keys(body).length === 3);
+    const name = cleanName(body.name);
+    need(body.adult === true && zone && name && typeof body.for === 'string' && Object.keys(body).length === 4);
 
     const now = clock();
     const started = await hashToken(readCookie(request, 'sign-up'));
@@ -162,7 +164,7 @@ export function createSignIn({ db, clock, google, deletion, origin, settings, lo
     try {
       await db.batch([
         endOld,
-        [`INSERT INTO accounts (id, zone, created_at, ref) SELECT ?, ?, ?, ? ${from}`, accountId, zone, now, await accountOf(nameOf(started)), started, now],
+        [`INSERT INTO accounts (id, zone, created_at, ref, display_name) SELECT ?, ?, ?, ?, ? ${from}`, accountId, zone, now, await accountOf(nameOf(started)), name, started, now],
         [`INSERT INTO sign_in_identities (sub, account_id) SELECT sub, ? ${from}`, accountId, started, now],
         [`INSERT INTO adult_confirmations (account_id, confirmed_at, terms_version) SELECT ?, ?, ? ${from}`, accountId, now, TERMS_VERSION, started, now],
         [`INSERT INTO sessions (token_hash, account_id, created_day, renewed_day, ends_day) SELECT ?, ?, ?, ?, ? ${from}`, hash, accountId, ...daysFrom(now), started, now],
@@ -199,7 +201,17 @@ export function createSignIn({ db, clock, google, deletion, origin, settings, lo
     const [today, , ends] = daysFrom(now);
     const renew = session.renewed_day < today;
     if (renew) await db.batch([['UPDATE sessions SET renewed_day = ?, ends_day = ? WHERE token_hash = ?', today, ends, session.hash]]);
-    return { status: 200, outcome: renew ? 'RENEWED' : 'SIGNED_IN', body: { ...about, account: session.ref, zone: session.zone }, cookies: renew ? [sessionCookie(session.token)] : [] };
+    return { status: 200, outcome: renew ? 'RENEWED' : 'SIGNED_IN', body: { ...about, account: session.ref, zone: session.zone, name: session.display_name }, cookies: renew ? [sessionCookie(session.token)] : [] };
+  });
+
+  const rename = change('name', async (request) => {
+    const { id } = await namedSession(request) ?? await refuseSignedOut(request);
+    need(await limits.account(id), 'TOO_MANY');
+    const body = await readBody(request);
+    const name = cleanName(body.name);
+    need(name && Object.keys(body).length === 1);
+    await db.batch([["UPDATE accounts SET display_name = ? WHERE id = ? AND state = 'ACTIVE'", name, id]]);
+    return { status: 200, outcome: 'RENAMED', body: { name } };
   });
 
   // Signing out is never limited: it only takes sessions away, and somebody else may use the device next.
@@ -243,6 +255,7 @@ export function createSignIn({ db, clock, google, deletion, origin, settings, lo
       'POST /v1/sign-up': signUp,
       'POST /v1/sign-up/under-18': underAge,
       'GET /v1/session': whoAmI,
+      'POST /v1/me/name': rename,
       'POST /v1/sign-out': signOut,
       'POST /v1/sign-out/everywhere': signOutEverywhere,
       'POST /v1/me/delete': deleteAccount,
