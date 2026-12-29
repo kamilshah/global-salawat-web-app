@@ -47,10 +47,10 @@ const GROUPS = [
     ['ended links are removed', 'await db.batch([removeEnded(now), [', 'await db.batch([[', ENDS],
     ['one answer for a link', "need(found, 'INVITATION_ENDED');", "need(found, token.length === 43 ? 'INVITATION_ENDED' : 'VALIDATION_FAILED');", SAME_LINK],
     ['one answer for a group', "need(member, 'GROUP_NOT_FOUND');\n    return", "need(member, (await db.all('SELECT 1 FROM groups WHERE id = ?', body.group)).length ? 'NOT_ALLOWED' : 'GROUP_NOT_FOUND');\n    return", SAME_GROUP],
-    ['the right to invite', "need(member.role === 'OWNER' || member.may_invite, 'NOT_ALLOWED');", '', 'only an owner, or a member who may'],
+    ['the right to invite', "(member.role === 'OWNER' || member.may_invite), 'NOT_ALLOWED');", "true, 'NOT_ALLOWED');", 'only an owner, or a member who may'],
     ['the right to invite, when it is stored', " AND (role = 'OWNER' OR may_invite = 1) AND", ' AND', BETWEEN],
     ['the link, when it is used', 'WHERE i.token_hash = ? AND i.ends_at > ? AND g.state = \'ACTIVE\' AND NOT', 'WHERE i.token_hash = ? AND i.ends_at > ? + 1e12 AND g.state = \'ACTIVE\' AND NOT', WHOLE],
-    ['how many groups a person has', "SELECT ?, ?, ?, ? WHERE ${ROOM_FOR_ONE_MORE}`, group, cleanName(name), cleanAbout(about).text, today, id, MAX_GROUPS]", 'VALUES (?, ?, ?, ?)`, group, cleanName(name), cleanAbout(about).text, today]', LIMITS],
+    ['how many groups a person has', 'WHERE ${ROOM_FOR_ONE_MORE} AND ${ROOM_FOR_A_PUBLIC_ONE}`', 'WHERE (1 OR ${ROOM_FOR_ONE_MORE}) AND ${ROOM_FOR_A_PUBLIC_ONE}`', LIMITS],
     ['how many a person joins', ' AND ${ROOM_FOR_ONE_MORE}`,\n      id, newRef(), utcDay(now), WORDS_VERSION, await hashToken(token), now, id, MAX_MEMBERS, id, MAX_GROUPS]', '`,\n      id, newRef(), utcDay(now), WORDS_VERSION, await hashToken(token), now, id, MAX_MEMBERS]', LIMITS],
     ['how many are in a group', 'WHERE group_id = g.id) < ? AND', 'WHERE group_id = g.id) < 1000 + ? AND', LIMITS],
     ['how many links work', "WHERE group_id = ?) < ?`, hash", "WHERE group_id = ?) < 1000 + ?`, hash", LIMITS],
@@ -98,6 +98,26 @@ const GROUPS = [
   ['joining', 'src/submissions/accept.mjs', [['the only owner is told why', "['ACCOUNT_DELETING', 'GROUP_NEEDS_OWNER'].includes(error?.message)", "error?.message === 'ACCOUNT_DELETING'", 'the only owner can’t leave']]],
 ];
 
+// Public groups (#151).
+const LISTED = 'a public group is listed';
+const JOINS = 'anybody signed in joins';
+const HIDDEN = 'a private, unknown or deleted';
+const NOINVITE = 'no link and no right';
+const SEEN = 'who is not an owner is told';
+const MANY = 'there are only so many public';
+GROUPS.push(['public', HANDLER, [
+  ['only public ones are listed', "WHERE g.visibility = 'PUBLIC' AND g.state", 'WHERE g.state', LISTED],
+  ['only public ones are joined', "const open = \"SELECT name FROM groups WHERE id = ? AND visibility = 'PUBLIC' AND state = 'ACTIVE'\";", "const open = \"SELECT name FROM groups WHERE id = ? AND state = 'ACTIVE'\";", HIDDEN],
+  ['the tick before joining from the list', "change('group-join-public', { group: isText, agreed: ticked }", "change('group-join-public', { group: isText, agreed: () => true }", JOINS],
+  ['how many public groups there are', "ROOM_FOR_ONE_MORE} AND ${ROOM_FOR_A_PUBLIC_ONE}`", "ROOM_FOR_ONE_MORE} AND (1 OR ${ROOM_FOR_A_PUBLIC_ONE})`", MANY],
+  ['how many are in a public group', 'WHERE group_id = groups.id) < ? AND', 'WHERE group_id = groups.id) < 1000 + ? AND', MANY],
+  ['no link there', "member.visibility !== 'PUBLIC' && ", '', NOINVITE],
+  ['no right to invite there', "need(!(open && asked), 'NOT_ALLOWED');", '', NOINVITE],
+  ['no total for who is no owner', '...(seesAll(g) && { total_units: g.total_units })', 'total_units: g.total_units', SEEN],
+  ['only owners and oneself', "sorted.filter((m) => m.role === 'OWNER' || m.account_id === id)", 'sorted', SEEN],
+  ['only one’s own counts', 'all.filter((l) => l.member !== null && l.member === own)', 'all', SEEN],
+]]);
+
 // What a group is for (#145).
 const WORDS = 'a group is made with or without words';
 const OWNERS = 'owners change the words';
@@ -107,8 +127,8 @@ const REFUSED = 'each kind that is refused';
 const ALLOWED = 'words that are allowed';
 GROUPS.push(['about', HANDLER, [
   ['cleaned before storing', 'cleanAbout(about).text, today', 'about, today', WORDS],
-  ['checked when creating', '{ about: isAbout }', '{ about: isText }', WORDS],
-  ['larger when creating', '{ about: isAbout }, MAX_TEXT_BODY_BYTES);', '{ about: isAbout });', LARGE],
+  ['checked when creating', '{ about: isAbout, public:', '{ about: isText, public:', WORDS],
+  ['larger when creating', "typeof value === 'boolean' }, MAX_TEXT_BODY_BYTES);", "typeof value === 'boolean' });", LARGE],
   ['larger when changing', '  }, MAX_TEXT_BODY_BYTES);\n\n  const isFlag', '  });\n\n  const isFlag', LARGE],
   ['not over newer words', 'AND about IS ? AND', 'AND ? IS NOT 1 AND', OWNERS],
   ['starting from none', 'from || null', 'from', OWNERS],
