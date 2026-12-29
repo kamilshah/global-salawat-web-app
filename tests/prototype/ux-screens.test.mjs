@@ -272,3 +272,73 @@ test('a WhatsApp invitation needs a connection, and someone who cannot invite ha
   const b = boot(); b.go('group.g1');
   assert.doesNotMatch(b.text(), /whatsappinvite|#manage\.g1/);
 });
+
+// Public groups: a proposal of the plan, shown so that the Owner can try it. Nothing of it is approved for building.
+const join = (a, id) => { a.go('public.' + id); a.set('#ackp', true); a.act('joinpublic', { id }); };
+const add = (a, units) => { a.go('count'); a.set('#units', String(units)); a.main.listeners.submit({ preventDefault() {}, target: { id: 'manual' } }); a.run(); };
+
+test('public groups are listed from A to Z, with their purpose, and marked as a proposal', () => {
+  const a = boot(); a.go('groups');
+  assert.match(a.text(), /href="#find"/);
+  a.go('find');
+  assert.ok(a.text().indexOf('Demo Open Recitation') < a.text().indexOf('Demo Small Circle'));
+  assert.match(a.text(), /made-up group that anyone signed in can join/);
+  assert.match(a.text(), /proposal/);
+});
+
+test('a public group hides its total until enough people have counted, and rounds it', () => {
+  const a = boot(); a.go('public.g4');
+  assert.match(a.text(), /No figure yet/);
+  assert.doesNotMatch(a.text(), /class="big"/);
+  a.go('public.g3');
+  assert.match(a.text(), /45,200/);
+});
+
+test('joining a public group needs the tick, and shows the person only their own counts', () => {
+  const a = boot(); a.go('public.g3');
+  assert.match(a.text(), /Owners see your display name and each of your counts/);
+  a.act('joinpublic', { id: 'g3' });
+  assert.match(a.text(), /Tick the box to join/);
+  join(a, 'g3');
+  assert.match(a.text(), /Your counts/);
+  assert.doesNotMatch(a.text(), /Demo Member G/);
+  assert.match(a.text(), /Demo Member F/); // who the owner is
+  a.go('count'); a.change('grp', 'g3'); add(a, 40); a.go('group.g3');
+  assert.match(a.text(), />40</);
+});
+
+test('an owner of a public group sees what each person counted, A to Z, and can remove them', () => {
+  const a = boot(); a.go('manage.g5');
+  assert.ok(a.text().indexOf('Demo Member H') < a.text().indexOf('Demo Member J'));
+  assert.match(a.text(), /Demo Member J[\s\S]*9,000/);
+  a.act('member', { id: 'g5', m: 'Demo Member J' }); a.press('Remove');
+  a.go('manage.g5');
+  assert.doesNotMatch(a.text(), /Demo Member J</);
+});
+
+test('an owner adds a count under nobody’s name, and can take it off again', () => {
+  const a = boot(); a.go('manage.g5');
+  a.set('#anon', '250'); a.act('addanon', { id: 'g5' });
+  a.go('group.g5');
+  assert.match(a.text(), /Added by an owner/);
+  a.go('manage.g5'); a.act('takeanon', { id: 'g5', m: '0' });
+  a.go('group.g5');
+  assert.doesNotMatch(a.text(), /Added by an owner/);
+});
+
+test('more than the daily limit is not counted in a public group, except by its owner', () => {
+  const a = boot(); join(a, 'g3');
+  a.$('#demo-open').listeners.click(); for (const [q, v] of [['#d-net', 'on'], ['#d-srv', 'accept'], ['#d-data', 'normal'], ['#d-tz', 'same'], ['#d-mem', 'in'], ['#d-lim', 'low']]) a.set(q, v); a.press('Apply');
+  a.go('count'); a.change('grp', 'g3'); add(a, 101);
+  assert.match(a.text(), /101 not counted[\s\S]*daily limit/);
+  a.change('grp', 'g5'); add(a, 101);
+  a.go('group.g5');
+  assert.match(a.text(), />101</);
+});
+
+test('a new public group waits for approval before it is listed', () => {
+  const a = boot(); a.go('create'); a.set('#gn', 'Demo Reading Hour'); a.set('#gkind', 'public'); a.set('#gabout', 'Made-up purpose'); a.act('create');
+  assert.match(a.text(), /Waiting for approval/);
+  a.go('find');
+  assert.doesNotMatch(a.text(), /Demo Reading Hour/);
+});

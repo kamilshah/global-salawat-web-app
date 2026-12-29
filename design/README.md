@@ -6,3 +6,5 @@ A clickable picture of the proposed first release, for Owner review. **Not produ
 - **Demo controls** (top right): offline, limit reached, loading, empty, error, travelling, removed from a group, signed-out view, other messages, warning email.
 - **Proposal and open decisions:** [PROPOSAL.md](PROPOSAL.md). **Checker task:** [CHECKER-HANDOVER.md](CHECKER-HANDOVER.md).
 - **Tests of the simulated rules:** `npm test` (`tests/prototype/`).
+
+The prototype also shows **public groups**, marked "proposal". They follow a plan that is not approved for building. How many people a total needs and the steps it is rounded to are placeholders. "Daily limit in public groups" in the demo controls lowers the limit so that it can be tried.
