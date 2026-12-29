@@ -7,8 +7,9 @@ const MAX_UNITS_PER_OP = 1000;
 export const COUNT_SETTINGS = { MAX_OP_AGE, CLOCK_SKEW: 2 * MINUTE, KEY_SLACK: HOUR, KEY_RETENTION: 26 * HOUR, MAX_UNITS_PER_OP, MAX_BODY_BYTES: 1000 };
 export const SIGN_IN_SETTINGS = { SIGN_IN_LASTS: 10 * MINUTE, SIGN_UP_LASTS: 15 * MINUTE, TERMS_VERSION: 'made-up-1', MAX_BODY_BYTES: 1000 };
 export const DELETE_CHUNK_ROWS = 100;
-/** Two people are enough here, as the made-up Google has only two. */
+/** Two people are enough here, so that one person with two browsers can see it change. */
 export const BATCH_SETTINGS = { PUB_INTERVAL: 1000, PUB_STEP: 10, PUB_MIN_DELTA: 10, PUB_MIN_CONTRIBUTORS: 2, PUB_MIN_TOTAL_CONTRIBUTORS: 2 };
 export const TOTAL_SETTINGS = { TOTAL_MAX_AGE: 60 };
+export const GROUP_SETTINGS = { MAX_GROUPS: 10, MAX_MEMBERS: 20, MAX_LINKS: 5, WORDS_VERSION: 'draft-1', MAX_BODY_BYTES: 1000 };
 /** What the app is told next to the account and its zone. */
 export const ABOUT = { test: true, settings: { MAX_OP_AGE, MAX_UNITS_PER_OP, REMIND_AFTER: 12 * HOUR, FIRST_WAIT: 2000, LONGEST_WAIT: MINUTE } };

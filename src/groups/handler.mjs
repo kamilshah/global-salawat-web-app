@@ -1,0 +1,152 @@
+// Private groups: making one, inviting, joining and leaving (#134). What must never happen is refused by the database itself:
+// migrations/0009_groups.sql. The group and the link are in the body, never in an address, as addresses end up in logs.
+import { cleanName } from '../signin/display-name.mjs';
+import { hashToken, newToken } from '../signin/cookies.mjs';
+import { respond, signedIn } from '../submissions/accept.mjs';
+import { SubmissionError } from '../submissions/errors.mjs';
+import { readText } from '../submissions/request.mjs';
+
+const DAY = 86_400_000;
+const LINK_DAYS = [1, 7, 30]; // GR-3
+const KEY = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+const NUMBERS = ['MAX_GROUPS', 'MAX_MEMBERS', 'MAX_LINKS', 'MAX_BODY_BYTES'];
+
+const MEMBERSHIP = `SELECT g.id, g.name, m.role, m.may_invite FROM group_members m JOIN groups g ON g.id = m.group_id
+  WHERE m.group_id = ? AND m.account_id = ? AND g.state = 'ACTIVE'`;
+const BY_LINK = `SELECT g.id, g.name, EXISTS (SELECT 1 FROM group_members WHERE group_id = g.id AND account_id = ?) AS member
+  FROM group_invitations i JOIN groups g ON g.id = i.group_id WHERE i.token_hash = ? AND i.ends_at > ? AND g.state = 'ACTIVE'`;
+const MINE = `SELECT g.id, g.name, m.role, m.may_invite, c.total_units,
+    NOT EXISTS (SELECT 1 FROM group_members o WHERE o.group_id = g.id AND o.role = 'OWNER' AND o.account_id <> m.account_id) AS alone
+  FROM group_members m JOIN groups g ON g.id = m.group_id JOIN group_counters c ON c.group_id = g.id
+  WHERE m.account_id = ? AND g.state = 'ACTIVE' ORDER BY g.id`;
+const ROOM_FOR_ONE_MORE = '(SELECT count(*) FROM group_members WHERE account_id = ?) < ?';
+
+const need = (ok, code = 'VALIDATION_FAILED') => { if (!ok) throw new SubmissionError(code); };
+const utcDay = (ms) => new Date(ms).toISOString().slice(0, 10);
+/** Another one for each group, so that nobody can be followed between groups. */
+const newRef = () => crypto.randomUUID().replaceAll('-', '');
+/** No key is stored. The same key of another person is another group, and tells them nothing. */
+const idOf = async (accountId, key) => (await hashToken(`group of ${accountId} ${key}`)).slice(0, 32);
+
+/** No limit is approved, so each must be given, and the version of the words about what members see. */
+function check(settings = {}) {
+  const right = NUMBERS.every((name) => Number.isSafeInteger(settings[name]) && settings[name] > 0) && typeof settings.WORDS_VERSION === 'string' && settings.WORDS_VERSION !== '' && settings.WORDS_VERSION !== '[TBD]';
+  if (!right || Object.keys(settings).length !== NUMBERS.length + 1) throw new Error('a setting for groups is [TBD]');
+  return settings;
+}
+
+/** db, clock, log: as for createSubmissionHandler. principal: for reading; changer: for a change, within the limit. Gives { reads, changes, clean }. */
+export function createGroups({ db, clock, log, principal, changer, settings }) {
+  const { MAX_GROUPS, MAX_MEMBERS, MAX_LINKS, WORDS_VERSION, MAX_BODY_BYTES } = check(settings);
+  const removeEnded = (now) => ['DELETE FROM group_invitations WHERE ends_at <= ?', now];
+  const membership = async (group, accountId) => (await db.all(MEMBERSHIP, group, accountId))[0];
+
+  /** The body has exactly these fields: { name: whether a value is right }. */
+  async function readBody(request, fields) {
+    const text = await readText(request, MAX_BODY_BYTES);
+    let body = null;
+    try { body = JSON.parse(text); } catch { /* it is not right, below */ }
+    need(body && Object.keys(body).length === Object.keys(fields).length && Object.entries(fields).every(([name, right]) => right(body[name])));
+    return body;
+  }
+  const isText = (value) => typeof value === 'string';
+  const ticked = (value) => value === true;
+
+  const change = (event, fields, work) => respond(event, log, async (request) => {
+    const { id } = await signedIn(db, changer, request);
+    return work(id, await readBody(request, fields));
+  });
+  /** For what a member asks about their group. Whoever is not in it can't tell whether there is such a group. */
+  const inGroup = (event, fields, work) => change(event, { group: isText, ...fields }, async (id, body) => {
+    const member = await membership(body.group, id);
+    need(member, 'GROUP_NOT_FOUND');
+    return work(id, body, member);
+  });
+  /** Nobody is in a group without a name, which the database also refuses. */
+  const needName = async (id) => need((await db.all('SELECT 1 FROM accounts WHERE id = ? AND display_name IS NOT NULL', id)).length);
+
+  const create = change('group-create', { key: (key) => isText(key) && KEY.test(key), name: cleanName, agreed: ticked }, async (id, { key, name }) => {
+    await needName(id);
+    const group = await idOf(id, key);
+    const today = utcDay(clock());
+    try {
+      await db.batch([
+        [`INSERT INTO groups (id, name, created_day) SELECT ?, ?, ? WHERE ${ROOM_FOR_ONE_MORE}`, group, cleanName(name), today, id, MAX_GROUPS],
+        [`INSERT INTO group_members (group_id, account_id, ref, role, may_invite, joined_day, words_version)
+          SELECT id, ?, ?, 'OWNER', 1, ?, ? FROM groups WHERE id = ? AND state = 'NEW'`, id, newRef(), today, WORDS_VERSION, group],
+        ["UPDATE groups SET state = 'ACTIVE' WHERE id = ? AND state = 'NEW'", group],
+      ]);
+    } catch (error) {
+      if (error.message !== 'GROUP_EXISTS') throw error; // it was made by an earlier try, and the person may have left since
+      need(await membership(group, id), 'GROUP_NOT_FOUND');
+    }
+    const made = await membership(group, id);
+    need(made, 'GROUP_LIMIT');
+    return { status: 201, outcome: 'CREATED', body: { group, name: made.name } };
+  });
+
+  const needRight = (member) => {
+    need(member, 'GROUP_NOT_FOUND');
+    need(member.role === 'OWNER' || member.may_invite, 'NOT_ALLOWED');
+  };
+  const invite = inGroup('group-invite', { days: (days) => LINK_DAYS.includes(days) }, async (id, { group, days }, member) => {
+    needRight(member);
+    const now = clock();
+    const [token, ends] = [newToken(), now + days * DAY];
+    const hash = await hashToken(token);
+    // The right to invite is asked for once more in the statement that stores.
+    await db.batch([removeEnded(now), [`INSERT INTO group_invitations (token_hash, group_id, ends_at) SELECT ?, group_id, ? FROM group_members
+      WHERE group_id = ? AND account_id = ? AND (role = 'OWNER' OR may_invite = 1) AND (SELECT count(*) FROM group_invitations WHERE group_id = ?) < ?`, hash, ends, group, id, group, MAX_LINKS]]);
+    if (!(await db.all('SELECT 1 FROM group_invitations WHERE token_hash = ?', hash)).length) {
+      needRight(await membership(group, id)); // it can have been taken away meanwhile
+      need(false, 'GROUP_LIMIT');
+    }
+    return { status: 201, outcome: 'INVITED', body: { token, ends_at: new Date(ends).toISOString() } };
+  });
+
+  const byLink = async (id, token) => {
+    const [found] = await db.all(BY_LINK, id, await hashToken(token), clock());
+    need(found, 'INVITATION_ENDED');
+    return found;
+  };
+
+  const look = change('group-look', { token: isText }, async (id, { token }) => {
+    const { id: group, name, member } = await byLink(id, token);
+    return { status: 200, outcome: 'SEEN', body: { name, ...(member && { group }) } };
+  });
+
+  const join = change('group-join', { token: isText, agreed: ticked }, async (id, { token }) => {
+    const { id: group, name, member } = await byLink(id, token);
+    if (!member) {
+      await needName(id);
+      const now = clock();
+      await db.batch([[`INSERT INTO group_members (group_id, account_id, ref, role, may_invite, joined_day, words_version)
+        SELECT g.id, ?, ?, 'MEMBER', 0, ?, ? FROM group_invitations i JOIN groups g ON g.id = i.group_id
+        WHERE i.token_hash = ? AND i.ends_at > ? AND g.state = 'ACTIVE' AND NOT EXISTS (SELECT 1 FROM group_members WHERE group_id = g.id AND account_id = ?)
+          AND (SELECT count(*) FROM group_members WHERE group_id = g.id) < ? AND ${ROOM_FOR_ONE_MORE}`,
+      id, newRef(), utcDay(now), WORDS_VERSION, await hashToken(token), now, id, MAX_MEMBERS, id, MAX_GROUPS]]);
+      need((await byLink(id, token)).member, 'GROUP_LIMIT');
+    }
+    return { status: 200, outcome: 'JOINED', body: { group, name } };
+  });
+
+  const leave = inGroup('group-leave', {}, async (id, { group }) => {
+    await db.batch([['DELETE FROM group_members WHERE group_id = ? AND account_id = ?', group, id]]);
+    return { status: 200, outcome: 'LEFT', body: {} };
+  });
+
+  const list = respond('groups', log, async (request) => {
+    const { id } = await signedIn(db, principal, request);
+    const groups = (await db.all(MINE, id)).map((g) => {
+      const owner = g.role === 'OWNER';
+      return { group: g.id, name: g.name, owner, only_owner: owner && Boolean(g.alone), may_invite: owner || Boolean(g.may_invite), total_units: g.total_units };
+    });
+    return { status: 200, outcome: 'READ', body: { groups } };
+  });
+
+  return {
+    reads: { 'GET /v1/groups': list },
+    changes: { create, invite, look, join, leave },
+    clean: () => db.batch([removeEnded(clock())]),
+  };
+}

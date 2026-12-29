@@ -5,10 +5,8 @@ import { createServer } from 'node:http';
 
 const HERE = '127.0.0.1';
 export const CLIENT = { clientId: 'made-up-client', clientSecret: 'made-up-secret' };
-export const PEOPLE = [
-  { name: 'Made-up person 1', sub: '100000000000000000001', email: 'person-1@example.com' },
-  { name: 'Made-up person 2', sub: '100000000000000000002', email: 'person-2@example.com' },
-];
+/** As many as a small group needs. */
+export const PEOPLE = [1, 2, 3, 4, 5].map((n) => ({ name: `Made-up person ${n}`, sub: `10000000000000000000${n}`, email: `person-${n}@example.com` }));
 
 const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const encode = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');

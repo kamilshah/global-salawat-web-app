@@ -21,7 +21,7 @@ async function twoPeople(t) {
   return { s, p, submission, as, send, lifetime, ledger };
 }
 
-test('a request that names another account, or none, is refused on all four routes and saves nothing', async (t) => {
+test('a request that names another account, or none, is refused on every route about a person and saves nothing', async (t) => {
   const { s, p, submission, as, send, ledger } = await twoPeople(t);
   const { account: first } = await p.signIn(1);
   const { body: { submission_id: id, attributed_local_date: date } } = await send(first, submission(5));
@@ -31,7 +31,7 @@ test('a request that names another account, or none, is refused on all four rout
   for (const wrong of [first, undefined, '', id2, second.toUpperCase(), `${second}, ${first}`]) {
     for (const [route, more] of [
       ['POST /v1/submissions', { body: submission(1) }], ['POST /v1/corrections', { body: { op_id: uuid(), submission_id: id, units: 1 } }],
-      ['GET /v1/me/totals', {}], ['GET /v1/me/entries', { query: `?date=${date}` }],
+      ['GET /v1/me/totals', {}], ['GET /v1/groups', {}], ['GET /v1/me/entries', { query: `?date=${date}` }],
     ]) {
       const { status, body } = await p.ask(route, { ...as(wrong), ...more });
       assert.deepEqual([status, body.code], [401, 'UNAUTHENTICATED'], `${route} ${wrong}`);
@@ -77,14 +77,14 @@ test('counts and corrections too are taken only from the app’s own address and
   assert.deepEqual(s.logs.at(-1), { event: 'correction', status: 403, outcome: 'NOT_FROM_THE_APP' });
 });
 
-test('there are these fourteen routes, and the reference of an account is in no address', async (t) => {
+test('there are these twenty routes, and the reference of an account is in no address', async (t) => {
   const { s, p } = await twoPeople(t);
   assert.deepEqual(Object.keys(s.routes).sort(), [
-    'GET /v1/me/entries', 'GET /v1/me/totals', 'GET /v1/session', 'GET /v1/sign-in', 'GET /v1/sign-in/return', 'GET /v1/total', 'POST /v1/corrections', 'POST /v1/me/delete', 'POST /v1/me/name', 'POST /v1/sign-out',
+    'GET /v1/groups', 'GET /v1/me/entries', 'GET /v1/me/totals', 'GET /v1/session', 'GET /v1/sign-in', 'GET /v1/sign-in/return', 'GET /v1/total', 'POST /v1/corrections', 'POST /v1/groups/create', 'POST /v1/groups/invite', 'POST /v1/groups/join', 'POST /v1/groups/leave', 'POST /v1/groups/look', 'POST /v1/me/delete', 'POST /v1/me/name', 'POST /v1/sign-out',
     'POST /v1/sign-out/everywhere', 'POST /v1/sign-up', 'POST /v1/sign-up/under-18', 'POST /v1/submissions',
   ]);
   const { account } = await p.signIn(1);
-  for (const route of ['GET /v1/me/totals', 'GET /v1/me/entries', 'POST /v1/sign-out']) {
+  for (const route of ['GET /v1/me/totals', 'GET /v1/groups', 'GET /v1/me/entries', 'POST /v1/sign-out']) {
     const { status } = await p.ask(route, { query: `?account=${account}&x-account=${account}` });
     assert.equal(status, 401, `${route} does not take it from the address`);
   }
