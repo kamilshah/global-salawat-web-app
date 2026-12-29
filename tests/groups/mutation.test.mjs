@@ -125,6 +125,9 @@ GROUPS.push(['about', HANDLER, [
   ['no links or addresses', "return { wrong: 'LINK' };", '{}', REFUSED],
   ['no telephone numbers', "return { wrong: 'PHONE' };", '{}', REFUSED],
   ['dates are no numbers', "plain.replace(DATE, 'x')", 'plain', ALLOWED],
+  ['a date is not the start of a longer number', '(?![-./]?\\p{Nd})', '', REFUSED],
+  ['a date is not the end of a longer number', '(?<!\\p{Nd}[-./]?)', '', REFUSED],
+  ['www in any case', '[Ww]{3}\\.', 'www\\.', REFUSED],
   ['a number begins at its beginning', '(?<!\\p{Nd}[ ().-]{0,2})', '', ALLOWED],
   ['empty is none', 'text || null', 'text', ALLOWED],
 ]]);
