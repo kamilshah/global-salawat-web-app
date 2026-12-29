@@ -60,7 +60,7 @@ const GROUPS = [
   ]],
   ['owners', HANDLER, [
     ['only to its members', "need(mine, 'GROUP_NOT_FOUND');", '', 'a group is shown only'],
-    ['no account is told', 'member: m.ref, name', 'member: m.account_id, name', NAMES],
+    ['no account is told', '{ member: m.ref }), name', '{ member: m.account_id }), name', NAMES],
     ['A to Z', '.sort((a, b) => order.compare(a.name, b.name))', '', NAMES],
     ['links end with a removal', '      [`DELETE FROM group_invitations WHERE group_id = ? AND EXISTS (SELECT 1 FROM group_members WHERE group_id = ? AND ref = ?) AND ${BY_AN_OWNER}`, group, group, ref, group, id],\n', '', REMOVES],
     ['but not by a repeat', ' AND EXISTS (SELECT 1 FROM group_members WHERE group_id = ? AND ref = ?) AND ${BY_AN_OWNER}`, group, group, ref, group, id]', ' AND ${BY_AN_OWNER}`, group, group, id]', REMOVES],
@@ -115,6 +115,10 @@ GROUPS.push(['public', HANDLER, [
   ['no right to invite there', "need(!(open && asked), 'NOT_ALLOWED');", '', NOINVITE],
   ['no total for who is no owner', '...(seesAll(g) && { total_units: g.total_units })', 'total_units: g.total_units', SEEN],
   ['only owners and oneself', "sorted.filter((m) => m.role === 'OWNER' || m.account_id === id)", 'sorted', SEEN],
+  ['no reference of others', '((seesAll(mine) || m.ref === own) && { member: m.ref })', '{ member: m.ref }', SEEN],
+  ['nobody is told they may invite', "may_invite: !open && (", 'may_invite: (', NOINVITE],
+  ['the words of a public group are noted', "? || iif(visibility = 'PUBLIC', '-public', '')", '?', JOINS],
+  ['whose limit it is', "visibility === 'PUBLIC' && own < MAX_GROUPS ? 'PUBLIC_GROUPS_FULL' : 'GROUP_LIMIT'", "'GROUP_LIMIT'", MANY],
   ['only one’s own counts', 'all.filter((l) => l.member !== null && l.member === own)', 'all', SEEN],
 ]]);
 

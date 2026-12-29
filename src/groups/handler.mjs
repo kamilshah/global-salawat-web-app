@@ -43,14 +43,15 @@ const newRef = () => crypto.randomUUID().replaceAll('-', '');
 /** No key is stored. The same key of another person is another group, and tells them nothing. */
 const idOf = async (accountId, key) => (await hashToken(`group of ${accountId} ${key}`)).slice(0, 32);
 
-const rights = ({ role, may_invite: mayInvite }) => ({ owner: role === 'OWNER', may_invite: role === 'OWNER' || Boolean(mayInvite) });
+/** In a public group nobody invites. */
+const rights = ({ role, may_invite: mayInvite }, open) => ({ owner: role === 'OWNER', may_invite: !open && (role === 'OWNER' || Boolean(mayInvite)) });
 /** What the group is for, if anybody has said. */
 const words = ({ about }) => (about ? { about } : {});
 const kind = ({ visibility }) => (visibility === 'PUBLIC' ? { public: true } : {});
 /** Whether this member may be told of everybody in the group, and of its total as it is now: in a public group only an owner may. */
 const seesAll = (g) => g.visibility !== 'PUBLIC' || g.role === 'OWNER';
 /** What a member is told of the group itself. */
-const told = (g) => ({ group: g.id, name: g.name, ...kind(g), ...rights(g), only_owner: g.role === 'OWNER' && Boolean(g.alone), ...(seesAll(g) && { total_units: g.total_units }) });
+const told = (g) => ({ group: g.id, name: g.name, ...kind(g), ...rights(g, g.visibility === 'PUBLIC'), only_owner: g.role === 'OWNER' && Boolean(g.alone), ...(seesAll(g) && { total_units: g.total_units }) });
 
 /** No limit is approved, so each must be given, and the version of the words about what members see. */
 function check(settings = {}) {
@@ -103,7 +104,7 @@ export function createGroups({ db, deletion, clock, log, principal, changer, set
         [`INSERT INTO groups (id, name, about, created_day, visibility) SELECT ?, ?, ?, ?, ? WHERE ${ROOM_FOR_ONE_MORE} AND ${ROOM_FOR_A_PUBLIC_ONE}`,
           group, cleanName(name), cleanAbout(about).text, today, visibility, id, MAX_GROUPS, visibility, MAX_PUBLIC_GROUPS],
         [`INSERT INTO group_members (group_id, account_id, ref, role, may_invite, joined_day, words_version)
-          SELECT id, ?, ?, 'OWNER', 1, ?, ? FROM groups WHERE id = ? AND state = 'NEW'`, id, newRef(), today, WORDS_VERSION, group],
+          SELECT id, ?, ?, 'OWNER', 1, ?, ? || iif(visibility = 'PUBLIC', '-public', '') FROM groups WHERE id = ? AND state = 'NEW'`, id, newRef(), today, WORDS_VERSION, group],
         ["UPDATE groups SET state = 'ACTIVE' WHERE id = ? AND state = 'NEW'", group],
       ]);
     } catch (error) {
@@ -111,7 +112,10 @@ export function createGroups({ db, deletion, clock, log, principal, changer, set
       need(await membership(group, id), 'GROUP_NOT_FOUND');
     }
     const made = await membership(group, id);
-    need(made, 'GROUP_LIMIT');
+    if (!made) {
+      const [{ own }] = await db.all('SELECT count(*) AS own FROM group_members WHERE account_id = ?', id);
+      need(false, visibility === 'PUBLIC' && own < MAX_GROUPS ? 'PUBLIC_GROUPS_FULL' : 'GROUP_LIMIT');
+    }
     return { status: 201, outcome: 'CREATED', body: { group, name: made.name, ...kind(made), ...words(made) } };
   }, { about: isAbout, public: (value) => typeof value === 'boolean' }, MAX_TEXT_BODY_BYTES);
 
@@ -273,7 +277,7 @@ export function createGroups({ db, deletion, clock, log, principal, changer, set
       body: {
         ...told(mine),
         ...words(mine),
-        members: shown.map((m) => ({ member: m.ref, name: m.name, you: m.account_id === id, ...rights(m) })),
+        members: shown.map((m) => ({ ...((seesAll(mine) || m.ref === own) && { member: m.ref }), name: m.name, you: m.account_id === id, ...rights(m, mine.visibility === 'PUBLIC') })),
         month,
         contributions: lines.filter((l) => l.member === null || known(l)).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : (place.get(a.member) ?? Infinity) - (place.get(b.member) ?? Infinity))),
       },

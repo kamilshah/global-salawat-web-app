@@ -37,6 +37,7 @@ test('anybody signed in joins from the list, once, after a tick, and counts for 
   assert.deepEqual(said(await join(q, group, { agreed: false })), [400, 'VALIDATION_FAILED']);
   assert.deepEqual((await join(q, group)).body, { group, name: 'Open circle' });
   assert.equal((await join(q, group)).status, 200);
+  assert.deepEqual(s.all('SELECT words_version FROM group_members WHERE group_id = ?', group), Array(2).fill({ words_version: `${GROUP_SETTINGS.WORDS_VERSION}-public` }));
   assert.equal(s.all('SELECT * FROM group_members WHERE group_id = ?', group).length, 2);
   assert.ok(await q.count(5, group));
 });
@@ -62,6 +63,9 @@ test('no link and no right to invite is given in a public group', async (t) => {
   assert.equal((await p.post('member', { group, member: ref, owner: true, may_invite: null })).status, 200);
   assert.equal((await p.post('member', { group, member: ref, owner: false, may_invite: null })).status, 200);
   assert.equal(s.all("SELECT may_invite FROM group_members WHERE ref = ?", ref)[0].may_invite, 0);
+  const told = await p.page(group);
+  assert.deepEqual([told.may_invite, ...told.members.map((m) => m.may_invite)], [false, false, false]);
+  assert.equal((await p.get('/v1/groups')).body.groups[0].may_invite, false);
 });
 
 test('who is not an owner is told of the owners and of their own counts, and of no total', async (t) => {
@@ -76,6 +80,7 @@ test('who is not an owner is told of the owners and of their own counts, and of 
   const seen = await q.page(group);
   assert.deepEqual([seen.public, 'total_units' in seen], [true, false]);
   assert.deepEqual(seen.members.map((m) => [m.owner, m.you]).sort(), [[false, true], [true, false]]);
+  assert.deepEqual(seen.members.map((m) => 'member' in m).sort(), [false, true], 'only one’s own reference');
   assert.deepEqual(seen.contributions.map((l) => l.units), [5]);
   const mine = (await q.get('/v1/groups')).body.groups[0];
   assert.deepEqual([mine.public, 'total_units' in mine], [true, false]);
@@ -88,7 +93,9 @@ test('there are only so many public groups and members, and a private one stays 
   const [p, ...rest] = s.everybody;
   const made = [];
   for (let i = 0; i < GROUP_SETTINGS.MAX_PUBLIC_GROUPS; i += 1) made.push((await make(p, `Circle ${i}`)).body.group);
-  assert.deepEqual(said(await make(rest[0])), [422, 'GROUP_LIMIT']);
+  assert.deepEqual(said(await make(rest[0])), [422, 'PUBLIC_GROUPS_FULL']);
+  for (let i = GROUP_SETTINGS.MAX_PUBLIC_GROUPS; i < GROUP_SETTINGS.MAX_GROUPS; i += 1) await p.create(`Private ${i}`);
+  assert.deepEqual(said(await make(p)), [422, 'GROUP_LIMIT'], 'the person’s own limit is said first');
   const full = made[0];
   for (const q of rest.slice(0, -1)) assert.equal((await join(q, full)).status, 200);
   assert.deepEqual(said(await join(rest.at(-1), full)), [422, 'GROUP_LIMIT']);
