@@ -268,8 +268,11 @@ const GROUPS = [
       ['an unknown group stops a typed number', ' off={choice.id === undefined} once>', ' once>', 'a group that can’t be known'],
       ['who has left it chooses again', '{id === undefined && data && <Problem>', '{false && <Problem>', 'who is not in the chosen'],
       ['a failure is told', "{id === undefined && !data && state === 'failed' && <>", '{false && <>', 'a group that can’t be known'],
+      ['another group is another count', 'form.current?.id !== id', '!form.current', 'the same number for another group'],
+      ['read again after a refusal', 'if (refused) refresh();', '', 'a count refused for the group'],
       ['no question without a group', 'if (!data?.length && chosen === null)', 'if (false)', 'somebody without a group'],
     ]],
+    ['group-count', 'src/app/app.css', [['Submit does not touch the choice', '.choice{margin-bottom:.75rem}\n', '', 'nothing is chosen']]],
     ['group-count', 'src/app/useGroups.mjs', [['what was known stays known', '{ data: old.data, ...next }', 'next', 'a group that can’t be known']]],
     ['group-count', 'src/app/Held.jsx', [
       ['why it was refused', "if (reason === 'GROUP_MEMBERSHIP_INVALID') return", 'if (false) return', 'a count refused for the group'],
@@ -283,6 +286,7 @@ const GROUPS = [
     ['group-count', 'src/app/Correct.jsx', [['the total of the group goes down too', "{entry.group && ' and the group’s'}", '', 'history says']]],
     ['journey', 'src/app/Group.jsx', [['the lines of everybody', 'group.lines.map((', 'group.lines.slice(1).map((', 'three people']]],
     ['group', 'src/app/Group.jsx', [
+      ['the role stays when inviting', "'Let them invite': set(null, true,", "'Let them invite': set(false, true,", 'letting somebody invite who'],
       ['a failure is told', "read.state === 'failed' ?", "read.state === 'never' ?", 'a group that can’t be read'],
       ['who isn’t in it is told so', ': !read.data ? <>', ': false ? <>', 'for who isn’t in it'],
       ['everybody who left is one line', "ref === null ? <span className=\"tag\">Former member</span>", 'false ? 0', 'members see the total'],

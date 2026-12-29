@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import art from '../../design/prototype/salawat-text.jpg';
 import { readGroups } from './api.mjs';
 import { Button, Problem, focusHeading, number } from './controls.jsx';
@@ -14,8 +14,11 @@ const ago = (ms) => { const hours = Math.floor(ms / HOUR); return hours < 1 ? 'l
  * For which group to count: id, or null for the person alone. id is undefined while the chosen one isn't surely a group of theirs: then nothing can be
  * submitted, as it would go somewhere else than they chose. first: the group that is chosen when the screen opens, or nothing.
  */
-function useChoice(person, totals, first) {
+function useChoice(person, totals, device, first) {
   const groups = useFresh(useCallback(() => readGroups(person.account), [person.account]), totals.read);
+  const { refresh } = groups;
+  const refused = device.view?.items.filter((i) => i.reason === 'GROUP_MEMBERSHIP_INVALID').length ?? 0;
+  useEffect(() => { if (refused) refresh(); }, [refused, refresh]); // or the next one would be refused too
   const [chosen, choose] = useState(first || null);
   const group = groups.data?.find((g) => g.id === chosen);
   return { ...groups, chosen, choose, group, id: chosen === null ? null : group?.id };
@@ -24,7 +27,7 @@ function useChoice(person, totals, first) {
 function GroupChoice({ choice: { state, data, readAgain, chosen, choose, id } }) {
   if (!data?.length && chosen === null) return state === 'failed' && !data && <p className="muted">Your groups can’t be loaded just now, so what you submit is for your own total only.</p>;
   return (
-    <>
+    <div className="choice">
       <label htmlFor="group">Also count towards a group (optional)</label>
       <select id="group" value={chosen ?? ''} onChange={(event) => choose(event.target.value || null)}>
         {id === undefined && <option value={chosen}>Choose</option>}
@@ -34,12 +37,12 @@ function GroupChoice({ choice: { state, data, readAgain, chosen, choose, id } })
       {id === undefined && data && <Problem>You’re not in the group you chose any more. Please choose again.</Problem>}
       {id === undefined && !data && state === 'loading' && <p>Loading your groups…</p>}
       {id === undefined && !data && state === 'failed' && <><Problem>Your groups can’t be loaded, so nothing can be submitted for this one yet. Your count is kept.</Problem><Button onClick={() => { focusHeading(); readAgain(); }}>Load them again</Button></>}
-    </>
+    </div>
   );
 }
 
 export function Count({ person, totals, device, id }) {
-  const choice = useChoice(person, totals, id);
+  const choice = useChoice(person, totals, device, id);
   const { view, notSaved, act, look, sync } = device;
   const open = view?.notSubmitted ?? 0;
   const pending = view ? view.waiting + view.checking : 0;
