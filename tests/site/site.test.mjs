@@ -79,6 +79,11 @@ test('without the code no address gives anything but the page that asks for it',
   assert.deepEqual(all(s.sqlite, 'accounts'), []);
 });
 
+test('the page for the code doesn’t keep an invitation, and says to open it again', async () => {
+  const { text } = await start().browser().ask('/', { html: true });
+  assert.match(text, /invitation to a group, open its link again/);
+});
+
 test('the right code lets a browser in until its time ends, and a wrong one says so', async () => {
   const s = start();
   const b = s.browser();

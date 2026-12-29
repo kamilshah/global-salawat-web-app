@@ -1,0 +1,164 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { cleanName } from '../signin/display-name.mjs';
+import { changeGroup, readGroups } from './api.mjs';
+import { Button, Problem, focusHeading, number } from './controls.jsx';
+import { awaitSignIn, dropInvitation, useInvitation } from './invitation.mjs';
+import { MADE_UP, NAME_WRONG } from './Name.jsx';
+import { useFresh } from './useGroups.mjs';
+
+const TOO_MANY = 'You are in as many groups as you can be. Leave one first.';
+const Draft = () => <span className="tag">Draft wording</span>;
+/** What people wrote themselves, in its own writing direction, so that it can't disturb the words around it. */
+export const Name = ({ children }) => <bdi>{children}</bdi>;
+
+export function Groups({ person, totals }) {
+  const { state, data, readAgain } = useFresh(useCallback(() => readGroups(person.account), [person.account]), totals.read);
+  return (
+    <>
+      <p>Private groups, joined by invitation.</p>
+      {state === 'loading' && <p>Loading your groups…</p>}
+      {state === 'failed' && <><p role="alert">Your groups can’t be loaded. Nothing has been lost.</p><Button onClick={() => { focusHeading(); readAgain(); }}>Try again</Button></>}
+      {state === 'ready' && !data.length && <p>You’re not in a group. Counting works without one.</p>}
+      {state === 'ready' && data.length > 0 && (
+        <ul className="list">
+          {data.map((g) => (
+            <li key={g.id} className="entry">
+              <span><strong><Name>{g.name}</Name></strong><br /><span className="muted">{g.owner ? 'You are an owner' : 'Member'}</span></span>
+              <span><strong className="units">{number(g.total)}</strong> <span className="muted">in total</span></span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="row"><a className="button primary" href="#create">Create a group</a><a className="button" href="#join">Join with an invitation</a></div>
+    </>
+  );
+}
+
+/** Runs one request at a time and keeps what to tell: wrong for the fields, problem for the rest. */
+function useAsk() {
+  const [told, setTold] = useState({});
+  const busy = useRef(false);
+  const run = async (work) => {
+    if (busy.current) return;
+    busy.current = true;
+    setTold({});
+    const next = await work();
+    busy.current = false;
+    setTold(next);
+    if (next.done) focusHeading(); // the button has gone
+  };
+  return [told, run, setTold];
+}
+
+/** The tick that a person has read what members see, which the server asks for too. */
+function Agree({ agreed, onChange, wrong, children }) {
+  return (
+    <>
+      <label className="check"><input type="checkbox" checked={agreed} onChange={(event) => onChange(event.target.checked)} {...(wrong && { 'aria-invalid': true, 'aria-describedby': 'agree-wrong' })} /><span>{children}</span></label>
+      {wrong && <p id="agree-wrong" className="error" role="alert">{wrong}</p>}
+    </>
+  );
+}
+
+export function CreateGroup({ person }) {
+  const [name, setName] = useState('');
+  const [agreed, setAgreed] = useState(false);
+  const key = useRef(crypto.randomUUID()); // the same one until it is made, so that a second try after a lost answer makes no second group
+  const [told, run, setTold] = useAsk();
+  const go = () => {
+    const wrong = { ...(!cleanName(name) && { name: NAME_WRONG }), ...(!agreed && { agreed: 'Tick the box if you have read what members see.' }) };
+    if (Object.keys(wrong).length) { setTold({ wrong }); return undefined; }
+    return run(async () => {
+      const answer = await changeGroup(person.account, 'create', { key: key.current, name, agreed: true }).catch(() => null);
+      if (answer?.done && answer.name) return { done: answer.name };
+      if (answer?.code === 'GROUP_LIMIT') return { problem: TOO_MANY };
+      if (answer?.code === 'GROUP_NOT_FOUND') key.current = crypto.randomUUID(); // it was made, and has gone since
+      return { problem: 'Your group was not made, as far as the app can tell. Please try again. You won’t get two.' };
+    });
+  };
+  if (told.done) {
+    return (
+      <>
+        <p className="note" role="status"><strong><Name>{told.done}</Name></strong> is ready. You are its owner.</p>
+        <a className="button primary" href="#groups">See your groups</a>
+      </>
+    );
+  }
+  const { wrong = {} } = told;
+  return (
+    <>
+      <p><a className="back" href="#groups">Back to Groups</a></p>
+      <form noValidate onSubmit={(event) => { event.preventDefault(); go(); }}>
+        <label htmlFor="name">Group name</label>
+        <input id="name" type="text" autoComplete="off" value={name} onChange={(event) => setName(event.target.value)} aria-invalid={wrong.name ? true : undefined} aria-describedby={wrong.name ? 'name-wrong name-help' : 'name-help'} />
+        {wrong.name && <p id="name-wrong" className="error" role="alert">{wrong.name}</p>}
+        <p id="name-help" className="muted">{MADE_UP && <strong>Use a made-up name. Don’t enter a real one. </strong>}Private. There is no directory, description or profile. You become its owner.</p>
+        <p className="note"><strong>What members see</strong><br />Members see each other’s display names and what each contributes to this group (number and date). They don’t see lifetime totals or other groups. <Draft /></p>
+        <Agree agreed={agreed} onChange={setAgreed} wrong={wrong.agreed}>I understand what members see.</Agree>
+        {told.problem && <p className="error" role="alert">{told.problem}</p>}
+        <div className="row"><Button type="submit" className="primary wide" once>Create group</Button></div>
+      </form>
+    </>
+  );
+}
+
+const NoLink = () => <p>Open the invitation link that you were sent, in this browser. If you don’t have it any more, ask the person who sent it.</p>;
+
+export function JoinGroup({ person }) {
+  const token = useInvitation();
+  return token ? <Invitation key={token} token={token} account={person.account} /> : <NoLink />;
+}
+
+function Invitation({ token, account }) {
+  const [found, setFound] = useState({ state: 'loading' });
+  const [agreed, setAgreed] = useState(false);
+  const [told, run, setTold] = useAsk();
+  const look = useCallback(() => {
+    setFound({ state: 'loading' });
+    return changeGroup(account, 'look', { token }).then((answer) => {
+      if (answer.done && answer.name) { setFound({ state: answer.group ? 'member' : 'invited', name: answer.name }); if (answer.group) dropInvitation(); }
+      else if (answer.code === 'INVITATION_ENDED') { setFound({ state: 'ended' }); dropInvitation(); }
+      else throw new Error('not an answer about it');
+    }).catch(() => setFound({ state: 'failed' }));
+  }, [account, token]);
+  useEffect(() => { look(); }, [look]);
+
+  const go = () => {
+    if (!agreed) { setTold({ wrong: 'Tick the box if you want to join.' }); return undefined; }
+    return run(async () => {
+      const answer = await changeGroup(account, 'join', { token, agreed: true }).catch(() => null);
+      if (answer?.done && answer.name) { dropInvitation(); return { done: answer.name }; }
+      if (answer?.code === 'INVITATION_ENDED') { setFound({ state: 'ended' }); dropInvitation(); return {}; }
+      if (answer?.code === 'GROUP_LIMIT') return { problem: 'You can’t join now. The group is full, or you are in as many groups as you can be.' };
+      return { problem: 'The app couldn’t be reached. Please try again. You can’t join twice.' };
+    });
+  };
+  const seeGroups = <a className="button primary" href="#groups">See your groups</a>;
+  if (told.done) return <><p className="note" role="status">You are in <strong><Name>{told.done}</Name></strong> now.</p>{seeGroups}</>;
+  if (found.state === 'loading') return <p>Looking at your invitation…</p>;
+  if (found.state === 'failed') return <><Problem>Your invitation can’t be looked at just now. It is kept in this tab.</Problem><Button onClick={() => { focusHeading(); look(); }}>Try again</Button></>;
+  if (found.state === 'ended') return <><Problem><strong>This invitation doesn’t work.</strong> Ask the person who sent it for a new one.</Problem><a className="button" href="#home">Go home</a></>;
+  if (found.state === 'member') return <><p className="note" role="status">You are already in <strong><Name>{found.name}</Name></strong>.</p>{seeGroups}</>;
+  return (
+    <form noValidate onSubmit={(event) => { event.preventDefault(); go(); }}>
+      <p>You’ve been invited to <strong><Name>{found.name}</Name></strong>.</p>
+      <p className="note"><strong>What members see</strong><br />Your display name and what you contribute to this group (number and date). Not your lifetime total or other groups. Nothing about you is public. <Draft /></p>
+      <Agree agreed={agreed} onChange={setAgreed} wrong={told.wrong}>I understand what members will see.</Agree>
+      {told.problem && <p className="error" role="alert">{told.problem}</p>}
+      <div className="row"><Button type="submit" className="primary" once>Join group</Button><Button onClick={() => { dropInvitation(); location.hash = 'home'; }}>Not now</Button></div>
+    </form>
+  );
+}
+
+/** For somebody who is not signed in: the server tells nothing about the group before. */
+export function JoinFirst() {
+  const token = useInvitation();
+  useEffect(() => { if (token) awaitSignIn(); }, [token]);
+  if (!token) return <><NoLink /><a className="button" href="#welcome">Back to the start</a></>;
+  return (
+    <>
+      <p>You’ve been invited to a private group. Sign in to see which one, and to join. The invitation is kept in this tab until then.</p>
+      <a className="button primary wide" href="#signin">Sign in to join</a>
+    </>
+  );
+}

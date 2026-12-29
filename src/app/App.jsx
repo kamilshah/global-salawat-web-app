@@ -11,6 +11,8 @@ import { SignedOut } from './SignedOut.jsx';
 import { dayName } from './days.mjs';
 import { clearDevice, keepLast, lastAccount } from './device.mjs';
 import { NameForm } from './Name.jsx';
+import { CreateGroup, Groups, JoinGroup } from './Groups.jsx';
+import { dropInvitation, invitationWaited } from './invitation.mjs';
 import { useCorrections } from './useCorrections.mjs';
 import { useCounter } from './useCounter.mjs';
 import { useScreen } from './useScreen.mjs';
@@ -19,9 +21,12 @@ import { useTotals } from './useTotals.mjs';
 const SCREENS = {
   home: { title: 'Home', Screen: Home },
   count: { title: 'Count', Screen: Count },
+  groups: { title: 'Groups', Screen: Groups },
   history: { title: 'History', Screen: History },
   account: { title: 'Account', Screen: Account },
-  delete: { title: 'Delete account', Screen: DeleteAccount, under: 'account' }, // no place of its own in the navigation
+  create: { title: 'Create a group', Screen: CreateGroup, under: 'groups' },
+  join: { title: 'Join a group', Screen: JoinGroup, under: 'groups' },
+  delete: { title: 'Delete account', Screen: DeleteAccount, under: 'account' }, // under: no place of its own in the navigation
 };
 /** The days are under History: they have a date in their address and no place of their own in the navigation. */
 const titleOf = ({ name, date }) => (date ? dayName(date) : SCREENS[name].title);
@@ -43,6 +48,7 @@ export function App() {
     const last = lastAccount();
     readSession(last).then((person) => {
       if (person) keepLast(person.account);
+      if (person && ['', '#home'].includes(location.hash) && invitationWaited()) history.replaceState(null, '', '#join'); // back from signing in
       setSession({ state: person ? 'ready' : 'nobody', person });
     }, (error) => (error instanceof EndedError ? end(last, error.deleted) : setSession({ state: 'failed' })));
   }, [end]);
@@ -53,7 +59,8 @@ export function App() {
   const enter = (person, note) => {
     pressed.current = true;
     keepLast(person?.account);
-    history.replaceState(null, '', person ? '#home' : '#welcome');
+    if (!person) dropInvitation(); // it was for whoever has just left
+    history.replaceState(null, '', !person ? '#welcome' : invitationWaited() ? '#join' : '#home');
     setSession({ state: person ? 'ready' : 'nobody', person, note });
     return true;
   };

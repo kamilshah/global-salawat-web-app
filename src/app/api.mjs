@@ -64,6 +64,25 @@ export async function changeName(account, name) {
   return body.name;
 }
 
+/** The groups that the person is in, A to Z: [{ id, name, owner, onlyOwner, mayInvite, total }]. */
+export async function readGroups(account) {
+  const response = await get('/v1/groups', naming(account));
+  const { groups } = await response.json();
+  const right = response.ok && groups.every((g) => typeof g.group === 'string' && typeof g.name === 'string' && isCount(g.total_units));
+  if (!right) throw new Error('not groups');
+  const order = new Intl.Collator('en', { sensitivity: 'base' });
+  return groups.map((g) => ({ id: g.group, name: g.name, owner: g.owner === true, onlyOwner: g.only_owner === true, mayInvite: g.may_invite === true, total: g.total_units })).sort((a, b) => order.compare(a.name, b.name));
+}
+
+/** One change of a group (src/groups/handler.mjs): the answer with done: true, or { code } if the server refused for good. Anything else throws. */
+export async function changeGroup(account, what, body) {
+  const response = await post(`/v1/groups/${what}`, body, naming(account));
+  const answer = await response.json();
+  if (response.ok && answer && typeof answer === 'object') return { ...answer, done: true };
+  if (typeof answer?.code !== 'string' || answer.retryable !== false) throw new Error('not an answer');
+  return { code: answer.code };
+}
+
 /** Its answer is not used: what the server says of the account afterwards is. */
 export const deleteAccount = (account) => post('/v1/me/delete', {}, naming(account));
 
