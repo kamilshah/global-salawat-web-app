@@ -30,7 +30,7 @@ test('a request that names another account, or none, is refused on every route a
   const id2 = s.rows().accounts.find((a) => a.ref === second).id;
   for (const wrong of [first, undefined, '', id2, second.toUpperCase(), `${second}, ${first}`]) {
     for (const [route, more] of [
-      ['POST /v1/submissions', { body: submission(1) }], ['POST /v1/corrections', 'POST /v1/groups/create', 'POST /v1/groups/invite', 'POST /v1/groups/join', 'POST /v1/groups/leave', 'POST /v1/groups/look', { body: { op_id: uuid(), submission_id: id, units: 1 } }],
+      ['POST /v1/submissions', { body: submission(1) }], ['POST /v1/corrections', { body: { op_id: uuid(), submission_id: id, units: 1 } }],
       ['GET /v1/me/totals', {}], ['GET /v1/groups', {}], ['GET /v1/me/entries', { query: `?date=${date}` }],
     ]) {
       const { status, body } = await p.ask(route, { ...as(wrong), ...more });
@@ -68,7 +68,7 @@ test('counts and corrections too are taken only from the app’s own address and
   const { account } = await p.signIn(1);
   const before = ledger();
   for (const wrong of [{ origin: 'https://evil.example' }, { origin: null }, { 'content-type': 'text/plain' }]) {
-    for (const [route, body] of [['POST /v1/submissions', submission(1)], ['POST /v1/corrections', 'POST /v1/groups/create', 'POST /v1/groups/invite', 'POST /v1/groups/join', 'POST /v1/groups/leave', 'POST /v1/groups/look', { op_id: uuid(), submission_id: uuid(), units: 1 }]]) {
+    for (const [route, body] of [['POST /v1/submissions', submission(1)], ['POST /v1/corrections', { op_id: uuid(), submission_id: uuid(), units: 1 }]]) {
       const { status, body: said } = await p.ask(route, { body, headers: { 'x-account': account, ...wrong } });
       assert.deepEqual([status, said.code], [403, 'NOT_FROM_THE_APP'], `${route} ${JSON.stringify(wrong)}`);
     }
