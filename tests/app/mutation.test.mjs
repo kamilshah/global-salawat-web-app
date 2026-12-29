@@ -289,7 +289,7 @@ const GROUPS = [
       ['the role stays when inviting', "'Let them invite': set(null, true,", "'Let them invite': set(false, true,", 'letting somebody invite who'],
       ['an owner can still invite, and it says so', '(m?.owner ? ', '(false ? ', 'stopping somebody inviting'],
       ['who is no owner any more can’t invite either', 'onYes: set(false, false,', 'onYes: set(false, null,', 'stopping an owner'],
-      ['a failure is told', "read.state === 'failed' ?", "read.state === 'never' ?", 'a group that can’t be read'],
+      ['a failure is told', ": read.state === 'failed' ?", ": read.state === 'never' ?", 'a group that can’t be read'],
       ['who isn’t in it is told so', ': !read.data ? <>', ': false ? <>', 'for who isn’t in it'],
       ['everybody who left is one line', "ref === null ? <span className=\"tag\">Former member</span>", 'false ? 0', 'members see the total'],
       ['the words of the app look different', '<> <span className="tag">{children}</span></>', '<> {children}</>', 'members see the total'],
@@ -374,9 +374,16 @@ const MAKING = 'a group is made with words';
 const OTHER = 'making a group again';
 const CHANGE = 'an owner changes the words';
 const THEIRS = 'another owner';
+const OFFLINE = 'coming back to the app with no connection';
+const SLOW = 'what is typed while saving';
 GROUPS.push(
   ['about', 'src/app/api.mjs', [['the words are read', "about: typeof g.about === 'string' ? g.about : ''", "about: ''", SEEN]]],
-  ['about', 'src/app/Group.jsx', [['on the page of the group', '<About words={group.about} />', '', SEEN]]],
+  ['about', 'src/app/Group.jsx', [
+    ['on the page of the group', '<About words={group.about} />', '', SEEN],
+    ['the screen stays with what was typed', 'useGroup(person, id, totals, true)', 'useGroup(person, id, totals)', OFFLINE],
+    ['said to be out of date', '      {stale}\n', '', OFFLINE],
+    ['not an owner any more is told', 'onRefused={() => setTold({ problem: NOT_OWNER })}', 'onRefused={() => {}}', 'who has stopped'],
+  ]],
   ['about', 'src/app/Groups.jsx', [
     ['before joining', '<About words={found.about} />', '', INVITED],
     ['the words of the answer', 'about: answer.about, group: answer.group', 'group: answer.group', INVITED],
@@ -390,9 +397,13 @@ GROUPS.push(
     ['who sees it is told', 'and anybody who opens a working invitation link, which can be passed on. ', '', MAKING],
     ['the whole field comes into view', " onFocus={(event) => event.target.scrollIntoView({ block: 'nearest' })}", '', 'with the keyboard the whole field'],
     ['checked before saving', 'if (wrong) { setTold', 'if (false) { setTold', CHANGE],
-    ['from the words the typing started from', 'from: typed === null ? about : from', 'from: about', THEIRS],
+    ['from the words the typing started from', 'send(typed === null ? about : from)', 'send(about)', THEIRS],
     ['the start is noted', 'if (typed === null) setFrom(about);', '', CHANGE],
-    ['saving again replaces them', "setFrom(now?.about ?? '');", '', THEIRS],
+    ['saving again replaces them', 'setFrom(now.about);', '', THEIRS],
+    ['words that can’t be read are not said to be shown', "'ABOUT_CHANGED' && now)", "'ABOUT_CHANGED')", 'words that changed meanwhile and can’t be read'],
+    ['an earlier try is one’s own', '[answer, now] = await send(now.about);', ';', 'an owner’s own earlier try'],
+    ['what was typed meanwhile stays', 'setTyped((latest) => (latest === value ? null : latest));', 'setTyped(null);', SLOW],
+    ['the next save starts from what was saved', 'setFrom(words);', '', SLOW],
   ]],
   ['about', 'src/app/app.css', [
     ['the lines as typed', '.about{white-space:pre-wrap;', '.about{', SEEN],

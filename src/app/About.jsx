@@ -1,5 +1,5 @@
 // What a group is for, in its owners' words (#145, GR-7): shown as text, and the field for writing it.
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ABOUT_WRONG, cleanAbout } from '../groups/about.mjs';
 import { changeGroup } from './api.mjs';
 import { Button, Problem } from './controls.jsx';
@@ -21,11 +21,15 @@ export function AboutField({ value, onChange, wrong }) {
   );
 }
 
-/** For owners. Another owner's words are never overwritten unseen, and what was typed stays in the field. */
-export function EditAbout({ person, id, about, refresh }) {
+/**
+ * For owners. Another owner's words are never overwritten unseen, and what was typed stays in the field. onRefused(): the person is not
+ * an owner any more, which is told by whoever stays on the screen then.
+ */
+export function EditAbout({ person, id, about, refresh, onRefused }) {
   const [typed, setTyped] = useState(null); // null: not touched, so it follows what the group says
   const [from, setFrom] = useState(''); // the words that the typing started from
   const [told, run, setTold] = useAsk();
+  const unheard = useRef(new Set()); // words sent without an answer, which may be stored all the same
   const value = typed ?? about;
   const change = (words) => {
     if (typed === null) setFrom(about);
@@ -36,14 +40,28 @@ export function EditAbout({ person, id, about, refresh }) {
     const { text, wrong } = cleanAbout(value);
     if (wrong) { setTold({ wrong: ABOUT_WRONG[wrong] }); return undefined; }
     return run(async () => {
-      const answer = await changeGroup(person.account, 'about', { group: id, about: text ?? '', from: typed === null ? about : from }).catch(() => null);
-      const now = await refresh();
-      if (answer?.done) { setTyped(null); return { note: 'Saved.' }; }
-      if (answer?.code === 'ABOUT_CHANGED') {
-        setFrom(now?.about ?? '');
+      const words = text ?? '';
+      const send = async (base) => {
+        const answer = await changeGroup(person.account, 'about', { group: id, about: words, from: base }).catch(() => null);
+        return [answer, await refresh()]; // now is undefined if the group couldn't be read again
+      };
+      let [answer, now] = await send(typed === null ? about : from);
+      // Words of an earlier try of this person are no other owner's.
+      if (answer?.code === 'ABOUT_CHANGED' && unheard.current.has(now?.about)) [answer, now] = await send(now.about);
+      if (!answer) unheard.current.add(words);
+      if (answer?.done) {
+        unheard.current.clear();
+        setFrom(words);
+        setTyped((latest) => (latest === value ? null : latest)); // what was typed meanwhile stays
+        return { note: 'Saved.' };
+      }
+      if (answer?.code === 'ABOUT_CHANGED' && now) {
+        setFrom(now.about);
         return { problem: 'Another owner has changed these words. Theirs are shown above, and yours are still in the box. Save again to replace theirs.' };
       }
-      return { problem: answer?.code === 'NOT_ALLOWED' ? 'You are not an owner any more, so nothing was changed.' : 'The app couldn’t be reached. Please try again.' };
+      if (answer?.code !== 'NOT_ALLOWED') return { problem: 'The app couldn’t be reached. Please try again.' };
+      onRefused();
+      return {};
     });
   };
   return (

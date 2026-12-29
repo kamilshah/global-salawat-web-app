@@ -7,18 +7,25 @@ import { Draft, Name, useAsk } from './Groups.jsx';
 import { useFresh } from './useGroups.mjs';
 
 const AGAIN = 'The app couldn’t be reached. Please try again.';
+const NOT_OWNER = 'You are not an owner any more, so nothing was changed.';
 /** A word of the app itself, which must not look like a name. */
 const Tag = ({ children }) => <> <span className="tag">{children}</span></>;
 const Tags = ({ of }) => <>{of.you && <Tag>you</Tag>}{of.owner ? <Tag>owner</Tag> : of.mayInvite && <Tag>can invite</Tag>}</>;
 const SeeGroups = () => <a className="button primary" href="#groups">See your groups</a>;
 
-/** Reads the group for a screen. other: what to show in place of the group while it can't be shown. */
-function useGroup(person, id, totals) {
+/**
+ * Reads the group for a screen. other: what to show in place of the group while it can't be shown. keep: once shown, a group that can't
+ * be read again stays, with stale above it, so that what a person typed there isn't lost.
+ */
+function useGroup(person, id, totals, keep = false) {
   const read = useFresh(useCallback(() => readGroup(person.account, id ?? ''), [person.account, id]), totals.read);
-  const other = read.state === 'loading' ? <p>Loading this group…</p>
-    : read.state === 'failed' ? <><p role="alert">This group can’t be loaded. Nothing has been lost.</p><Button onClick={() => { focusHeading(); read.readAgain(); }}>Try again</Button></>
+  const again = () => { focusHeading(); read.readAgain(); };
+  const kept = keep && read.data;
+  const stale = kept && read.state === 'failed' ? <div className="note warn" role="alert"><p>This group couldn’t be read again, so what is shown may be out of date. Nothing has been lost.</p><Button onClick={again}>Try again</Button></div> : null;
+  const other = kept ? null : read.state === 'loading' ? <p>Loading this group…</p>
+    : read.state === 'failed' ? <><p role="alert">This group can’t be loaded. Nothing has been lost.</p><Button onClick={again}>Try again</Button></>
       : !read.data ? <><p role="status">You’re not in this group, or it has gone.</p><SeeGroups /></> : null;
-  return { group: read.data, other, refresh: read.refresh };
+  return { group: read.data, other, stale, refresh: read.refresh };
 }
 
 export function Group({ person, totals, id }) {
@@ -84,8 +91,8 @@ export function Group({ person, totals, id }) {
 
 /** Inviting, for all who may, and what only owners can do. */
 export function ManageGroup({ person, totals, id }) {
-  const { group, other, refresh } = useGroup(person, id, totals);
-  const [told, run] = useAsk();
+  const { group, other, stale, refresh } = useGroup(person, id, totals, true);
+  const [told, run, setTold] = useAsk();
   const [asking, setAsking] = useState(null); // { about: 'member' | 'remove' | 'links', member }
   const [link, setLink] = useState(null); // only here, so that it is gone with the screen
 
@@ -98,7 +105,7 @@ export function ManageGroup({ person, totals, id }) {
       if (answer?.done && ['remove', 'withdraw'].includes(what)) setLink(null);
       const now = await refresh();
       if (answer?.done) return { note: typeof words === 'function' ? words(now) : words };
-      if (answer?.code === 'NOT_ALLOWED') return { problem: 'You are not an owner any more, so nothing was changed.' };
+      if (answer?.code === 'NOT_ALLOWED') return { problem: NOT_OWNER };
       if (answer?.code === 'NOT_FOUND') return { problem: <><Name>{asking.member.name}</Name> has left the group.</> };
       return answer ? {} : { problem: AGAIN };
     });
@@ -113,12 +120,13 @@ export function ManageGroup({ person, totals, id }) {
     <>
       <p><a className="back" href={`#group.${id}`}>Back to the group</a></p>
       <p><strong><Name>{group.name}</Name></strong></p>
+      {stale}
       {told.problem && <Problem>{told.problem}</Problem>}
       <div role="status">{told.note && <p className="note">{told.note}</p>}</div>
       {group.mayInvite ? <Invite person={person} id={id} link={link} onLink={setLink} refresh={refresh} onWithdraw={group.owner ? () => setAsking({ about: 'links' }) : null} /> : <p>Only owners, and members they allow, can invite.</p>}
       {group.owner && (
         <>
-          <EditAbout person={person} id={id} about={group.about} refresh={refresh} />
+          <EditAbout person={person} id={id} about={group.about} refresh={refresh} onRefused={() => setTold({ problem: NOT_OWNER })} />
           <section className="card">
             <h2>Members</h2>
             <ul className="list">

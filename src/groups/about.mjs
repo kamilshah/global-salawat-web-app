@@ -7,8 +7,9 @@ const JOINER_OUT_OF_PLACE = /(?<![\p{L}\p{M}])[\u200c\u200d]|[\u200c\u200d](?!\p
 const UNSEEN = /(?!\n)[\p{C}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}\u2800]/u;
 const MARKS_IN_A_HEAP = /\p{M}{4}/u;
 /** An address for email, a web address, or a full stop before two small Latin letters, as in "example.com". */
-const LINK = /\S@\S|:\/\/|www\.|\S\.[a-z]{2}/u;
-const DATE = /(?<!\p{Nd})(\p{Nd}{1,2}([-./])\p{Nd}{1,2}\2(\p{Nd}{4}|\p{Nd}{2})|\p{Nd}{4}-\p{Nd}{2}-\p{Nd}{2})(?!\p{Nd})/gu;
+const LINK = /\S@\S|:\/\/|[Ww]{3}\.|\S\.[a-z]{2}/u;
+// A date that stands alone: a piece of a longer run of digits, such as a telephone number written in pairs, is none.
+const DATE = /(?<!\p{Nd}[-./]?)(\p{Nd}{1,2}([-./])\p{Nd}{1,2}\2(\p{Nd}{4}|\p{Nd}{2})|\p{Nd}{4}-\p{Nd}{2}-\p{Nd}{2})(?![-./]?\p{Nd})/gu;
 // 9 or more digits that begin with + or a zero, with at most two signs between two of them. A zero after another digit and such a sign is inside a number, not its beginning.
 const PHONE = /(\+[ ().-]{0,2}\p{Nd}|(?<!\p{Nd}[ ().-]{0,2})[0٠۰])([ ().-]{0,2}\p{Nd}){8,}/u;
 

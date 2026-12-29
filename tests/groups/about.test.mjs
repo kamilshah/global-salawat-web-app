@@ -21,8 +21,8 @@ test('each kind that is refused is refused with its reason', () => {
     UNSEEN: ['a\u0007b', 'a\tb', 'a\u200bb', 'a\u200db c'.replace('b c', ' c')],
     BREAKS: ['a\n\n\nb'],
     MARKS: ['a\u0301\u0301\u0301\u0301'],
-    LINK: ['write to made-up@example', 'see https://x', 'www.made', 'go to example.com', 'ｅｘａｍｐｌｅ．ｃｏｍ'],
-    PHONE: ['+44 20 7946 0958', '(020) 7946 0958', '07700 900123', 'call 0 7 7 0 0 9 0 0 1', '+1.555.010.9999', 'ring ٠١٢٣٤٥٦٧٨'],
+    LINK: ['write to made-up@example', 'see https://x', 'www.made', 'WWW.EXAMPLE.COM', 'go to example.com', 'ｅｘａｍｐｌｅ．ｃｏｍ'],
+    PHONE: ['+44 20 7946 0958', '(020) 7946 0958', '07700 900123', 'call 0 7 7 0 0 9 0 0 1', '+1.555.010.9999', 'ring ٠١٢٣٤٥٦٧٨', '01.55.50.10.99', '06-12-34-56-78', '01.02.03-04-05'],
   };
   for (const [wrong, all] of Object.entries(cases)) {
     for (const words of all) assert.deepEqual(cleanAbout(words), { wrong }, `${wrong}: ${JSON.stringify(words)}`);
