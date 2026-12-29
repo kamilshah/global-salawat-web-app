@@ -28,7 +28,8 @@ export function another(s, n, name = `Quiet River ${n}`) {
   const day = new Date(NOW).toISOString().slice(0, 10);
   s.sqlite.prepare('INSERT INTO accounts (id, zone, created_at, ref, display_name) VALUES (?, ?, ?, ?, ?)').run(id, 'Europe/London', NOW, account, name);
   s.sqlite.prepare('INSERT INTO sessions (token_hash, account_id, created_day, renewed_day, ends_day) VALUES (?, ?, ?, ?, ?)').run(createHash('sha256').update(token).digest('hex'), id, day, day, '2028-03-06');
-  return { id, name, ...acting(s, { ...s.headers, cookie: `__Host-session=${token}`, 'x-account': account }) };
+  const cookie = { ...s.cookie, value: token };
+  return { id, name, cookie, ...acting(s, { ...s.headers, cookie: `__Host-session=${token}`, 'x-account': account }) };
 }
 /** What the person of these headers can do with groups, past the screens. */
 export function acting(s, headers) {
