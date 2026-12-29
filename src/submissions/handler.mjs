@@ -40,7 +40,7 @@ export function createSubmissionHandler({ db, clock, principal, settings, log, i
       if (winner) return winner;
       if (refused === 'LEDGER_LIVE_DUPLICATE') throw new SubmissionError('STORAGE_TRANSIENT');
       // Only now is it sure that nothing of it is stored, so that the app may offer to add it for the person alone (#134).
-      await signedIn(db, principal, request); // an account that is being deleted has left its groups, and is told that instead
+      await signedIn(db, async () => ({ accountId }), request); // an account that is being deleted has left its groups, and is told that instead. Not counted again for the limit
       throw new SubmissionError(refused);
     }
     return answer(201, { public_id: publicId, accepted_at: now, attributed_local_date: when.attributedLocalDate, late_attribution: when.lateAttribution });

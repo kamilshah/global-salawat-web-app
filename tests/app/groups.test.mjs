@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { findBrowser } from '../client/lib/chromium.mjs';
 import { PEOPLE } from '../../src/local/made-up-google.mjs';
-import { audit, focus } from './lib/audit.mjs';
-import { acting, another } from './lib/groups.mjs';
+import { focus } from './lib/audit.mjs';
+import { LAYOUTS, acting, another, handy, rowsOf } from './lib/groups.mjs';
 import { PERSON, buildApp, chrome, only, serve, until } from './lib/page.mjs';
 
 const binary = findBrowser();
@@ -22,14 +22,10 @@ test('Groups: the list, making one and joining', { skip: binary ? false : 'no Ch
     s.group = await s.owner.create('Harbour Walk');
     const token = await s.owner.link(s.group);
     await before(s, token);
-    s.rows = (sql) => s.sqlite.prepare(sql).all().map((r) => ({ ...r }));
+    s.rows = rowsOf(s);
     s.members = () => s.rows('SELECT account_id FROM group_members ORDER BY account_id').map((r) => r.account_id);
-    const p = await browser.open(`${s.url}/${at(token)}`, { ...options, before: script });
-    p.fits = async (what) => assert.deepEqual(await p.evaluate(`(${audit})()`), [], what);
-    p.write = async (field, text) => { await p.click('textbox', field); await p.evaluate('document.activeElement.select()'); await p.type(text); };
-    p.at = () => p.evaluate('location.hash');
+    const p = handy(await browser.open(`${s.url}/${at(token)}`, { ...options, before: script }));
     p.kept = () => p.evaluate("sessionStorage.getItem('global-salawat-invitation')");
-    p.focused = (words) => until(() => p.evaluate(`document.activeElement?.textContent === ${JSON.stringify(words)}`), `the focus on "${words}"`);
     await run(p, s, token);
     assert.ok(!p.asked.some((url) => url.includes(token)), 'the link was asked for in an address');
     assert.deepEqual(p.said.filter((line) => !line.startsWith('Failed to load resource')), []); // which the browser says of every refusal
@@ -225,12 +221,7 @@ test('Groups: the list, making one and joining', { skip: binary ? false : 'no Ch
       }
     }, { width: 320 }),
 
-    ...[
-      ['in dark', { dark: true }, ''],
-      ['at 200% text size, 320 pixels wide', { width: 320 }, 'addEventListener("DOMContentLoaded", () => { document.documentElement.style.fontSize = "200%"; });'],
-      ['at 200% text size with wide letters', {}, 'addEventListener("DOMContentLoaded", () => { document.documentElement.style.fontSize = "200%"; document.documentElement.style.letterSpacing = "0.05em"; });'],
-      ['on a wide screen', { width: 1200, height: 800 }, ''],
-    ].map(([name, options, script]) => page(`every new screen ${name}: contrast, sizes and names, and nothing cut off`, async (p, s) => {
+    ...LAYOUTS.map(([name, options, script]) => page(`every new screen ${name}: contrast, sizes and names, and nothing cut off`, async (p, s) => {
       s.sqlite.prepare('UPDATE groups SET name = ?').run(LONG);
       await p.shows('Private groups, joined by invitation.');
       await p.fits('an empty list');

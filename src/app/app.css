@@ -35,8 +35,9 @@ button[aria-disabled=true]{opacity:.55;cursor:not-allowed}
 .item{color:var(--ink);text-decoration:none;border-top:1px solid var(--line);padding:.5rem 0}
 .item strong,.units{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .item span{text-decoration:underline}
-.entry>span,label.check span,bdi{min-width:0;overflow-wrap:anywhere}
+.entry>span,.item>span,label.check span,bdi{min-width:0;overflow-wrap:anywhere}
 .units{font-size:1.4rem;margin-right:.4rem}
+.link{overflow-wrap:anywhere;user-select:all;border:1px solid var(--edge);border-radius:12px;padding:.6rem .75rem}
 .back{display:inline-flex;align-items:center;min-height:48px}
 .counter{display:flex;justify-content:center;margin:.75rem 0 1.25rem}
 .tap{width:max(10rem,min(17rem,70vw,21vh));aspect-ratio:1;border-radius:50%;font-size:1.25rem;box-shadow:0 0 0 4px var(--gold),0 0 0 12px var(--soft);touch-action:manipulation;user-select:none}

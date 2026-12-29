@@ -7,7 +7,7 @@ import { MADE_UP, NAME_WRONG } from './Name.jsx';
 import { useFresh } from './useGroups.mjs';
 
 const TOO_MANY = 'You are in as many groups as you can be. Leave one first.';
-const Draft = () => <span className="tag">Draft wording</span>;
+export const Draft = () => <span className="tag">Draft wording</span>;
 /** What people wrote themselves, in its own writing direction, so that it can't disturb the words around it. */
 export const Name = ({ children }) => <bdi>{children}</bdi>;
 
@@ -22,10 +22,10 @@ export function Groups({ person, totals }) {
       {state === 'ready' && data.length > 0 && (
         <ul className="list">
           {data.map((g) => (
-            <li key={g.id} className="entry">
+            <li key={g.id}><a className="item" href={`#group.${g.id}`}>
               <span><strong><Name>{g.name}</Name></strong><br /><span className="muted">{g.owner ? 'You are an owner' : 'Member'}</span></span>
               <span><strong className="units">{number(g.total)}</strong> <span className="muted">in total</span></span>
-            </li>
+            </a></li>
           ))}
         </ul>
       )}
@@ -35,7 +35,7 @@ export function Groups({ person, totals }) {
 }
 
 /** Runs one request at a time and keeps what to tell: wrong for the fields, problem for the rest. */
-function useAsk() {
+export function useAsk() {
   const [told, setTold] = useState({});
   const busy = useRef(false);
   const run = async (work) => {
@@ -70,7 +70,7 @@ export function CreateGroup({ person }) {
     if (Object.keys(wrong).length) { setTold({ wrong }); return undefined; }
     return run(async () => {
       const answer = await changeGroup(person.account, 'create', { key: key.current, name, agreed: true }).catch(() => null);
-      if (answer?.done && answer.name) return { done: answer.name };
+      if (answer?.done && answer.name) return { done: answer };
       if (answer?.code === 'GROUP_LIMIT') return { problem: TOO_MANY };
       if (answer?.code === 'GROUP_NOT_FOUND') key.current = crypto.randomUUID(); // it was made, and has gone since
       return { problem: 'Your group was not made, as far as the app can tell. Please try again. You won’t get two.' };
@@ -79,8 +79,8 @@ export function CreateGroup({ person }) {
   if (told.done) {
     return (
       <>
-        <p className="note" role="status"><strong><Name>{told.done}</Name></strong> is ready. You are its owner.</p>
-        <a className="button primary" href="#groups">See your groups</a>
+        <p className="note" role="status"><strong><Name>{told.done.name}</Name></strong> is ready. You are its owner.</p>
+        <div className="row"><a className="button primary" href={`#manage.${told.done.group}`}>Invite people</a><a className="button" href="#groups">See your groups</a></div>
       </>
     );
   }
@@ -116,7 +116,7 @@ function Invitation({ token, account }) {
   const look = useCallback(() => {
     setFound({ state: 'loading' });
     return changeGroup(account, 'look', { token }).then((answer) => {
-      if (answer.done && answer.name) { setFound({ state: answer.group ? 'member' : 'invited', name: answer.name }); if (answer.group) dropInvitation(); }
+      if (answer.done && answer.name) { setFound({ state: answer.group ? 'member' : 'invited', name: answer.name, group: answer.group }); if (answer.group) dropInvitation(); }
       else if (answer.code === 'INVITATION_ENDED') { setFound({ state: 'ended' }); dropInvitation(); }
       else throw new Error('not an answer about it');
     }).catch(() => setFound({ state: 'failed' }));
@@ -127,18 +127,18 @@ function Invitation({ token, account }) {
     if (!agreed) { setTold({ wrong: 'Tick the box if you want to join.' }); return undefined; }
     return run(async () => {
       const answer = await changeGroup(account, 'join', { token, agreed: true }).catch(() => null);
-      if (answer?.done && answer.name) { dropInvitation(); return { done: answer.name }; }
+      if (answer?.done && answer.name) { dropInvitation(); return { done: answer }; }
       if (answer?.code === 'INVITATION_ENDED') { setFound({ state: 'ended' }); dropInvitation(); return {}; }
       if (answer?.code === 'GROUP_LIMIT') return { problem: 'You can’t join now. The group is full, or you are in as many groups as you can be.' };
       return { problem: 'The app couldn’t be reached. Please try again. You can’t join twice.' };
     });
   };
-  const seeGroups = <a className="button primary" href="#groups">See your groups</a>;
-  if (told.done) return <><p className="note" role="status">You are in <strong><Name>{told.done}</Name></strong> now.</p>{seeGroups}</>;
+  const next = (group) => <div className="row"><a className="button primary" href={`#group.${group}`}>Open the group</a><a className="button" href="#groups">See your groups</a></div>;
+  if (told.done) return <><p className="note" role="status">You are in <strong><Name>{told.done.name}</Name></strong> now.</p>{next(told.done.group)}</>;
   if (found.state === 'loading') return <p>Looking at your invitation…</p>;
   if (found.state === 'failed') return <><Problem>Your invitation can’t be looked at just now. It is kept in this tab.</Problem><Button onClick={() => { focusHeading(); look(); }}>Try again</Button></>;
   if (found.state === 'ended') return <><Problem><strong>This invitation doesn’t work.</strong> Ask the person who sent it for a new one.</Problem><a className="button" href="#home">Go home</a></>;
-  if (found.state === 'member') return <><p className="note" role="status">You are already in <strong><Name>{found.name}</Name></strong>.</p>{seeGroups}</>;
+  if (found.state === 'member') return <><p className="note" role="status">You are already in <strong><Name>{found.name}</Name></strong>.</p>{next(found.group)}</>;
   return (
     <form noValidate onSubmit={(event) => { event.preventDefault(); go(); }}>
       <p>You’ve been invited to <strong><Name>{found.name}</Name></strong>.</p>
