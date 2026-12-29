@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const COPIED = ['package.json', 'src', 'migrations', 'tests/db/lib', 'tests/submissions/lib', 'tests/signin/lib', 'tests/groups'];
 const HANDLER = 'src/groups/handler.mjs';
+const RULES = 'src/groups/about.mjs';
 
 const WHOLE = 'a person makes a group';
 const RIGHT = 'without the tick';
@@ -33,15 +34,15 @@ const NOTHING = 'who has no name';
 const GROUPS = [
   ['joining', HANDLER, [
     ['the tick', 'const ticked = (value) => value === true;', 'const ticked = () => true;', RIGHT],
-    ['nothing else in the body', 'Object.keys(body).length === Object.keys(fields).length && ', '', RIGHT],
+    ['nothing else in the body', 'Object.keys(body).every((name) => Object.hasOwn(all, name)) && ', '', RIGHT],
     ['a name that is one', 'name: cleanName, agreed', 'name: isText, agreed', RIGHT],
-    ['the name as it is kept', 'group, cleanName(name), today', 'group, name, today', WHOLE],
+    ['the name as it is kept', 'group, cleanName(name), cleanAbout', 'group, name, cleanAbout', WHOLE],
     ['only these days', 'LINK_DAYS.includes(days)', 'days > 0', RIGHT],
     ['the key belongs to the person', 'group of ${accountId} ${key}', 'group of ${key}', AGAIN],
     ['a repeat is no fault', "if (!['GROUP_EXISTS', 'GROUP_DELETED'].includes(error.message)) throw error;", 'throw error;', AGAIN],
     ['nobody comes back by a repeat', "need(await membership(group, id), 'GROUP_NOT_FOUND');", '', AGAIN],
     ['only the hash is kept', 'const hash = await hashToken(token);\n    // The', 'const hash = token.padEnd(64);\n    // The', WHOLE],
-    ['the account stays on the server', "body: { group, name: made.name }", 'body: { group, name: made.name, by: id }', WHOLE],
+    ['the account stays on the server', "body: { group, name: made.name,", 'body: { group, by: id, name: made.name,', WHOLE],
     ['a member learns nothing from an ended link', 'WHERE i.token_hash = ? AND i.ends_at > ? AND g.state = \'ACTIVE\'`;', "WHERE i.token_hash = ? AND ? > 0 AND g.state = 'ACTIVE'`;", ENDS],
     ['ended links are removed', 'await db.batch([removeEnded(now), [', 'await db.batch([[', ENDS],
     ['one answer for a link', "need(found, 'INVITATION_ENDED');", "need(found, token.length === 43 ? 'INVITATION_ENDED' : 'VALIDATION_FAILED');", SAME_LINK],
@@ -49,7 +50,7 @@ const GROUPS = [
     ['the right to invite', "need(member.role === 'OWNER' || member.may_invite, 'NOT_ALLOWED');", '', 'only an owner, or a member who may'],
     ['the right to invite, when it is stored', " AND (role = 'OWNER' OR may_invite = 1) AND", ' AND', BETWEEN],
     ['the link, when it is used', 'WHERE i.token_hash = ? AND i.ends_at > ? AND g.state = \'ACTIVE\' AND NOT', 'WHERE i.token_hash = ? AND i.ends_at > ? + 1e12 AND g.state = \'ACTIVE\' AND NOT', WHOLE],
-    ['how many groups a person has', "SELECT ?, ?, ? WHERE ${ROOM_FOR_ONE_MORE}`, group, cleanName(name), today, id, MAX_GROUPS]", 'VALUES (?, ?, ?)`, group, cleanName(name), today]', LIMITS],
+    ['how many groups a person has', "SELECT ?, ?, ?, ? WHERE ${ROOM_FOR_ONE_MORE}`, group, cleanName(name), cleanAbout(about).text, today, id, MAX_GROUPS]", 'VALUES (?, ?, ?, ?)`, group, cleanName(name), cleanAbout(about).text, today]', LIMITS],
     ['how many a person joins', ' AND ${ROOM_FOR_ONE_MORE}`,\n      id, newRef(), utcDay(now), WORDS_VERSION, await hashToken(token), now, id, MAX_MEMBERS, id, MAX_GROUPS]', '`,\n      id, newRef(), utcDay(now), WORDS_VERSION, await hashToken(token), now, id, MAX_MEMBERS]', LIMITS],
     ['how many are in a group', 'WHERE group_id = g.id) < ? AND', 'WHERE group_id = g.id) < 1000 + ? AND', LIMITS],
     ['how many links work', "WHERE group_id = ?) < ?`, hash", "WHERE group_id = ?) < 1000 + ?`, hash", LIMITS],
@@ -96,6 +97,37 @@ const GROUPS = [
   ['joining', 'src/routes.mjs', [['only from the app', 'change(`group-${name}`, handle)', 'handle', NOTHING]]],
   ['joining', 'src/submissions/accept.mjs', [['the only owner is told why', "['ACCOUNT_DELETING', 'GROUP_NEEDS_OWNER'].includes(error?.message)", "error?.message === 'ACCOUNT_DELETING'", 'the only owner can’t leave']]],
 ];
+
+// What a group is for (#145).
+const WORDS = 'a group is made with or without words';
+const OWNERS = 'owners change the words';
+const STOPPED = 'an owner who stopped';
+const LARGE = '500 characters';
+const REFUSED = 'each kind that is refused';
+const ALLOWED = 'words that are allowed';
+GROUPS.push(['about', HANDLER, [
+  ['cleaned before storing', 'cleanAbout(about).text, today', 'about, today', WORDS],
+  ['checked when creating', '{ about: isAbout }', '{ about: isText }', WORDS],
+  ['larger when creating', '{ about: isAbout }, MAX_TEXT_BODY_BYTES);', '{ about: isAbout });', LARGE],
+  ['larger when changing', '  }, MAX_TEXT_BODY_BYTES);\n\n  const isFlag', '  });\n\n  const isFlag', LARGE],
+  ['not over newer words', 'AND about IS ? AND', 'AND ? IS NOT 1 AND', OWNERS],
+  ['starting from none', 'from || null', 'from', OWNERS],
+  ['an owner still, when storing', 'AND about IS ? AND ${BY_AN_OWNER}', "AND about IS ? AND ? <> '' AND ? <> ''", STOPPED],
+  ['told that they are no owner', 'isOwner(now);\n', '', STOPPED],
+  ['told that somebody else changed it', "need(now.about === text, 'ABOUT_CHANGED');", '', OWNERS],
+  ['shown before joining', 'body: { name, ...words({ about }),', 'body: { name,', WORDS],
+  ['shown to members', '...words(mine),', '', WORDS],
+]], ['about', RULES, [
+  ['no hidden characters', "return { wrong: 'UNSEEN' };", '{}', REFUSED],
+  ['a length', "if ([...text].length > LONGEST_ABOUT) return { wrong: 'LONG' };", '', REFUSED],
+  ['empty lines', "return { wrong: 'BREAKS' };", '{}', REFUSED],
+  ['marks in a heap', "return { wrong: 'MARKS' };", '{}', REFUSED],
+  ['no links or addresses', "return { wrong: 'LINK' };", '{}', REFUSED],
+  ['no telephone numbers', "return { wrong: 'PHONE' };", '{}', REFUSED],
+  ['dates are no numbers', "plain.replace(DATE, 'x')", 'plain', ALLOWED],
+  ['a number begins at its beginning', '(?<!\\p{Nd}[ ().-]{0,2})', '', ALLOWED],
+  ['empty is none', 'text || null', 'text', ALLOWED],
+]]);
 
 function failingTests(t, file, target, edit) {
   const dir = mkdtempSync(join(tmpdir(), 'groups-mutant-'));
