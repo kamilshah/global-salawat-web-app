@@ -216,7 +216,7 @@ test('Signing in', { skip: binary ? false : 'no Chrome or Chromium on this machi
       await p.click('checkbox', /18 or over/);
       await p.evaluate(`{ const real = fetch; window.fetch = async () => { window.fetch = real; return Response.json({ code: 'VALIDATION_FAILED' }, { status: 400 }); }; }`);
       await p.click('button', 'Continue');
-      await p.shows('Choose another time zone');
+      await p.shows('Choose another time zone. If that doesn’t help, choose another name.');
       const chosen = await p.evaluate(`(() => { const s = document.querySelector('select'); s.value = 'Africa/Lagos'; s.dispatchEvent(new Event('change', { bubbles: true })); return s.value; })()`);
       assert.equal(chosen, 'Africa/Lagos');
       await p.click('button', 'Continue');

@@ -56,6 +56,7 @@ test('The display name', { skip: binary ? false : 'no Chrome or Chromium on this
       await p.write('You');
       await p.click('button', 'Save name');
       await p.shows('Choose another name');
+      await p.shows('an emoji joined from several');
       await p.write('  Amber   Kite ');
       await p.meet('/v1/me/name', { status: 503, body: { code: 'STORAGE_TRANSIENT' } });
       await p.click('button', 'Save name');
@@ -68,6 +69,23 @@ test('The display name', { skip: binary ? false : 'no Chrome or Chromium on this
       await p.click('link', 'Account');
       await until(async () => await p.value() === 'Amber Kite', 'the new name');
       await p.fits('Account');
+    }, { at: '#account' }),
+
+    page('who is signed out or being deleted meanwhile is told so, and not to try again', async (p, s) => {
+      await p.write('Amber Kite');
+      s.sqlite.exec('DELETE FROM sessions');
+      await p.click('button', 'Save name');
+      await p.shows('Your name was not saved, as you are signed out here.');
+      await p.shows('Sign in again');
+      assert.ok(!(await p.text()).includes('try again'));
+      assert.equal(s.name(), PERSON.name);
+      s.startSession();
+      await p.lookAway();
+      await p.lookBack();
+      await until(async () => !(await p.text()).includes('You are signed out here.'), 'signed in again');
+      await p.meet('/v1/me/*', { status: 409, body: { code: 'ACCOUNT_DELETING', retryable: true } });
+      await p.click('button', 'Save name');
+      await p.find('heading', 'Deletion in progress');
     }, { at: '#account' }),
 
     page('somebody from before is asked once, and can still leave', async (p, s) => {

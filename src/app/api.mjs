@@ -56,10 +56,11 @@ export const stopSignUp = (name) => post('/v1/sign-up/under-18', { for: name }).
 /** 'DONE', or 'UNAUTHENTICATED' if this account is not signed in here any more. */
 export const signOut = (account, everywhere) => post(everywhere ? '/v1/sign-out/everywhere' : '/v1/sign-out', {}, naming(account)).then(sent);
 
-/** Gives the name as the server keeps it. Anything else throws. */
+/** Gives the name as the server keeps it. Anything else throws: a SignedOutError if this account is not signed in here any more. */
 export async function changeName(account, name) {
   const response = await post('/v1/me/name', { name }, naming(account));
   const body = await response.json();
+  if (response.status === 401 && body.code === 'UNAUTHENTICATED') throw new SignedOutError();
   if (response.status !== 200 || typeof body.name !== 'string') throw new Error('not saved');
   return body.name;
 }
@@ -83,8 +84,8 @@ export async function changeGroup(account, what, body) {
   return { code: answer.code };
 }
 
-/** Its answer is not used: what the server says of the account afterwards is. */
-export const deleteAccount = (account) => post('/v1/me/delete', {}, naming(account));
+/** Whether a group would be left without an owner. Nothing else in the answer is used: what the server says of the account afterwards is. */
+export const deleteAccount = async (account) => (await (await post('/v1/me/delete', {}, naming(account))).json()).code === 'GROUP_NEEDS_OWNER';
 
 /** This account is not signed in here any more. */
 export class SignedOutError extends Error {}

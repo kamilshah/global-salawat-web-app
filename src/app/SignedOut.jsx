@@ -95,7 +95,7 @@ function Confirm({ why: started = '', onSignedIn }) {
     if (answer === 'STOPPED') location.hash = 'under18';
     else if (now === 'other') location.hash = 'signin.other';
     else if (answer === 'SIGN_UP_ENDED') location.hash = 'signin.late';
-    else setWrong(answer === 'VALIDATION_FAILED' ? { zone: 'Choose another time zone. The app doesn’t know this one.' } : { all: UNREACHABLE });
+    else setWrong(answer === 'VALIDATION_FAILED' ? { zone: 'Choose another time zone. If that doesn’t help, choose another name.' } : { all: UNREACHABLE });
   };
   const go = () => {
     const missing = { adult: !adult && 'Tick the box if you are 18 or over.', name: !cleanName(name) && NAME_WRONG, zone: !zone && 'Choose your time zone.' };

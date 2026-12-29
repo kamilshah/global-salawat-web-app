@@ -1,20 +1,26 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { UNREADABLE, inWords } from './Account.jsx';
+import { readGroups } from './api.mjs';
 import { Button, focusHeading } from './controls.jsx';
+import { Name } from './Groups.jsx';
+import { useFresh } from './useGroups.mjs';
 
 /** onDelete(): asks for it, and shows how it ended. If the account is still there, it gives why. */
-export function DeleteAccount({ device, corrections, onDelete }) {
+export function DeleteAccount({ person, totals, device, corrections, onDelete }) {
   const [sure, setSure] = useState(false);
   const [wrong, setWrong] = useState('');
   const [busy, setBusy] = useState(false);
   const offline = device.stopped === 'offline';
   const held = device.notSaved || corrections.notSaved ? [UNREADABLE] : device.view && corrections.items ? inWords(device.view, corrections.items) : [];
+  const groups = useFresh(useCallback(() => readGroups(person.account), [person.account]), totals.read);
+  const owned = groups.data?.filter((g) => g.onlyOwner) ?? []; // not known: the server refuses it too
   const go = async () => {
     if (!sure) return setWrong('Tick the box if you want to delete your account.');
     setBusy(true);
     setWrong('');
     const why = await onDelete();
     setBusy(false);
+    if (why) groups.readAgain();
     return setWrong(why);
   };
   return (
@@ -23,9 +29,16 @@ export function DeleteAccount({ device, corrections, onDelete }) {
       <p>This permanently removes your account, your history and your lifetime total. It can’t be undone.</p>
       <p>What you have counted stays in the total of everybody, without your account.</p>
       {held.length > 0 && <div className="note warn"><strong>On this device, and lost if you delete your account:</strong><ul>{held.map((words) => <li key={words}>{words}</li>)}</ul></div>}
+      {owned.length > 0 && (
+        <div className="note warn">
+          <strong>You are the only owner of {owned.length > 1 ? 'these groups' : 'a group'}:</strong>
+          <ul>{owned.map((g) => <li key={g.id}><Name>{g.name}</Name></li>)}</ul>
+          <p>Before you can delete your account, make another member an owner, or delete the group. <a href="#groups">See your groups</a></p>
+        </div>
+      )}
       <label className="check"><input type="checkbox" checked={sure} onChange={(event) => setSure(event.target.checked)} {...(wrong && !sure && { 'aria-invalid': true, 'aria-describedby': 'delete-wrong' })} /><span>I understand that this can’t be undone.</span></label>
       {wrong && <p id="delete-wrong" className="error" role="alert">{wrong}</p>}
-      <div className="row"><Button className="danger wide" off={busy || offline} once onClick={go}>Delete my account</Button></div>
+      <div className="row"><Button className="danger wide" off={busy || offline || owned.length > 0} once onClick={go}>Delete my account</Button></div>
       {busy && <p role="status">Deleting your account…</p>}
       {offline && <p>You need to be online to delete your account.</p>}
     </>

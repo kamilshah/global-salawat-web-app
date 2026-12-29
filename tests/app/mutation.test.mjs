@@ -204,7 +204,9 @@ const GROUPS = [
     ]],
     ['name', 'src/app/Name.jsx', [
       ['a name that is one', 'if (!cleanName(name)) { setTold({ wrong: NAME_WRONG }); return; }', '', RENAMES],
-      ['not saved is told', "if (kept === null) { setTold({ problem: 'Your name was not saved. Please try again.' }); return; }", 'if (kept === null) return;', RENAMES],
+      ['not saved is told', "'Your name was not saved. Please try again.'", "''", RENAMES],
+      ['signed out is told', "kept instanceof SignedOutError ? 'Your name", "false ? 'Your name", 'who is signed out'],
+      ['the app looks who is signed in', '      onFail();\n', '', 'who is signed out'],
       ['the name as it is kept', 'setName(kept);', '', RENAMES],
       ['the words for a made-up one', '<strong>Use a made-up name. Don’t enter a real one.</strong>', "''", 'sign-up asks for'],
       ['filled in', "MADE_UP ? madeUpName() : ''", "''", 'sign-up asks for'],
@@ -240,7 +242,10 @@ const GROUPS = [
     ['deleting', 'src/app/Delete.jsx', [
       ['the tick', "if (!sure) return setWrong('Tick the box if you want to delete your account.');", '', 'the screen says'],
       ['the tick starts empty', 'useState(false);\n  const [wrong', 'useState(true);\n  const [wrong', 'the screen says'],
-      ['only online', 'off={busy || offline}', 'off={busy}', 'offline it'],
+      ['only online', 'off={busy || offline ||', 'off={busy ||', 'offline it'],
+      ['not by an only owner', ' || owned.length > 0}', '}', 'the only owner of a group'],
+      ['only the groups without another owner', 'filter((g) => g.onlyOwner)', 'filter(() => true)', 'the only owner of a group'],
+      ['the groups are read again', 'if (why) groups.readAgain();', '', 'who becomes the only owner'],
     ]],
     ['deleting', 'src/app/App.jsx', [
       ['counts go only once it is deleted', 'const cleared = deleted && await', 'const cleared = await', 'while it can’t be finished'],
@@ -250,8 +255,9 @@ const GROUPS = [
       ['signing out forgets it', 'keepLast(person?.account);', '', 'counts kept at signing out'],
       ['told while it is open', "useEffect(() => { if (ended) onEnded(person.account, ended === 'deleted'); }, [ended, onEnded, person.account]);", '', 'another device is told'],
       ['only what the server says', "if (!(error instanceof EndedError)) return", 'if (false) return', 'an answer that does not come'],
-      ['still there is told', "if (now?.account === account) return 'Your account has not been deleted. Please try again.';", '', 'an answer that does not come'],
+      ['still there is told', "if (now?.account === account) return needed ? 'Your account has not been deleted, as a group would be left without an owner.' : 'Your account has not been deleted. Please try again.';", '', 'an answer that does not come'],
     ]],
+    ['deleting', 'src/app/api.mjs', [['why the server refused', ".code === 'GROUP_NEEDS_OWNER'", '.code === 0', 'who becomes the only owner']]],
     ['deleting', 'src/client/answer.mjs', [['the code of the server', " && body?.code === 'ACCOUNT_DELETED'", '', 'an answer that does not come']]],
     ['groups', 'src/app/invitation.mjs', [
       ['out of the address bar', "history.replaceState(null, '', '#join');", '', LINK],

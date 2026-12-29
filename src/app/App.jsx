@@ -88,10 +88,10 @@ export function App() {
   /** Gives why the account is still there, or nothing once another screen is shown. */
   const onDelete = async () => {
     const { account } = session.person;
-    await deleteAccount(account).catch(() => {});
+    const needed = await deleteAccount(account).catch(() => false);
     try {
       const now = await readSession(account);
-      if (now?.account === account) return 'Your account has not been deleted. Please try again.';
+      if (now?.account === account) return needed ? 'Your account has not been deleted, as a group would be left without an owner.' : 'Your account has not been deleted. Please try again.';
       enter(now, now ? 'Somebody else has signed in on this browser since. Your account was not deleted.' : 'You were signed out before, so your account was not deleted. Sign in again to delete it.');
     } catch (error) {
       if (!(error instanceof EndedError)) return 'The app can’t be reached, so it can’t say whether your account is deleted. What is on this device is still there. Please try again.';
@@ -119,10 +119,10 @@ export function App() {
 }
 
 /** For who signed up before names were asked for. They are asked once, and can still sign out or delete their account. */
-const NameFirst = ({ person, onNamed }) => (
+const NameFirst = ({ person, totals, onNamed }) => (
   <>
     <p>From now on everybody has a display name, for private groups. Please choose yours to go on.</p>
-    <NameForm person={person} words="Continue" onNamed={(name) => takeAway(() => onNamed(name))} />
+    <NameForm person={person} onFail={totals.read} words="Continue" onNamed={(name) => takeAway(() => onNamed(name))} />
   </>
 );
 

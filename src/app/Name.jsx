@@ -1,12 +1,12 @@
 import { useRef, useState } from 'react';
 import { LONGEST_NAME, cleanName, madeUpName } from '../signin/display-name.mjs';
-import { changeName } from './api.mjs';
+import { SignedOutError, changeName } from './api.mjs';
 import { Button } from './controls.jsx';
 
 /** True unless the app is built for real people, which nothing does yet: until then every name must be made up (#134). */
 export const MADE_UP = import.meta.env.VITE_REAL_PEOPLE !== 'yes';
 export const firstName = () => (MADE_UP ? madeUpName() : '');
-export const NAME_WRONG = `Choose another name: 1 to ${LONGEST_NAME} characters on one line, without a web or email address or a long number.`;
+export const NAME_WRONG = `Choose another name: 1 to ${LONGEST_NAME} characters on one line, without a web or email address, a long number, or an emoji joined from several.`;
 
 /** The field for the name that others see. wrong: what is wrong with it, or nothing. */
 export function NameField({ value, onChange, wrong }) {
@@ -22,8 +22,8 @@ export function NameField({ value, onChange, wrong }) {
   );
 }
 
-/** Changes the name, or gives the first one to somebody who has none yet. onNamed(name): once the server has it. */
-export function NameForm({ person, onNamed, words = 'Save name' }) {
+/** Changes the name, or gives the first one to somebody who has none yet. onNamed(name): once the server has it. onFail(): the totals can then tell whether the person is signed out. */
+export function NameForm({ person, onNamed, onFail, words = 'Save name' }) {
   const [name, setName] = useState(() => person.name ?? firstName());
   const [told, setTold] = useState({});
   const busy = useRef(false);
@@ -32,9 +32,13 @@ export function NameForm({ person, onNamed, words = 'Save name' }) {
     if (!cleanName(name)) { setTold({ wrong: NAME_WRONG }); return; }
     busy.current = true;
     setTold({});
-    const kept = await changeName(person.account, name).catch(() => null);
+    const kept = await changeName(person.account, name).catch((error) => error);
     busy.current = false;
-    if (kept === null) { setTold({ problem: 'Your name was not saved. Please try again.' }); return; }
+    if (kept instanceof Error) {
+      setTold({ problem: kept instanceof SignedOutError ? 'Your name was not saved, as you are signed out here.' : 'Your name was not saved. Please try again.' });
+      onFail();
+      return;
+    }
     setName(kept);
     setTold({ saved: true });
     onNamed(kept);
