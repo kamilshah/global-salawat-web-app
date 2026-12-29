@@ -203,7 +203,7 @@ test('a link to an unread group asks for the notice first, and a link to a group
 test('adding a number submits it straight away and says where it goes', () => {
   const a = boot(); a.go('count.g2'); a.act('tap');
   assert.match(a.text(), /Goes to: Demo Study Group/);
-  assert.match(a.text(), />Submit this number</);
+  assert.match(a.text(), />Submit this number to Demo Study Group</);
   a.set('#units', '50'); a.main.listeners.submit({ preventDefault() {}, target: { id: 'manual' } }); a.run();
   assert.equal(waiting(a), '1');
   a.go('history');
@@ -351,4 +351,16 @@ test('a public group shows the person’s own total there, also in the list, and
   assert.match(a.text(), /Your count this month<\/h2><p class="big">42</);
   a.go('groups');
   assert.match(a.text(), /href="#group.g3"[\s\S]*?Yours: 42</);
+});
+
+test('the Count screen says first where everything counted goes, and both buttons name it', () => {
+  const a = boot(); a.go('count.g2'); a.act('tap');
+  assert.ok(a.text().indexOf('id="grp"') < a.text().indexOf('id="tap"'), 'the choice is above the tap button');
+  assert.match(a.text(), /Everything you count goes into/);
+  assert.match(a.text(), /Tapped and typed numbers both go to <strong>Demo Study Group<\/strong>/);
+  assert.match(a.text(), />Submit 1 to Demo Study Group</);
+  assert.match(a.text(), />Submit this number to Demo Study Group</);
+  a.change('grp', '');
+  assert.match(a.text(), /Tapped and typed numbers both go to <strong>your own total only<\/strong>/);
+  assert.match(a.text(), />Submit this number</);
 });
