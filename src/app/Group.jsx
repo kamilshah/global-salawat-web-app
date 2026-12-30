@@ -171,8 +171,9 @@ export function ManageGroup({ person, totals, id }) {
         </Ask>
       )}
       {asking?.about === 'remove' && (
-        <Ask key="remove" title={<>Remove {name}?</>} yes="Remove" no="Keep them in" onYes={() => change('remove', { member: member.ref }, <>{name} is not in the group any more. {group.public ? 'They can join again from the list.' : 'All invitation links have ended.'}</>)} onNo={() => setAsking(null)}>
-          <p>What they counted stays in the group’s total, listed under “Former member”. {group.public ? 'They can join again from the list.' : 'All invitation links end, so that they can’t come straight back. A new link would let them in again.'}</p>
+        <Ask key="remove" title={<>Remove {name}?</>} yes="Remove" no="Keep them in" onYes={() => change('remove', { member: member.ref }, <>{name} is not in the group any more. {group.public ? 'They can join again from the list.' : 'All invitation links have ended.'}</>)} onNo={() => setAsking(null)}
+          more={group.public ? { 'Remove and block': () => change('remove', { member: member.ref, block: true }, <>{name} is removed and blocked. They can’t join this group again.</>) } : {}}>
+          <p>What they counted stays in the group’s total, listed under “Former member”. {group.public ? 'Removed, they can join again from the list. Blocked, they can’t, and that can’t be undone.' : 'All invitation links end, so that they can’t come straight back. A new link would let them in again.'}</p>
         </Ask>
       )}
     </>

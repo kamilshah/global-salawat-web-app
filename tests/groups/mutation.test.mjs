@@ -105,6 +105,18 @@ const HIDDEN = 'a private, unknown or deleted';
 const NOINVITE = 'no link and no right';
 const SEEN = 'who is not an owner is told';
 const MANY = 'there are only so many public';
+// Remove and block (G-087).
+const BLOCKED = 'who is removed can join again';
+const GONE = 'blocking somebody who has gone';
+const BLOCKS = 'only an owner of a public group blocks';
+GROUPS.push(['public', HANDLER, [
+  ['blocked only if asked', '...(block ? [[', '...(true ? [[', BLOCKED],
+  ['a block is stored', '...(block ? [[', '...(false ? [[', BLOCKED],
+  ['the blocked see no such group', "need((await db.all(open, group)).length && !(await blocked()), 'GROUP_NOT_FOUND');", "need((await db.all(open, group)).length, 'GROUP_NOT_FOUND');", BLOCKED],
+  ['nor in the list', "g.state = 'ACTIVE' AND ${NOT_BLOCKED} ORDER BY", "g.state = 'ACTIVE' AND (1 OR ${NOT_BLOCKED}) ORDER BY", BLOCKED],
+  ['nobody blocked is told', "need(false, 'NOT_FOUND'); // they had gone", '// they had gone', GONE],
+  ['only in a public group', "need(!block || visibility === 'PUBLIC', 'NOT_ALLOWED');", '', BLOCKS],
+]]);
 // The published total (#151 scope 6).
 const FIRST = 'a first total appears';
 const SMALL = 'under 100 there is no total';

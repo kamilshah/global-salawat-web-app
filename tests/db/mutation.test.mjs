@@ -282,7 +282,17 @@ const FIGURES = [
   ['DELETE FROM group_takes WHERE account_id = NEW.id;', 'SELECT 1;', TAKEN],
 ];
 
-const [tables, triggers, opaque, corrections, , , , , groups, deleteGroup, about, publicGroups, dailyLimit, figures] = MIGRATIONS.map((m) => m.sql);
+// Of 0015: who is blocked.
+const KEPT_OUT = 'whoever is blocked can’t be put back';
+const BLOCKING = [
+  ["SELECT RAISE(ABORT, 'GROUP_BLOCKED');", 'SELECT 1;', KEPT_OUT],
+  ['WHERE group_id = NEW.group_id AND account_id = NEW.account_id) BEGIN', 'WHERE account_id = NEW.account_id) BEGIN', KEPT_OUT],
+  ['WHERE group_id = NEW.group_id AND account_id = NEW.account_id) BEGIN', 'WHERE group_id = NEW.group_id) BEGIN', KEPT_OUT],
+  ['DELETE FROM group_blocks WHERE group_id = NEW.id;', 'SELECT 1;', KEPT_OUT],
+  ['DELETE FROM group_blocks WHERE account_id = NEW.id;', 'SELECT 1;', KEPT_OUT],
+];
+
+const [tables, triggers, opaque, corrections, , , , , groups, deleteGroup, about, publicGroups, dailyLimit, figures, blocks] = MIGRATIONS.map((m) => m.sql);
 const mutants = [
   ...CONSTRAINTS.map(([table, text, expected]) => [`${table}: ${text.trim()}`, './schema.test.mjs', 0, expected,
     () => change(tables, `CREATE TABLE ${table} (`, ' STRICT;', (sql) => cut(sql, text))]),
@@ -306,6 +316,8 @@ const mutants = [
     () => (replacement === null ? change(publicGroups, text.trim(), '\nEND;', () => '') : cut(publicGroups, text, replacement))]),
   ...FIGURES.map(([text, replacement, expected]) => [`group totals ${text}`, './public.test.mjs', 13, expected,
     () => cut(figures, text, replacement)]),
+  ...BLOCKING.map(([text, replacement, expected]) => [`blocking ${text}`, './public.test.mjs', 14, expected,
+    () => cut(blocks, text, replacement)]),
   ...DAILY.map(([text, replacement, expected]) => [`daily limit ${text}`, './public.test.mjs', 12, expected,
     () => cut(dailyLimit, text, replacement)]),
 ];

@@ -183,6 +183,23 @@ test('Public groups on the screens', { skip: binary ? false : 'no Chrome or Chro
       await p.shows(/1,200\s+in total/);
     }, { at: 'find' }),
 
+    page('an owner can remove somebody, who can then join again', async (p, s) => {
+      await p.click('button', 'Options for Quiet River 8');
+      await p.click('button', 'Remove from the group');
+      await p.shows('Removed, they can join again from the list. Blocked, they can’t, and that can’t be undone.');
+      await p.click('button', 'Remove');
+      await p.shows('Quiet River 8 is not in the group any more. They can join again from the list.');
+      assert.equal((await s.third.change('join-public', { group: s.group, agreed: true })).group, s.group);
+    }, { role: 'owner', at: 'manage.*' }),
+
+    page('an owner can remove and block somebody', async (p, s) => {
+      await p.click('button', 'Options for Quiet River 8');
+      await p.click('button', 'Remove from the group');
+      await p.click('button', 'Remove and block');
+      await p.shows('Quiet River 8 is removed and blocked. They can’t join this group again.');
+      assert.equal((await s.third.change('join-public', { group: s.group, agreed: true })).code, 'GROUP_NOT_FOUND');
+    }, { role: 'owner', at: 'manage.*' }),
+
     ...LAYOUTS.map(([how, options, before]) => page(`the new screens fit ${how}`, async (p, s) => {
       await p.shows('Run by Quiet River 9');
       await p.fits('the list');

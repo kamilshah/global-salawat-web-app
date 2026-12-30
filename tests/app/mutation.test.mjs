@@ -424,6 +424,8 @@ const PUB_OWNER = 'who is made an owner';
 const PUB_MANAGE = 'an owner of a public group';
 const PUB_BUTTON = 'an owner gets to Manage group';
 const PUB_TOLD = 'before a public group is made, its owner';
+const PUB_REMOVE = 'an owner can remove somebody';
+const PUB_BLOCK = 'an owner can remove and block';
 const PUB_FIGURE = 'a member of a public group is shown';
 const PUB_FIGURES = 'the total is shown in the list';
 GROUPS.push(
@@ -455,6 +457,9 @@ GROUPS.push(
     ['owners have the button', '{(group.mayInvite || group.owner) && <a', '{group.mayInvite && <a', PUB_BUTTON],
     ['no word of inviting', "group.public ? 'is not an owner any more.' : ", '', 'who stops being an owner'],
     ['for owners', '{group.public && !group.owner && <p>', '{false && <p>', 'a member who opens Manage group'],
+    ['block is offered', "more={group.public ? { 'Remove and block'", "more={false ? { 'Remove and block'", PUB_BLOCK],
+    ['block is sent', 'member: member.ref, block: true }', 'member: member.ref }', PUB_BLOCK],
+    ['told what each does', 'Removed, they can join again from the list. Blocked, they can’t, and that can’t be undone.', '', PUB_REMOVE],
     ['no right to invite to give', '...(!group.public && !member.owner', '...(!member.owner', PUB_MANAGE],
   ]],
 );
