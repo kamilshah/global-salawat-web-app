@@ -445,11 +445,13 @@ GROUPS.push(
     ['in the list of public groups', '{g.shown && <>', '{false && <>', PUB_FIGURES],
     ['before joining', '      <Published units={group.shown} />\n', '', PUB_FIGURES],
     ['the tick', 'if (!agreed) {', 'if (false) {', PUB_JOIN],
+    ['said before joining what a first total can show', 'Everybody signed in sees the group’s total, rounded down to 100. The first one can be roughly what you alone counted. You can add', 'You can add', PUB_JOIN],
     ['said before joining that an owner’s name is public', 'If an owner later makes you an owner, your name is shown to everybody signed in. ', '', PUB_JOIN],
   ]],
   ['public-groups', 'src/app/Group.jsx', [
     ['a member is told the limit', '<p className="muted">You can add at most 10,000 a day to this group.</p>', '', PUB_MEMBER],
     ['no total for a member', 'const limited = group.public && !group.owner;', 'const limited = false;', PUB_MEMBER],
+    ['a member is told what a first total can show', " Everybody signed in sees the group’s total, rounded down to 100. The first one can be roughly what you alone counted.'}", "'}", PUB_MEMBER],
     ['the new owner is told', '{group.public && group.owner && <p', '{false && <p', PUB_OWNER],
     ['how to come back', "{group.public ? 'You can join again from the list.' : 'To come back you need a new invitation.'}", 'To come back you need a new invitation.', PUB_MEMBER],
     ['no links', '{group.public ? <p>Anyone', '{false ? <p>Anyone', PUB_MANAGE],

@@ -64,7 +64,7 @@ export function Group({ person, totals, id }) {
       </section>
       {group.public && group.owner && <p className="note warn">You are an owner, so your display name is shown to everybody signed in.</p>}
       {group.public
-        ? <p className="note">Owners see each member’s display name and what they contribute to this group (number and date). Other members see only the owners’ names and their own contributions.{limited && ' If an owner makes you an owner, your name is shown to everybody signed in.'} <Draft /></p>
+        ? <p className="note">Owners see each member’s display name and what they contribute to this group (number and date). Other members see only the owners’ names and their own contributions.{limited && ' If an owner makes you an owner, your name is shown to everybody signed in. Everybody signed in sees the group’s total, rounded down to 100. The first one can be roughly what you alone counted.'} <Draft /></p>
         : <p className="note">Members see each other’s display names and contributions to this group (number and date). They don’t see lifetime totals or other groups. Nothing about one person is public. <Draft /></p>}
       <a className="button primary wide" href={`#count.${id}`}>Count for this group</a>
       <section className="card">

@@ -86,6 +86,7 @@ test('Public groups on the screens', { skip: binary ? false : 'no Chrome or Chro
       await p.click('link', /Open Harbour/);
       await p.shows('Owners see your display name and what you contribute');
       await p.shows('If an owner later makes you an owner, your name is shown to everybody signed in.');
+      await p.shows('Everybody signed in sees the group’s total, rounded down to 100. The first one can be roughly what you alone counted.');
       await p.shows('You can add at most 10,000 a day to a public group, unless you are one of its owners.');
       await p.click('button', 'Join group');
       await p.shows('Tick the box if you want to join.');
@@ -101,6 +102,7 @@ test('Public groups on the screens', { skip: binary ? false : 'no Chrome or Chro
       await p.shows('Run by Quiet River 9');
       await p.shows('Your contributions this month');
       await p.shows('You can add at most 10,000 a day to this group.');
+      await p.shows('Everybody signed in sees the group’s total, rounded down to 100. The first one can be roughly what you alone counted.');
       const text = await p.text();
       assert.match(text, /\b5\b/);
       for (const word of ['Quiet River 8', 'Group total', '70', '75', 'Invite']) assert.ok(!text.includes(word), word);
@@ -161,7 +163,7 @@ test('Public groups on the screens', { skip: binary ? false : 'no Chrome or Chro
     }, { at: 'create' }),
 
     page('a member of a public group is shown its rounded total, and is told so where there is none yet', async (p, s) => {
-      await p.shows('No total yet. It appears once 5 people are in the group and it has reached 100.');
+      await p.shows('No total yet. It is shown rounded down to 100, once enough people are in the group and have counted.');
       s.sqlite.prepare('UPDATE group_figures SET published_units = 1200 WHERE group_id = ?').run(s.group);
       await p.again();
       await p.shows('1,200');
