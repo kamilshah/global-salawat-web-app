@@ -438,7 +438,6 @@ GROUPS.push(
   ]],
   ['public-groups', 'src/app/About.jsx', [['who sees the words', "{open ? 'Everybody signed in sees it, also before joining.'", "{false ? ''", PUB_MADE]]],
   ['public-groups', 'src/app/PublicGroups.jsx', [
-    ['a member is told the limit', '<p className="muted">You can add at most 10,000 a day to this group.</p>', '', PUB_MEMBER],
     ['the total is shown', 'export const Published = ({ units }) => (units ? (', 'export const Published = ({ units }) => (false ? (', PUB_FIGURE],
     ['said how old it can be', 'Rounded down to 100, and updated at most every 15 minutes.', '', PUB_FIGURE],
     ['in the list of public groups', '{g.shown && <>', '{false && <>', PUB_FIGURES],
@@ -447,6 +446,7 @@ GROUPS.push(
     ['said before joining that an owner’s name is public', 'If an owner later makes you an owner, your name is shown to everybody signed in. ', '', PUB_JOIN],
   ]],
   ['public-groups', 'src/app/Group.jsx', [
+    ['a member is told the limit', '<p className="muted">You can add at most 10,000 a day to this group.</p>', '', PUB_MEMBER],
     ['no total for a member', 'const limited = group.public && !group.owner;', 'const limited = false;', PUB_MEMBER],
     ['the new owner is told', '{group.public && group.owner && <p', '{false && <p', PUB_OWNER],
     ['how to come back', "{group.public ? 'You can join again from the list.' : 'To come back you need a new invitation.'}", 'To come back you need a new invitation.', PUB_MEMBER],
