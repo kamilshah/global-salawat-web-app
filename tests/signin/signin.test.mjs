@@ -46,7 +46,7 @@ test('only what the plan names is kept, and no log line holds more than the outc
   assert.deepEqual(person, { zone: 'Europe/London', created_at: NOW, ref: account, state: 'ACTIVE', deletion_reason: null, deletion_month: null, entry_stored: 0, display_name: 'Blue Lantern' });
   assert.deepEqual(ids, [{ sub: PEOPLE[0].sub, account_id: id }]);
   assert.deepEqual(said, [{ account_id: id, confirmed_at: NOW, terms_version: 'made-up-1' }]);
-  assert.deepEqual(sessions.map(({ token_hash: h, ...rest }) => [/^[0-9a-f]{64}$/.test(h), rest]), [[true, { account_id: id, created_day: day(NOW), renewed_day: day(NOW), ends_day: day(NOW + 400 * DAY) }]]);
+  assert.deepEqual(sessions.map(({ token_hash: h, ...rest }) => [/^[0-9a-f]{64}$/.test(h), rest]), [[true, { account_id: id, created_day: day(NOW), renewed_day: day(NOW), ends_day: day(NOW + 90 * DAY) }]]);
 
   const everything = JSON.stringify(s.rows());
   for (const secret of ['example.com', 'Made-up person', 'made-up-access-token', ...[...p.jar.values()].map((c) => c.value).filter(Boolean)]) assert.ok(!everything.includes(secret), secret);
@@ -279,7 +279,7 @@ test('a failure at any step of making the account keeps nothing of it, and the p
 });
 
 // ---- Staying signed in
-test('a session is renewed when the app is opened, at most once a day, and ends 400 days after the last time', async (t) => {
+test('a session is renewed when the app is opened, at most once a day, and ends 90 days after the last time', async (t) => {
   const s = await service(t);
   const p = s.browser();
   await p.signIn();
@@ -287,18 +287,36 @@ test('a session is renewed when the app is opened, at most once a day, and ends 
   const again = await p.ask('GET /v1/session');
   assert.deepEqual([again.set, s.rows()], [[], before], 'nothing is written the second time on one day');
 
-  s.clock.now += 399 * DAY;
+  s.clock.now += 89 * DAY;
   const opened = await p.ask('GET /v1/session');
-  assert.match(opened.set[0], /^__Host-session=[\w-]{43}; Path=\/; Secure; HttpOnly; SameSite=Lax; Max-Age=34560000$/);
+  assert.match(opened.set[0], /^__Host-session=[\w-]{43}; Path=\/; Secure; HttpOnly; SameSite=Lax; Max-Age=7776000$/);
   const [{ renewed_day: renewed, ends_day: ends, created_day: created }] = s.rows().sessions;
-  assert.deepEqual([created, renewed, ends], [day(NOW), day(NOW + 399 * DAY), day(NOW + 799 * DAY)]);
+  assert.deepEqual([created, renewed, ends], [day(NOW), day(NOW + 89 * DAY), day(NOW + 179 * DAY)]);
 
-  s.clock.now += 400 * DAY;
+  s.clock.now += 90 * DAY;
   for (const c of p.jar.values()) c.until = Infinity;
   assert.equal((await p.ask('GET /v1/session')).status, 401);
   assert.equal(await p.principal(), null);
   await s.browser().ask('GET /v1/sign-in');
   assert.equal(s.rows().sessions.length, 0, 'an ended session is gone at the next sign-in of anybody');
+});
+
+test('a session made when they lasted 400 days ends 90 days after it was last used', async (t) => {
+  const s = await service(t);
+  const p = s.browser();
+  await p.signIn();
+  s.sqlite.prepare('UPDATE sessions SET ends_day = ?').run(day(NOW + 400 * DAY)); // as one made before the change
+  for (const c of p.jar.values()) c.until = Infinity;
+
+  s.clock.now += 89 * DAY;
+  assert.notEqual(await p.principal(), null, 'used 89 days ago');
+  assert.equal(s.rows().sessions.length, 1);
+
+  s.clock.now += DAY;
+  assert.equal(await p.principal(), null, 'not used for 90 days');
+  assert.equal((await p.ask('GET /v1/session')).status, 401);
+  await s.browser().ask('GET /v1/sign-in');
+  assert.equal(s.rows().sessions.length, 0, 'and it is removed, although its own last day is far off');
 });
 
 test('a session is refused when changed by one character, or copied from the database', async (t) => {
