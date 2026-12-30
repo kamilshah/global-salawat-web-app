@@ -236,6 +236,7 @@ export function createGroups({ db, deletion, clock, log, principal, changer, set
   const setMember = byOwner('group-member', { member: isText, owner: isFlag, may_invite: isFlag }, async (id, { group, member: ref, owner, may_invite: asked }) => {
     const open = (await membership(group, id))?.visibility === 'PUBLIC';
     need(!(open && asked), 'NOT_ALLOWED'); // there is no inviting in a public group
+    need(!(asked && !kinds.private), 'NOT_ALLOWED'); // nor a new right to invite while private groups are closed (#159)
     const mayInvite = open && owner === false ? false : asked; // who stops being an owner there keeps no right to invite
     await db.batch([[`UPDATE group_members SET role = coalesce(?, role), may_invite = coalesce(?, may_invite) WHERE group_id = ? AND ref = ? AND ${BY_AN_OWNER}`, owner === null ? null : owner ? 'OWNER' : 'MEMBER', asNumber(mayInvite), group, ref, group, id]]);
     const now = await find(group, ref);
@@ -285,7 +286,7 @@ export function createGroups({ db, deletion, clock, log, principal, changer, set
       body: {
         ...told(mine),
         ...words(mine),
-        members: shown.map((m) => ({ ...((seesAll(mine) || m.ref === own) && { member: m.ref }), name: m.name, you: m.account_id === id, ...rights(m, mine.visibility === 'PUBLIC' || !open.private) })),
+        members: shown.map((m) => ({ ...((seesAll(mine) || m.ref === own) && { member: m.ref }), name: m.name, you: m.account_id === id, ...rights(m, mine.visibility === 'PUBLIC') })),
         month,
         contributions: lines.filter((l) => l.member === null || known(l)).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : (place.get(a.member) ?? Infinity) - (place.get(b.member) ?? Infinity))),
       },

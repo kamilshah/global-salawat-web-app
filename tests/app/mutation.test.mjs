@@ -311,7 +311,7 @@ const GROUPS = [
       ['the time that was chosen', 'days: Number(days)', 'days: 7', 'a link is made for seven'],
       ['a copy that fails is told', ".catch(() => setCopied('The app couldn’t copy it. Select the link and copy it yourself.'))", '.catch(() => {})', 'if the browser can’t copy'],
       ['too many links are told', "if (answer?.code === 'GROUP_LIMIT') return", 'if (false) return', 'too many links'],
-      ['a question before withdrawing', "() => setAsking({ about: 'links' })", "() => change('withdraw', {}, '')", 'too many links'],
+      ['a question before withdrawing', "onWithdraw={group.owner ? () => setAsking({ about: 'links' })", "onWithdraw={group.owner ? () => change('withdraw', {}, '')", 'too many links'],
       ['a link that has ended goes', "if (answer?.done && ['remove', 'withdraw'].includes(what)) setLink(null);", '', 'an owner removes'],
       ['the person is not in their own list', '.filter((m) => !m.you)', '', 'an owner lets'],
       ['links already given are told', '{member.mayInvite && <p>', '{false && <p>', 'an owner lets'],
@@ -428,7 +428,7 @@ GROUPS.push(
   ['public-groups', 'src/app/Groups.jsx', [
     ['the kind is sent', '...(open && { public: true })', '', PUB_MADE],
     ['another kind than chosen is told', "otherKind: (answer.public === true) !== open", 'otherKind: false', PUB_RETRY],
-    ['asked again for another kind', 'setKind(event.target.value); setAgreed(false);', 'setKind(event.target.value);', PUB_RETRY],
+    ['asked again for another kind', 'const agreed = agreedTo === open;', 'const agreed = agreedTo !== null;', PUB_RETRY],
     ['the owner’s name is told of', 'Anybody you make an owner has their name shown in the same way. ', '', PUB_MADE],
   ]],
   ['public-groups', 'src/app/About.jsx', [['who sees the words', "{open ? 'Everybody signed in sees it, also before joining.'", "{false ? ''", PUB_MADE]]],

@@ -57,6 +57,7 @@ The single, append-only record of Repository Owner decisions (Engineering Operat
 | G-084 | 2026-12-29 | In a public group a person may add at most 10,000 a day. Owners have no limit. | A test value, as G-081. The Owner accepts that anybody can get round it with a public group of their own. That it is for each group is the Builder’s reading. | #3 (Owner, 29 Dec 2026 08:21 and 08:22 UTC: the limit and the owners' exemption); #151 comment of 10:23 UTC (the risk) |
 | G-085 | 2026-12-29 | The display names of a public group’s owners are shown to everybody signed in, also before joining. | As G-081. The Owner has not said this in words: it was in the prototype they tried and in the plan. Merging this row decides it. Whoever is made an owner must be told first. | #149; #151 |
 | G-089 | 2026-12-30 | Private groups and public groups each have a setting that switches them on; off unless switched on. They are to be switched on for real people only after legal has looked. | The test site, with made-up data only, has both on. How a closed kind behaves is #159. | #3 (Owner, 30 Dec 2026 06:36 UTC); #158, #159 |
+| G-090 | 2026-12-30 | While both kinds of group are switched off, sign-up still asks for a display name, although only groups use it. | An exception to hard rule 9 that the Owner chose; the Checker had proposed not asking. The privacy notice should say so. | #3 (Owner, 30 Dec 2026 06:56 UTC, on a card); #159 |
 
 ## Draft rows G-040 to G-075: reading notes
 

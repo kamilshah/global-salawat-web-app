@@ -21,6 +21,7 @@ export function createSubmissionHandler({ db, clock, principal, settings, log, i
     const key = await findKey(db, accountId, op.opId);
     const history = await zoneHistory(db, accountId);
 
+    const closed = typeof op.body.group_id === 'string' && await isClosed(op.body.group_id); // asked here, as the time is noted after every read
     // One time for the whole decision, read after every read and just before the save (#83 Q-2).
     const now = clock();
     const known = replay(key, op.payloadHash, now);
@@ -28,7 +29,7 @@ export function createSubmissionHandler({ db, clock, principal, settings, log, i
     const { units, source, groupId, claimedAt, sentAt } = validateSubmission(op, config);
     const when = attribute({ claimedAt, sentAt, now, creationZone: zone, history, config, isOpen });
     // Answered as for a group that the person is not in, so that the app offers to add it for them alone. A retry of a stored one is answered above.
-    if (groupId !== null && await isClosed(groupId)) throw new SubmissionError('GROUP_MEMBERSHIP_INVALID');
+    if (closed && groupId !== null) throw new SubmissionError('GROUP_MEMBERSHIP_INVALID');
 
     const publicId = newId();
     try {

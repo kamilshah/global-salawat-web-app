@@ -69,6 +69,18 @@ test('the words of a closed group stay as they are, and an invitation can still 
   assert.deepEqual(s.all('SELECT * FROM group_invitations'), []);
 });
 
+test('while private groups are closed, a right to invite can be taken away and not given', async (t) => {
+  const s = await closing(t, { private: false });
+  const right = async (value) => {
+    const member = (await s.p.page(s.hidden)).members.find((m) => !m.you);
+    return [(await s.p.post('member', { group: s.hidden, member: member.member, owner: null, may_invite: value })).status, (await s.p.page(s.hidden)).members.find((m) => !m.you).may_invite];
+  };
+  assert.deepEqual(await right(true), [200, true]);
+  s.close();
+  assert.deepEqual(await right(false), [200, false]);
+  assert.deepEqual(await right(true), [403, false]);
+});
+
 test('nothing new is counted into a closed group, and the count can be added for the person alone', async (t) => {
   const s = await closing(t, { private: false });
   const before = s.q.submission(5, s.hidden);

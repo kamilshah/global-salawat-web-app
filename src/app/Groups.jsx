@@ -21,6 +21,7 @@ export function Groups({ person, totals }) {
   const none = !open.private && !open.public;
   return (
     <>
+      {none && data?.length > 0 && <p className="note">Groups aren’t open just now. You can still open yours, to leave or delete them.</p>}
       {!none && <p>Private groups are joined by invitation. Anyone signed in can join a public one. <Draft /></p>}
       {state === 'loading' && <p>Loading your groups…</p>}
       {state === 'failed' && <><p role="alert">Your groups can’t be loaded. Nothing has been lost.</p><Button onClick={() => { focusHeading(); readAgain(); }}>Try again</Button></>}
@@ -71,12 +72,14 @@ export function Agree({ agreed, onChange, wrong, children }) {
 export function CreateGroup({ person, totals }) {
   const [name, setName] = useState('');
   const [about, setAbout] = useState('');
-  const [agreed, setAgreed] = useState(false);
+  const [agreedTo, setAgreedTo] = useState(null); // the kind that the tick was given for
   const [kind, setKind] = useState('private');
   const read = useFresh(useCallback(() => readGroups(person.account), [person.account]), totals.read);
   const opened = read.data?.open ?? BOTH;
   const choice = opened.private && opened.public;
   const open = choice ? kind === 'public' : opened.public;
+  const agreed = agreedTo === open; // a tick for one kind is no tick for the other, however the kind came to change
+  const setAgreed = (ticked) => setAgreedTo(ticked ? open : null);
   const key = useRef(crypto.randomUUID()); // the same one until it is made, so that a second try after a lost answer makes no second group
   const [told, run, setTold] = useAsk();
   const go = () => {
@@ -113,7 +116,12 @@ export function CreateGroup({ person, totals }) {
     );
   }
   const { wrong = {} } = told;
-  if (read.state === 'loading' && !read.data) return <p>Loading…</p>;
+  if (!read.data) {
+    // No kind is offered before it is known which are switched on.
+    return read.state === 'failed'
+      ? <><p role="alert">This can’t be loaded just now.</p><Button onClick={() => { focusHeading(); read.readAgain(); }}>Try again</Button></>
+      : <p>Loading…</p>;
+  }
   if (!opened.private && !opened.public) return <><p><a className="back" href="#groups">Back to Groups</a></p><p role="status">{NO_GROUPS}</p></>;
   return (
     <>
@@ -125,7 +133,7 @@ export function CreateGroup({ person, totals }) {
         <p id="name-help" className="muted">{MADE_UP && <strong>Use a made-up name. Don’t enter a real one. </strong>}You become its owner.</p>
         {choice && <>
         <label htmlFor="kind">Who can join</label>
-        <select id="kind" value={kind} onChange={(event) => { setKind(event.target.value); setAgreed(false); }}>
+        <select id="kind" value={kind} onChange={(event) => setKind(event.target.value)}>
           <option value="private">Private: only with your invitation</option>
           <option value="public">Public: anyone signed in</option>
         </select>

@@ -123,9 +123,10 @@ GROUPS.push(['switches', HANDLER, [
   ['no public group is joined', "need(open.public, 'GROUP_NOT_FOUND');\n", '', NOPUBLIC],
   ['no public group is listed', 'open.public ? await db.all(LISTED, id) : []', 'await db.all(LISTED, id)', NOPUBLIC],
   ['nothing is counted into a closed one', 'return Boolean(found) && !isOpen(found.visibility);', 'return false;', NOCOUNT],
+  ['no new right to invite', "need(!(asked && !kinds.private), 'NOT_ALLOWED');", '', 'while private groups are closed'],
   ['the words stay', "need(isOpen((await membership(group, id))?.visibility), 'NOT_ALLOWED');", '', CLOSEDWORDS],
 ]]);
-GROUPS.push(['switches', 'src/submissions/handler.mjs', [['a count is checked against the switch', 'if (groupId !== null && await isClosed(groupId))', 'if (false)', NOCOUNT]]]);
+GROUPS.push(['switches', 'src/submissions/handler.mjs', [['a count is checked against the switch', 'if (closed && groupId !== null)', 'if (false)', NOCOUNT]]]);
 GROUPS.push(['public', 'src/submissions/handler.mjs', [['the daily limit is told', '|GROUP_DAILY_LIMIT/', '/', 'a count over the daily limit']]]);
 GROUPS.push(['public', HANDLER, [
   ['only public ones are listed', "WHERE g.visibility = 'PUBLIC' AND g.state", 'WHERE g.state', LISTED],
