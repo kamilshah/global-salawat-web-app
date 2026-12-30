@@ -10,7 +10,7 @@ import { NotSignedIn } from './openid.mjs';
 import { accountOf, nameOf } from './name.mjs';
 
 const DAY = 86_400_000;
-const SESSION_DAYS = 400; // G-061
+const SESSION_DAYS = 90; // since last used (G-091)
 const SETTINGS = ['SIGN_IN_LASTS', 'SIGN_UP_LASTS', 'TERMS_VERSION', 'MAX_BODY_BYTES'];
 const ZONE = /^[A-Za-z][\w+-]*(\/[\w+-]+)*$/;
 
@@ -58,8 +58,11 @@ export function createSignIn({ db, clock, google, deletion, origin, settings, lo
     }
   }
 
+  // A session made when they lasted longer has a later ends_day, so the day it was last used is asked too.
+  const unusedSince = (now) => utcDay(now - SESSION_DAYS * DAY);
+
   // Each sign-in does it for everybody, and so does clean() where there is a timer.
-  const removeEnded = (now) => [['DELETE FROM sessions WHERE ends_day <= ?', utcDay(now)], ['DELETE FROM started_sign_ups WHERE ends_at <= ?', now]];
+  const removeEnded = (now) => [['DELETE FROM sessions WHERE ends_day <= ? OR renewed_day <= ?', utcDay(now), unusedSince(now)], ['DELETE FROM started_sign_ups WHERE ends_at <= ?', now]];
 
   const sessionCookie = (token) => setCookie('session', token, SESSION_DAYS * DAY / 1000);
   const daysFrom = (now) => [utcDay(now), utcDay(now), utcDay(now + SESSION_DAYS * DAY)];
@@ -69,7 +72,7 @@ export function createSignIn({ db, clock, google, deletion, origin, settings, lo
     if (!token) return null;
     const hash = await hashToken(token);
     const [found] = await db.all(`SELECT s.renewed_day, a.id, a.zone, a.ref, a.display_name FROM sessions s JOIN accounts a ON a.id = s.account_id
-      WHERE s.token_hash = ? AND s.ends_day > ?`, hash, utcDay(now));
+      WHERE s.token_hash = ? AND s.ends_day > ? AND s.renewed_day > ?`, hash, utcDay(now), unusedSince(now));
     return found ? { ...found, token, hash } : null;
   }
 

@@ -20,6 +20,7 @@ const TWICE = 'two presses of Continue at once';
 const BETWEEN = 'an account made between';
 const YOUNG = 'I am under 18';
 const RENEWED = 'a session is renewed';
+const LONGER = 'a session made when they lasted 400 days';
 const OVER = 'a sign-in never takes over';
 const OLD_TAB = 'an old tab of one person';
 const OUT = 'signing out ends this session';
@@ -41,7 +42,8 @@ const GROUPS = [
     ['nothing else in the body', ' && Object.keys(body).length === 4', '', CONTINUE],
     ['ended sign-ups are refused', "const from = 'FROM started_sign_ups WHERE token_hash = ? AND ends_at > ?'", "const from = 'FROM started_sign_ups WHERE token_hash = ? AND ends_at + 1e12 > ?'", LEFT],
     ['ended sign-ups are removed', ", ['DELETE FROM started_sign_ups WHERE ends_at <= ?', now]", '', LEFT],
-    ['ended sessions are removed', "['DELETE FROM sessions WHERE ends_day <= ?', utcDay(now)], ", '', RENEWED],
+    ['ended sessions are removed', "['DELETE FROM sessions WHERE ends_day <= ? OR renewed_day <= ?', utcDay(now), unusedSince(now)], ", '', RENEWED],
+    ['sessions not used for too long are removed', 'WHERE ends_day <= ? OR renewed_day <= ?\', utcDay(now), unusedSince(now)]', 'WHERE ends_day <= ?\', utcDay(now)]', LONGER],
     ['removed at a way back too', "if (!google) throw new NotSignedIn('unavailable');\n    const now = clock();\n    await db.batch(removeEnded(now));\n    const [state", "if (!google) throw new NotSignedIn('unavailable');\n    const now = clock();\n    const [state", LEFT],
     ['used up by Continue', "accountId, ...daysFrom(now), started, now],\n        endStarted,", 'accountId, ...daysFrom(now), started, now],', NEW],
     ['of every device', "sub IN (SELECT sub FROM started_sign_ups WHERE token_hash = ? AND ends_at > ?)', started", "token_hash = ? AND ends_at > ?', started", TWICE],
@@ -49,7 +51,8 @@ const GROUPS = [
     ['only that fault is a second device', "if (!error.message.includes('sign_in_identities.sub')) throw error;", '', 'a failure at any step'],
     ['Continue that did nothing', "need(made, 'SIGN_UP_ENDED');", '', TWICE],
     ['under 18 on every device', "sub IN (SELECT sub FROM started_sign_ups WHERE substr(token_hash, 1, 16) = ?)', name", "substr(token_hash, 1, 16) = ?', name", YOUNG],
-    ['ended sessions are refused', 'AND s.ends_day > ?`, hash, utcDay(now)', '`, hash', RENEWED],
+    ['ended sessions are refused', 'AND s.ends_day > ? AND s.renewed_day > ?`, hash, utcDay(now), unusedSince(now)', '`, hash', RENEWED],
+    ['sessions not used for too long are refused', 'AND s.renewed_day > ?`, hash, utcDay(now), unusedSince(now)', '`, hash, utcDay(now)', LONGER],
     ['Continue only for its own person', "need(body.for === nameOf(started), 'SIGN_UP_ENDED');", '', 'an 18+ screen left open'],
     ['the app can know its own account', 'await accountOf(nameOf(started)), name', 'newId(), name', 'the app can tell the account'],
     ['the cookie of the next person stays', "cookies: own ? [dropCookie('sign-up')] : []", "cookies: [dropCookie('sign-up')]", 'an 18+ screen left open'],

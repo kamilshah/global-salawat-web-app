@@ -61,6 +61,7 @@ The single, append-only record of Repository Owner decisions (Engineering Operat
 | G-088 | 2026-12-30 | A public group’s total is first shown once 5 different people have counted for it, not once 5 are in it. Replaces that part of G-086; the rounding and the rest stay. | Test values, as G-081. Test site and made-up people only. | #3 (Owner, 30 Dec 2026 05:57 UTC, on a card, then 05:59 UTC: change PR #157 first); #151 |
 | G-089 | 2026-12-30 | Private groups and public groups each have a setting that switches them on; off unless switched on. They are to be switched on for real people only after legal has looked. | The test site, with made-up data only, has both on. How a closed kind behaves is #159. | #3 (Owner, 30 Dec 2026 06:36 UTC); #158, #159 |
 | G-090 | 2026-12-30 | While both kinds of group are switched off, sign-up still asks for a display name, although only groups use it. | An exception to hard rule 9 that the Owner chose; the Checker had proposed not asking. The privacy notice should say so. | #3 (Owner, 30 Dec 2026 06:56 UTC, on a card); #159 |
+| G-091 | 2026-12-30 | A sign-in ends 90 days after the app was last opened with it, also one made when it lasted longer. Replaces the 400 days of G-061; people are still signed in until then or until they sign out. | As G-081: test site and made-up people only. | #3 (Owner, 30 Dec 2026 07:11 UTC, then 12:51 UTC on a card); #165 |
 
 ## Draft rows G-040 to G-075: reading notes
 

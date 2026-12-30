@@ -65,7 +65,7 @@ function SignIn({ why }) {
       <p>Signing in gives you access to your account. It does not check who you are.</p>
       <p>The app keeps only Google’s own number for your Google account. It doesn’t keep your name, email address or picture.</p>
       <a className="button primary wide" href="/v1/sign-in">Sign in with Google</a>
-      <p className="muted">You stay signed in until you sign out, or until 400 days without opening the app. On a shared device, sign out when you finish.</p>
+      <p className="muted">You stay signed in until you sign out, or until 90 days without opening the app. On a shared device, sign out when you finish.</p>
     </>
   );
 }
