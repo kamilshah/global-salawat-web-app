@@ -26,7 +26,7 @@ export function Groups({ person, totals }) {
           {data.map((g) => (
             <li key={g.id}><a className="item" href={`#group.${g.id}`}>
               <span><strong><Name>{g.name}</Name></strong><br /><span className="muted">{g.public && 'Public · '}{g.owner ? 'You are an owner' : 'Member'}</span></span>
-              {g.total !== undefined && <span><strong className="units">{number(g.total)}</strong> <span className="muted">in total</span></span>}
+              {(g.total ?? g.shown) !== undefined ? <span><strong className="units">{number(g.total ?? g.shown)}</strong> <span className="muted">in total</span></span> : <span className="muted">No total yet</span>}
             </a></li>
           ))}
         </ul>
@@ -119,7 +119,7 @@ export function CreateGroup({ person, totals }) {
         <p className="muted">This can’t be changed later.</p>
         <AboutField value={about} onChange={setAbout} wrong={wrong.about} open={open} />
         {open ? (
-          <p className="note"><strong>Who sees what</strong><br />Anyone signed in sees the name, what it is for and your display name, as soon as you make it. Nobody checks them first. Anybody you make an owner has their name shown in the same way. Owners see each member’s display name and what they contribute to this group (number and date). Other members see only the owners’ names and their own contributions. <Draft /></p>
+          <p className="note"><strong>Who sees what</strong><br />Anyone signed in sees the name, what it is for and your display name, as soon as you make it. Nobody checks them first. Anybody you make an owner has their name shown in the same way. Owners see each member’s display name and what they contribute to this group (number and date). Other members see only the owners’ names and their own contributions. Its total, rounded down to 100, is shown to everybody signed in once 5 people have counted. One of them may have counted most of the first total, and your name is beside it. <Draft /></p>
         ) : <p className="note"><strong>What members see</strong><br />Members see each other’s display names and what each contributes to this group (number and date). They don’t see lifetime totals or other groups. <Draft /></p>}
         <Agree agreed={agreed} onChange={setAgreed} wrong={wrong.agreed}>{open ? 'I understand who sees what.' : 'I understand what members see.'}</Agree>
         {told.problem && <p className="error" role="alert">{told.problem}</p>}

@@ -105,6 +105,25 @@ const HIDDEN = 'a private, unknown or deleted';
 const NOINVITE = 'no link and no right';
 const SEEN = 'who is not an owner is told';
 const MANY = 'there are only so many public';
+// The published total (#151 scope 6).
+const FIRST = 'a first total appears';
+const SMALL = 'under 100 there is no total';
+const MOVES = 'it moves only after 5';
+const ONCE_IN = 'it changes at most once';
+const RESTORE = 'after a restore the totals';
+GROUPS.push(['figures', 'src/groups/figures.mjs', [
+  ['rounded down', 'c.total_units / s.step * s.step AS units', 'c.total_units AS units', FIRST],
+  ['enough have counted for a first total', 'AND fresh >= s.min_n', '', FIRST],
+  ['at least one step', 'THEN now.units >= s.step ELSE', 'THEN 1 ELSE', SMALL],
+  ['enough have counted since', 'AND fresh >= s.min_n', '', MOVES],
+  ['counting starts again', 'period = period + 1, fresh = 0\n', 'period = period + 1\n', MOVES],
+  ['once in an interval', 'AND (group_figures.slot IS NULL OR group_figures.slot < s.slot)', '', ONCE_IN],
+  ['counting starts again after a restore', 'fresh = 0 WHERE published_units IS NOT NULL', 'fresh = fresh WHERE published_units IS NOT NULL', RESTORE],
+]]);
+GROUPS.push(['figures', HANDLER, [
+  ['the list of one’s groups', ': shown(g)) });', ': {}) });', ONCE_IN],
+  ['the list of public groups', '...shown(g), owners: []', 'owners: []', ONCE_IN],
+]]);
 GROUPS.push(['public', 'src/submissions/handler.mjs', [['the daily limit is told', '|GROUP_DAILY_LIMIT/', '/', 'a count over the daily limit']]]);
 GROUPS.push(['public', HANDLER, [
   ['only public ones are listed', "WHERE g.visibility = 'PUBLIC' AND g.state", 'WHERE g.state', LISTED],
@@ -114,7 +133,7 @@ GROUPS.push(['public', HANDLER, [
   ['how many are in a public group', 'WHERE group_id = groups.id) < ? AND', 'WHERE group_id = groups.id) < 1000 + ? AND', MANY],
   ['no link there', "member.visibility !== 'PUBLIC' && ", '', NOINVITE],
   ['no right to invite there', "need(!(open && asked), 'NOT_ALLOWED');", '', NOINVITE],
-  ['no total for who is no owner', '...(seesAll(g) && { total_units: g.total_units })', 'total_units: g.total_units', SEEN],
+  ['no total for who is no owner', '...(seesAll(g) ? { total_units: g.total_units } : shown(g))', 'total_units: g.total_units', SEEN],
   ['only owners and oneself', "sorted.filter((m) => m.role === 'OWNER' || m.account_id === id)", 'sorted', SEEN],
   ['no reference of others', '((seesAll(mine) || m.ref === own) && { member: m.ref })', '{ member: m.ref }', SEEN],
   ['nobody is told they may invite', "may_invite: !open && (", 'may_invite: (', NOINVITE],

@@ -265,7 +265,24 @@ const DAILY = [
   ['> 10000', '>= 10000', LIMITED],
 ];
 
-const [tables, triggers, opaque, corrections, , , , , groups, deleteGroup, about, publicGroups, dailyLimit] = MIGRATIONS.map((m) => m.sql);
+// Of 0014: who counts toward the next published total of a public group.
+const TAKEN = 'who has stored a count is counted once';
+const FIGURES = [
+  [' CHECK (period >= 1)', '', TAKEN],
+  [' CHECK (fresh >= 0)', '', TAKEN],
+  [' CHECK (published_units >= 0)', '', TAKEN],
+  ["INSERT INTO group_figures (group_id) SELECT id FROM groups WHERE visibility = 'PUBLIC' AND state <> 'DELETING';", '', 'a public group made before'],
+  ["WHEN NEW.visibility = 'PUBLIC'", '', TAKEN],
+  ["WHEN NEW.kind = 'ADD' AND", 'WHEN', TAKEN],
+  ['AND t.account_id = NEW.account_id ', '', TAKEN],
+  [' AND t.period >= group_figures.period', '', TAKEN],
+  ['DO UPDATE SET period = excluded.period', 'DO NOTHING', TAKEN],
+  ['DELETE FROM group_takes WHERE group_id = NEW.id;', 'SELECT 1;', TAKEN],
+  ['DELETE FROM group_figures WHERE group_id = NEW.id;', 'SELECT 1;', TAKEN],
+  ['DELETE FROM group_takes WHERE account_id = NEW.id;', 'SELECT 1;', TAKEN],
+];
+
+const [tables, triggers, opaque, corrections, , , , , groups, deleteGroup, about, publicGroups, dailyLimit, figures] = MIGRATIONS.map((m) => m.sql);
 const mutants = [
   ...CONSTRAINTS.map(([table, text, expected]) => [`${table}: ${text.trim()}`, './schema.test.mjs', 0, expected,
     () => change(tables, `CREATE TABLE ${table} (`, ' STRICT;', (sql) => cut(sql, text))]),
@@ -287,6 +304,8 @@ const mutants = [
     () => cut(about, text, replacement)]),
   ...PUBLIC.map(([text, replacement, expected]) => [`public groups ${text}`, './public.test.mjs', 11, expected,
     () => (replacement === null ? change(publicGroups, text.trim(), '\nEND;', () => '') : cut(publicGroups, text, replacement))]),
+  ...FIGURES.map(([text, replacement, expected]) => [`group totals ${text}`, './public.test.mjs', 13, expected,
+    () => cut(figures, text, replacement)]),
   ...DAILY.map(([text, replacement, expected]) => [`daily limit ${text}`, './public.test.mjs', 12, expected,
     () => cut(dailyLimit, text, replacement)]),
 ];

@@ -29,6 +29,8 @@ const GROUPS = [
     ['closed', 'if (!open) return wantsPage', 'if (false) return wantsPage', CLOSED],
     ['the timer while closed', "if (!open) return step('delete-again'", "if (false) return step('delete-again'", CLOSED],
     ['deleted again', 'await deletion.deleteAgain(); ', '', RESTORED],
+    ['old group totals cleared', 'await figures.clear(); ', '', RESTORED],
+    ['group totals made by the timer', "      await step('group-totals', () => figures.run());\n", '', PARTS],
     ['cleaned up', "      await step('clean-up', createRoutes({ ...services, deletion, origin: '', google: null }).clean);\n", '', TIMER],
     ['deletions gone on with', '      await deletion.goOnAll();\n', '', TIMER],
     ['each part alone', ".catch(() => log({ event, outcome: 'STOPPED' }))", '', PARTS],
