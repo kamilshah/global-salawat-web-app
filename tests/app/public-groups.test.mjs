@@ -157,7 +157,7 @@ test('Public groups on the screens', { skip: binary ? false : 'no Chrome or Chro
 
     page('before a public group is made, its owner is told what a first total can show', async (p) => {
       await p.select('#kind', 'public');
-      await p.shows('Its total, rounded down to 100, is shown to everybody signed in once 5 people are in it. The first one can be roughly what one or two people counted, and your name is beside it.');
+      await p.shows('Its total, rounded down to 100, is shown to everybody signed in once 5 people have counted. One of them may have counted most of the first total, and your name is beside it.');
     }, { at: 'create' }),
 
     page('a member of a public group is shown its rounded total, and is told so where there is none yet', async (p, s) => {

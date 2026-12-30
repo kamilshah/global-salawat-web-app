@@ -429,7 +429,7 @@ const PUB_FIGURES = 'the total is shown in the list';
 GROUPS.push(
   ['public-groups', 'src/app/api.mjs', [['no total for who may not be told', '|| (g.public === true && g.owner !== true && g.total_units === undefined)', '', PUB_LIST]]],
   ['public-groups', 'src/app/Groups.jsx', [
-    ['what a first total can show', ' The first one can be roughly what one or two people counted, and your name is beside it.', '', PUB_TOLD],
+    ['what a first total can show', ' One of them may have counted most of the first total, and your name is beside it.', '', PUB_TOLD],
     ['the total in one’s own list', '(g.total ?? g.shown) !== undefined ?', 'g.total !== undefined ?', PUB_FIGURES],
     ['the kind is sent', '...(open && { public: true })', '', PUB_MADE],
     ['another kind than chosen is told', "otherKind: (answer.public === true) !== open", 'otherKind: false', PUB_RETRY],

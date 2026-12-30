@@ -113,12 +113,12 @@ const ONCE_IN = 'it changes at most once';
 const RESTORE = 'after a restore the totals';
 GROUPS.push(['figures', 'src/groups/figures.mjs', [
   ['rounded down', 'c.total_units / s.step * s.step AS units', 'c.total_units AS units', FIRST],
-  ['enough people in the group', 'WHERE m.group_id = group_figures.group_id) >= s.min_n', 'WHERE m.group_id = group_figures.group_id) >= 1', FIRST],
-  ['at least one step', 'now.units >= s.step AND', '', SMALL],
-  ['enough have counted since', 'ELSE fresh >= s.min_n AND', 'ELSE', MOVES],
+  ['enough have counted for a first total', 'AND fresh >= s.min_n', '', FIRST],
+  ['at least one step', 'THEN now.units >= s.step ELSE', 'THEN 1 ELSE', SMALL],
+  ['enough have counted since', 'AND fresh >= s.min_n', '', MOVES],
   ['counting starts again', 'period = period + 1, fresh = 0\n', 'period = period + 1\n', MOVES],
   ['once in an interval', 'AND (group_figures.slot IS NULL OR group_figures.slot < s.slot)', '', ONCE_IN],
-  ['cleared is not the same as none', 'SET published_units = 0,', 'SET published_units = NULL,', RESTORE],
+  ['counting starts again after a restore', 'fresh = 0 WHERE published_units IS NOT NULL', 'fresh = fresh WHERE published_units IS NOT NULL', RESTORE],
 ]]);
 GROUPS.push(['figures', HANDLER, [
   ['the list of one’s groups', ': shown(g)) });', ': {}) });', ONCE_IN],
