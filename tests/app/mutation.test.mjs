@@ -279,7 +279,7 @@ const GROUPS = [
     ['group-count', 'src/app/useGroups.mjs', [['what was known stays known', '{ data: old.data, ...next }', 'next', 'a group that can’t be known']]],
     ['group-count', 'src/app/Held.jsx', [
       ['why the limit refused it', "if (reason === 'GROUP_DAILY_LIMIT') return", 'if (false) return', 'a count over the daily limit'],
-    ['why it was refused', "if (reason === 'GROUP_MEMBERSHIP_INVALID') return", 'if (false) return', 'a count refused for the group'],
+      ['why it was refused', "if (reason === 'GROUP_MEMBERSHIP_INVALID') return", 'if (false) return', 'a count refused for the group'],
       ['where it goes', "item.reason?.startsWith('GROUP_') ? 'my own total' : 'today'", "'today'", 'a count refused for the group'],
       ['no longer for the group', 'const alone = groupId ?', 'const alone = false ?', 'a count for a group that waited'],
     ]],
@@ -438,6 +438,7 @@ GROUPS.push(
   ]],
   ['public-groups', 'src/app/About.jsx', [['who sees the words', "{open ? 'Everybody signed in sees it, also before joining.'", "{false ? ''", PUB_MADE]]],
   ['public-groups', 'src/app/PublicGroups.jsx', [
+    ['a member is told the limit', '<p className="muted">You can add at most 10,000 a day to this group.</p>', '', PUB_MEMBER],
     ['the total is shown', 'export const Published = ({ units }) => (units ? (', 'export const Published = ({ units }) => (false ? (', PUB_FIGURE],
     ['said how old it can be', 'Rounded down to 100, and updated at most every 15 minutes.', '', PUB_FIGURE],
     ['in the list of public groups', '{g.shown && <>', '{false && <>', PUB_FIGURES],

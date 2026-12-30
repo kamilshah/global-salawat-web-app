@@ -54,7 +54,7 @@ export function Group({ person, totals, id }) {
         <h2><Name>{group.name}</Name></h2>
         <About words={group.about} />
         {group.public && <p className="muted">Public group</p>}
-        {limited ? <><p>Run by <Owners names={group.members.filter((m) => m.owner).map((m) => m.name)} /></p><Published units={group.shown} /></> : (
+        {limited ? <><p>Run by <Owners names={group.members.filter((m) => m.owner).map((m) => m.name)} /></p><Published units={group.shown} /><p className="muted">You can add at most 10,000 a day to this group.</p></> : (
           <>
             <p className="muted">Group total</p>
             <p className="big">{number(group.total)}</p>

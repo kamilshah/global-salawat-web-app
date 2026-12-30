@@ -100,6 +100,7 @@ test('Public groups on the screens', { skip: binary ? false : 'no Chrome or Chro
       await p.again();
       await p.shows('Run by Quiet River 9');
       await p.shows('Your contributions this month');
+      await p.shows('You can add at most 10,000 a day to this group.');
       const text = await p.text();
       assert.match(text, /\b5\b/);
       for (const word of ['Quiet River 8', 'Group total', '70', '75', 'Invite']) assert.ok(!text.includes(word), word);
