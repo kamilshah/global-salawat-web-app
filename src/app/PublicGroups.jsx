@@ -14,13 +14,13 @@ export const Published = ({ units }) => (units ? (
     <p className="big">{number(units)}</p>
     <p className="muted">Self-reported. Rounded down to 100, and updated at most every 15 minutes.</p>
   </>
-) : <p className="muted">No total yet. It is shown rounded down to 100, once enough people are in the group and have counted.</p>);
+) : <p className="muted">No total yet. It is shown rounded down to 100, once at least 5 people have counted and it has reached 100.</p>);
 const BackToList = () => <p><a className="back" href="#find">Back to Public groups</a></p>;
 
 /** other: what to show while there is no list. */
 function usePublicGroups(person, totals) {
   const { state, data, readAgain } = useFresh(useCallback(() => readPublicGroups(person.account), [person.account]), totals.read);
-  const other = data ? null : state === 'failed'
+  const other = data ? (data.closed ? <p role="status">Public groups aren’t open yet.</p> : null) : state === 'failed'
     ? <><p role="alert">The public groups can’t be loaded just now.</p><Button onClick={() => { focusHeading(); readAgain(); }}>Try again</Button></>
     : <p>Loading the public groups…</p>;
   return { groups: data, other };
@@ -31,7 +31,7 @@ export function FindGroups({ person, totals }) {
   return (
     <>
       <p><a className="back" href="#groups">Back to Groups</a></p>
-      <p>Anyone signed in can join these. Nobody has checked their names or words. <Draft /></p>
+      {!groups?.closed && <p>Anyone signed in can join these. Nobody has checked their names or words. <Draft /></p>}
       {other ?? (!groups.length ? <p>There are none yet.</p> : (
         <ul className="list">
           {groups.map((g) => (
@@ -74,7 +74,7 @@ export function PublicGroup({ person, totals, id }) {
       <About words={group.about} />
       <p>Run by <Owners names={group.owners} /></p>
       <Published units={group.shown} />
-      <p className="note"><strong>Who sees what</strong><br />Owners see your display name and what you contribute to this group (number and date). Other members don’t. Not your lifetime total or other groups. If an owner later makes you an owner, your name is shown to everybody signed in. Everybody signed in sees the group’s total, rounded down to 100. The first one can be roughly what you alone counted. You can add at most 10,000 a day to a public group, unless you are one of its owners. <Draft /></p>
+      <p className="note"><strong>Who sees what</strong><br />Owners see your display name and what you contribute to this group (number and date). Other members don’t. Not your lifetime total or other groups. If an owner later makes you an owner, your name is shown to everybody signed in. Everybody signed in sees the group’s total, rounded down to 100. You may have counted most of the first one. You can add at most 10,000 a day to a public group, unless you are one of its owners. <Draft /></p>
       <Agree agreed={agreed} onChange={setAgreed} wrong={told.wrong}>I understand who sees what.</Agree>
       {told.problem && <Problem>{told.problem}</Problem>}
       <div className="row"><Button type="submit" className="primary" once>Join group</Button></div>

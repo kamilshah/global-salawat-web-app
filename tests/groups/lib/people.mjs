@@ -10,7 +10,7 @@ export { DAY, GROUP_SETTINGS } from '../../signin/lib/service.mjs';
 export async function people(t, n, more = {}) {
   const between = { act: null }; // what happens once, just before the next save
   const wrap = (db) => ({ ...db, batch: async (steps) => { const { act } = between; between.act = null; await act?.(); return db.batch(steps); } });
-  const s = await service(t, { wrap, create: createRoutes, countSettings: TEST_VALUES, totalSettings: { TOTAL_MAX_AGE: 60 }, ...more });
+  const s = await service(t, { wrap, create: createRoutes, countSettings: TEST_VALUES, totalSettings: { TOTAL_MAX_AGE: 60 }, groupKinds: { private: true, public: true }, ...more });
   const all = (sql, ...values) => s.sqlite.prepare(sql).all(...values).map((r) => ({ ...r }));
   const stored = () => Object.fromEntries(TABLES.map((name) => [name, all(`SELECT * FROM ${name} ORDER BY 1, 2`)]));
   async function person(i) {

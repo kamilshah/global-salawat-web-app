@@ -192,6 +192,7 @@ test('Count', { skip: binary ? false : 'no Chrome or Chromium on this machine (s
     }),
 
     page('offline: it is kept, nothing rises, and it is sent once when back online', async (p, s) => {
+      await p.shows(savedToday(0)); // read while still online, or there is nothing to compare with afterwards
       await p.offline(true);
       await p.enter(7);
       await p.shows('7 waiting to be saved.');

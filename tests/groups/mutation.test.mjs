@@ -105,6 +105,28 @@ const HIDDEN = 'a private, unknown or deleted';
 const NOINVITE = 'no link and no right';
 const SEEN = 'who is not an owner is told';
 const MANY = 'there are only so many public';
+// The switches (#159). A kind that isn't switched on is closed.
+const NONE = 'with no switch given';
+const EXACT = 'only exactly true';
+const NOPRIVATE = 'private closed';
+const NOPUBLIC = 'public closed';
+const NOCOUNT = 'nothing new is counted';
+const CLOSEDWORDS = 'the words of a closed group';
+GROUPS.push(['switches', HANDLER, [
+  ['only exactly true opens private groups', 'kinds.private === true', 'Boolean(kinds.private)', EXACT],
+  ['only exactly true opens public groups', 'kinds.public === true', 'Boolean(kinds.public)', EXACT],
+  ['a closed kind is not made', "need(isOpen(visibility), 'NOT_ALLOWED');\n    await needName", 'await needName', NONE],
+  ['no new link', "need(open.private && member.visibility", 'need(member.visibility', NOPRIVATE],
+  ['no looking or joining by a link', "need(open.private, 'NOT_ALLOWED');\n", '', NOPRIVATE],
+  ['no right to invite is told', "g.visibility === 'PUBLIC' || !open.private", "g.visibility === 'PUBLIC'", NOPRIVATE],
+  ['told as closed', '...(!isOpen(g.visibility) && { closed: true })', '...{}', NOPRIVATE],
+  ['no public group is joined', "need(open.public, 'GROUP_NOT_FOUND');\n", '', NOPUBLIC],
+  ['no public group is listed', 'open.public ? await db.all(LISTED, id, id) : []', 'await db.all(LISTED, id, id)', NOPUBLIC],
+  ['nothing is counted into a closed one', 'return Boolean(found) && !isOpen(found.visibility);', 'return false;', NOCOUNT],
+  ['no new right to invite', "need(!(asked && !kinds.private), 'NOT_ALLOWED');", '', 'while private groups are closed'],
+  ['the words stay', "need(isOpen((await membership(group, id))?.visibility), 'NOT_ALLOWED');", '', CLOSEDWORDS],
+]]);
+GROUPS.push(['switches', 'src/submissions/handler.mjs', [['a count is checked against the switch', 'if (closed && groupId !== null)', 'if (false)', NOCOUNT]]]);
 // Remove and block (G-087).
 const BLOCKED = 'who is removed can join again';
 const GONE = 'blocking somebody who has gone';
@@ -112,7 +134,7 @@ const BLOCKS = 'only an owner of a public group blocks';
 GROUPS.push(['public', HANDLER, [
   ['blocked only if asked', '...(block ? [[', '...(true ? [[', BLOCKED],
   ['a block is stored', '...(block ? [[', '...(false ? [[', BLOCKED],
-  ['the blocked see no such group', "need((await db.all(open, group)).length && !(await blocked()), 'GROUP_NOT_FOUND');", "need((await db.all(open, group)).length, 'GROUP_NOT_FOUND');", BLOCKED],
+  ['the blocked see no such group', "need((await db.all(listed, group)).length && !(await blocked()), 'GROUP_NOT_FOUND');", "need((await db.all(listed, group)).length, 'GROUP_NOT_FOUND');", BLOCKED],
   ['nor in the list', "g.state = 'ACTIVE' AND ${NOT_BLOCKED} ORDER BY", "g.state = 'ACTIVE' AND (1 OR ${NOT_BLOCKED}) ORDER BY", BLOCKED],
   ['nobody blocked is told', "need(false, 'NOT_FOUND'); // they had gone", '// they had gone', GONE],
   ['only in a public group', "need(!block || visibility === 'PUBLIC', 'NOT_ALLOWED');", '', BLOCKS],
@@ -125,21 +147,21 @@ const ONCE_IN = 'it changes at most once';
 const RESTORE = 'after a restore the totals';
 GROUPS.push(['figures', 'src/groups/figures.mjs', [
   ['rounded down', 'c.total_units / s.step * s.step AS units', 'c.total_units AS units', FIRST],
-  ['enough people in the group', 'WHERE m.group_id = group_figures.group_id) >= s.min_n', 'WHERE m.group_id = group_figures.group_id) >= 1', FIRST],
-  ['at least one step', 'now.units >= s.step AND', '', SMALL],
-  ['enough have counted since', 'ELSE fresh >= s.min_n AND', 'ELSE', MOVES],
+  ['enough have counted for a first total', 'AND fresh >= s.min_n', '', FIRST],
+  ['at least one step', 'THEN now.units >= s.step ELSE', 'THEN 1 ELSE', SMALL],
+  ['enough have counted since', 'AND fresh >= s.min_n', '', MOVES],
   ['counting starts again', 'period = period + 1, fresh = 0\n', 'period = period + 1\n', MOVES],
   ['once in an interval', 'AND (group_figures.slot IS NULL OR group_figures.slot < s.slot)', '', ONCE_IN],
-  ['cleared is not the same as none', 'SET published_units = 0,', 'SET published_units = NULL,', RESTORE],
+  ['counting starts again after a restore', 'fresh = 0 WHERE published_units IS NOT NULL', 'fresh = fresh WHERE published_units IS NOT NULL', RESTORE],
 ]]);
 GROUPS.push(['figures', HANDLER, [
-  ['the list of one’s groups', ': shown(g)) });', ': {}) });', ONCE_IN],
+  ['the list of one’s groups', ': shown(g)), ...(!isOpen', ': {}), ...(!isOpen', ONCE_IN],
   ['the list of public groups', '...shown(g), owners: []', 'owners: []', ONCE_IN],
 ]]);
 GROUPS.push(['public', 'src/submissions/handler.mjs', [['the daily limit is told', '|GROUP_DAILY_LIMIT/', '/', 'a count over the daily limit']]]);
 GROUPS.push(['public', HANDLER, [
   ['only public ones are listed', "WHERE g.visibility = 'PUBLIC' AND g.state", 'WHERE g.state', LISTED],
-  ['only public ones are joined', "const open = \"SELECT name FROM groups WHERE id = ? AND visibility = 'PUBLIC' AND state = 'ACTIVE'\";", "const open = \"SELECT name FROM groups WHERE id = ? AND state = 'ACTIVE'\";", HIDDEN],
+  ['only public ones are joined', "const listed = \"SELECT name FROM groups WHERE id = ? AND visibility = 'PUBLIC' AND state = 'ACTIVE'\";", "const listed = \"SELECT name FROM groups WHERE id = ? AND state = 'ACTIVE'\";", HIDDEN],
   ['the tick before joining from the list', "change('group-join-public', { group: isText, agreed: ticked }", "change('group-join-public', { group: isText, agreed: () => true }", JOINS],
   ['how many public groups there are', "ROOM_FOR_ONE_MORE} AND ${ROOM_FOR_A_PUBLIC_ONE}`", "ROOM_FOR_ONE_MORE} AND (1 OR ${ROOM_FOR_A_PUBLIC_ONE})`", MANY],
   ['how many are in a public group', 'WHERE group_id = groups.id) < ? AND', 'WHERE group_id = groups.id) < 1000 + ? AND', MANY],
@@ -148,7 +170,7 @@ GROUPS.push(['public', HANDLER, [
   ['no total for who is no owner', '...(seesAll(g) ? { total_units: g.total_units } : shown(g))', 'total_units: g.total_units', SEEN],
   ['only owners and oneself', "sorted.filter((m) => m.role === 'OWNER' || m.account_id === id)", 'sorted', SEEN],
   ['no reference of others', '((seesAll(mine) || m.ref === own) && { member: m.ref })', '{ member: m.ref }', SEEN],
-  ['nobody is told they may invite', "may_invite: !open && (", 'may_invite: (', NOINVITE],
+  ['nobody is told they may invite', "may_invite: !noInviting && (", 'may_invite: (', NOINVITE],
   ['the words of a public group are noted', "? || iif(visibility = 'PUBLIC', '-public', '')", '?', JOINS],
   ['whose limit it is', "visibility === 'PUBLIC' && own < MAX_GROUPS ? 'PUBLIC_GROUPS_FULL' : 'GROUP_LIMIT'", "'GROUP_LIMIT'", MANY],
   ['only one’s own counts', 'all.filter((l) => l.member !== null && l.member === own)', 'all', SEEN],

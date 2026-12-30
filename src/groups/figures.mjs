@@ -1,6 +1,6 @@
 // The published totals of public groups (#151 scope 6). The same timer as the shared total runs it, and one statement works them all
-// out, so that no number leaves the database on the way. A first value needs MIN_PEOPLE in the group and at least one STEP; after
-// that it moves only once MIN_PEOPLE different people have counted since it last did, down as well as up, and once in an interval.
+// out, so that no number leaves the database on the way. It appears, and later moves, only once MIN_PEOPLE different people have
+// counted since it last did; a first value needs at least one STEP too. Down as well as up, and once in an interval.
 const SETTINGS = ['PUB_INTERVAL', 'STEP', 'MIN_PEOPLE'];
 
 // A number from JavaScript arrives as a REAL, with which a division would not round down.
@@ -8,9 +8,8 @@ const PUBLISH = `WITH s (slot, step, min_n) AS (SELECT CAST(? AS INTEGER), CAST(
     now AS (SELECT c.group_id, c.total_units / s.step * s.step AS units FROM group_counters c, s)
   UPDATE group_figures SET published_units = now.units, slot = s.slot, period = period + 1, fresh = 0
   FROM s, now
-  WHERE now.group_id = group_figures.group_id AND (group_figures.slot IS NULL OR group_figures.slot < s.slot) AND CASE
-    WHEN published_units IS NULL THEN now.units >= s.step AND (SELECT count(*) FROM group_members m WHERE m.group_id = group_figures.group_id) >= s.min_n
-    ELSE fresh >= s.min_n AND now.units <> published_units END`;
+  WHERE now.group_id = group_figures.group_id AND (group_figures.slot IS NULL OR group_figures.slot < s.slot) AND fresh >= s.min_n
+    AND CASE WHEN published_units IS NULL THEN now.units >= s.step ELSE now.units <> published_units END`;
 
 function check(settings = {}) {
   for (const name of Object.keys(settings)) if (!SETTINGS.includes(name)) throw new Error(`unknown setting: ${name}`);

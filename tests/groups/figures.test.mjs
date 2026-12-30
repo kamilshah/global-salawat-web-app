@@ -19,27 +19,33 @@ async function open(t, n = 5, joined = 4) {
   const member = others[0];
   /** The next run of the timer, and what a member who is no owner is then told. */
   const run = async () => { s.clock.now += INTERVAL; await figures.run(); return (await member.page(group)).shown_units; };
-  return { ...s, group, p, others, member, figures, run };
+  /** The other four count one each, so that with `p` five have taken part. */
+  const four = async () => { for (const x of others) await x.count(1, group); };
+  return { ...s, group, p, others, member, figures, run, four };
 }
 
-test('a first total appears once 5 people are in the group and it has reached 100, rounded down', async (t) => {
-  const { everybody: [p, , , , last], group, run } = await open(t, 5, 3);
+test('a first total appears once 5 different people have counted and it has reached 100, rounded down', async (t) => {
+  const { p, others: [a, b, c, d], group, run } = await open(t);
   await p.count(250, group);
-  assert.equal(await run(), undefined); // 4 people
-  await last.post('join-public', { group, agreed: true });
+  for (const x of [a, b, c]) await x.count(1, group);
+  await a.count(1, group); // the same person again
+  assert.equal(await run(), undefined); // five have joined, four have counted
+  await d.count(1, group);
   assert.equal(await run(), 200);
 });
 
 test('under 100 there is no total', async (t) => {
-  const { p, group, run } = await open(t);
-  await p.count(99, group);
+  const { p, group, run, four } = await open(t);
+  await four();
+  await p.count(95, group);
   assert.equal(await run(), undefined);
   await p.count(1, group);
   assert.equal(await run(), 100);
 });
 
 test('it moves only after 5 different people have counted since it last changed, down as well as up', async (t) => {
-  const { p, others: [a, b, c, d], group, run } = await open(t);
+  const { p, others: [a, b, c, d], group, run, four } = await open(t);
+  await four();
   const id = await p.count(250, group);
   assert.equal(await run(), 200);
   for (const x of [a, b, c, d]) await x.count(100, group);
@@ -54,7 +60,8 @@ test('it moves only after 5 different people have counted since it last changed,
 });
 
 test('it changes at most once in an interval, and a member is told nothing live', async (t) => {
-  const { p, others: [a, b, c, d], group, figures, member, clock } = await open(t);
+  const { p, others: [a, b, c, d], group, figures, member, clock, four } = await open(t);
+  await four();
   await p.count(100, group);
   clock.now += INTERVAL;
   await figures.run();
@@ -70,7 +77,8 @@ test('it changes at most once in an interval, and a member is told nothing live'
 });
 
 test('who leaves or deletes their account has still taken part, and a deleted group leaves nothing', async (t) => {
-  const { p, others: [a, b, c, d], group, run, all } = await open(t);
+  const { p, others: [a, b, c, d], group, run, all, four } = await open(t);
+  await four();
   await p.count(100, group);
   assert.equal(await run(), 100);
   for (const x of [a, b, c, d, p]) await x.count(100, group);
@@ -83,12 +91,14 @@ test('who leaves or deletes their account has still taken part, and a deleted gr
 });
 
 test('after a restore the totals are cleared, and the timer makes them again', async (t) => {
-  const { p, others: [a, b, c, d], group, run, figures, member } = await open(t);
+  const { p, others: [a, b, c, d], group, run, figures, member, four } = await open(t);
+  await four();
   await p.count(100, group);
   assert.equal(await run(), 100);
+  for (const x of [a, b, c, d, p]) await x.count(1, group); // counted, and not yet published
   await figures.clear();
   assert.equal((await member.page(group)).shown_units, undefined);
-  assert.equal(await run(), undefined); // not on the number of members alone
+  assert.equal(await run(), undefined); // not until five have counted again
   for (const x of [a, b, c, d, p]) await x.count(100, group);
   assert.equal(await run(), 600);
 });
