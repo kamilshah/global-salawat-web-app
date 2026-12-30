@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import mark from '../../design/prototype/salawat-mark.jpg';
 import { Account } from './Account.jsx';
-import { EndedError, agreeConsent, deleteAccount, onLocked, readSession } from './api.mjs';
+import { EndedError, agreeConsent, deleteAccount, onLocked, onUnagreed, readSession } from './api.mjs';
 import { Count } from './Count.jsx';
 import { Button, Problem, focusHeading, takeAway } from './controls.jsx';
 import { DeleteAccount, Ended } from './Delete.jsx';
@@ -94,6 +94,7 @@ export function App() {
   const change = (more) => setSession((now) => (now.state === 'ready' ? { ...now, person: { ...now.person, ...more } } : now));
   const onNamed = (name) => change({ name });
   const onAgreed = () => change({ consented: true });
+  useEffect(() => onUnagreed(() => change({ consented: false })), []);
 
   /** Gives why the account is still there, or nothing once another screen is shown. */
   const onDelete = async () => {
@@ -151,7 +152,7 @@ function Consent({ person, totals, onAgreed }) {
   };
   return (
     <form className="note warn" noValidate onSubmit={(event) => { event.preventDefault(); go(); }}>
-      <p><strong>Nothing new is counted until you agree.</strong> What you count waits on this device. You can still see and correct your counts, leave groups and delete your account.</p>
+      <p><strong>Until you agree, nothing new is counted and you can’t make, join or invite to a group.</strong> What you count waits on this device. You can still see and correct your counts, leave groups and delete your account. To take your agreement back later, delete your account.</p>
       <Agree agreed={agreed} onChange={setAgreed} wrong={told.wrong}>{CONSENT} <Draft /></Agree>
       {told.problem && <p className="error" role="alert">{told.problem}</p>}
       <div className="row"><Button type="submit" className="primary">Agree</Button></div>
@@ -189,7 +190,7 @@ function SignedIn({ person, note, onSignOut, onDelete, onNamed, onAgreed, onEnde
         {signedOut && <Problem><strong>You are signed out here.</strong> What you count is kept on this device until you sign in again. <a href="/v1/sign-in">Sign in again</a></Problem>}
         {note && name === 'home' && <p className="note warn" role="status">{note}</p>}
         {name !== 'history' && corrections.answers.some((a) => a.outcome === 'refused') && <p className="note bad" role="alert"><strong>A correction was not saved.</strong> <a href="#history">See why</a></p>}
-        {person.consented === false && <Consent person={person} totals={totals} onAgreed={() => { onAgreed(); sync(); }} />}
+        {person.consented === false && name !== 'delete' && <Consent person={person} totals={totals} onAgreed={() => { onAgreed(); sync(); }} />}
         <Screen key={date ?? why} date={date} id={why} person={person} totals={totals} device={device} corrections={corrections} onSignOut={onSignOut} onDelete={onDelete} onNamed={onNamed} />
       </main>
     </div>

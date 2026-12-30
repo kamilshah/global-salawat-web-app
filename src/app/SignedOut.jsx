@@ -114,9 +114,10 @@ function Confirm({ why: started = '', onSignedIn }) {
       <p>This service is for people aged 18 or over.</p>
       <label className="check"><input type="checkbox" checked={adult} onChange={(event) => setAdult(event.target.checked)} {...marked('adult')} /><span>I confirm I am 18 or over and accept the terms.</span></label>
       {told('adult')}
+      <p className="muted">We record only that you confirmed, and when. This is your own declaration, not an age check.</p>
       <label className="check"><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} {...marked('consent')} /><span>{CONSENT} <Draft /></span></label>
       {told('consent')}
-      <p className="muted">We record only that you confirmed, and when. This is your own declaration, not an age check.</p>
+      <p className="muted">To take this back later, delete your account.</p>
       <p className="placeholder">Terms and privacy notice: not yet written</p>
       <NameField value={name} onChange={setName} wrong={wrong.name} />
       <label htmlFor="zone">Time zone</label>

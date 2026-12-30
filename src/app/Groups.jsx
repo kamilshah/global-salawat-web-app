@@ -11,6 +11,8 @@ import { useFresh } from './useGroups.mjs';
 const BOTH = { private: true, public: true }; // until the server has said otherwise
 const NO_GROUPS = 'Groups aren’t open yet. Counting works without one.';
 const TOO_MANY = 'You are in as many groups as you can be. Leave one first.';
+/** The server refused it until the person agrees: the question to agree is then shown above (#165). */
+export const AGREE_ABOVE = 'Agree above first, then try again.';
 export const Draft = () => <span className="tag">Draft wording</span>;
 /** What people wrote themselves, in its own writing direction, so that it can't disturb the words around it. */
 export const Name = ({ children }) => <bdi>{children}</bdi>;
@@ -90,6 +92,7 @@ export function CreateGroup({ person, totals }) {
       const answer = await changeGroup(person.account, 'create', { key: key.current, name, about: words.text ?? '', agreed: true, ...(open && { public: true }) }).catch(() => null);
       // A group made by an earlier try keeps the words and the kind it got then.
       if (answer?.done && answer.name) return { done: { ...answer, other: (answer.about ?? null) !== words.text, otherKind: (answer.public === true) !== open } };
+      if (answer?.code === 'CONSENT_MISSING') return { problem: AGREE_ABOVE };
       if (answer?.code === 'PUBLIC_GROUPS_FULL') return { problem: 'There are as many public groups as there can be. A private group can still be made.' };
       if (answer?.code === 'GROUP_LIMIT') return { problem: TOO_MANY };
       if (answer?.code === 'NOT_ALLOWED') return { problem: 'Groups of this kind aren’t open just now. If yours was made earlier, it is in your list.' };
@@ -178,6 +181,7 @@ function Invitation({ token, account, onFail }) {
     return run(async () => {
       const answer = await changeGroup(account, 'join', { token, agreed: true }).catch(() => null);
       if (answer?.done && answer.name) { dropInvitation(); return { done: answer }; }
+      if (answer?.code === 'CONSENT_MISSING') return { problem: AGREE_ABOVE };
       if (answer?.code === 'INVITATION_ENDED') { setFound({ state: 'ended' }); dropInvitation(); return {}; }
       if (answer?.code === 'NOT_ALLOWED') { setFound({ state: 'closed' }); return {}; }
       if (answer?.code === 'GROUP_LIMIT') return { problem: 'You can’t join now. The group is full, or you are in as many groups as you can be.' };
