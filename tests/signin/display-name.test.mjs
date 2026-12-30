@@ -30,11 +30,11 @@ test('signing up needs a name, which only the person is told', async (t) => {
   await p.choose(1);
   const before = s.rows();
   for (const name of [undefined, null, '', 'a\nb', 'n'.repeat(41), 'You', 5]) {
-    const { status, body } = await p.agree({ adult: true, zone: 'Europe/London', name });
+    const { status, body } = await p.agree({ adult: true, consent: true, zone: 'Europe/London', name });
     assert.deepEqual([status, body.code], [400, 'VALIDATION_FAILED'], String(name));
   }
   assert.deepEqual(s.rows(), before);
-  assert.equal((await p.agree({ adult: true, zone: 'Europe/London', name: ' Blue  Lantern ' })).status, 201);
+  assert.equal((await p.agree({ adult: true, consent: true, zone: 'Europe/London', name: ' Blue  Lantern ' })).status, 201);
   assert.equal(s.rows().accounts[0].display_name, 'Blue Lantern');
   assert.equal((await p.ask('GET /v1/session')).body.name, 'Blue Lantern');
   assert.ok(!JSON.stringify(s.logs).includes('Lantern'));

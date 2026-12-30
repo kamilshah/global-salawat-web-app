@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import art from '../../design/prototype/salawat.jpg';
 import { accountOf } from '../signin/name.mjs';
 import { cleanName } from '../signin/display-name.mjs';
-import { JoinFirst } from './Groups.jsx';
+import { Draft, JoinFirst } from './Groups.jsx';
 import { signUp, stopSignUp } from './api.mjs';
 import { Button, Problem } from './controls.jsx';
 import { MEANING } from './Home.jsx';
@@ -70,6 +70,9 @@ function SignIn({ why }) {
   );
 }
 
+/** What a person agrees to, at sign-up and if they never have (#165). The words are not approved. */
+export const CONSENT = 'I agree that the app keeps what I record, such as my counts and groups.';
+export const AGREE_FIRST = 'Tick the box if you agree to this.';
 const zoneOfDevice = () => new Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 function Confirm({ why: started = '', onSignedIn }) {
@@ -79,6 +82,7 @@ function Confirm({ why: started = '', onSignedIn }) {
   });
   const [name, setName] = useState(firstName);
   const [adult, setAdult] = useState(false);
+  const [consent, setConsent] = useState(false);
   const [zone, setZone] = useState(zones.own);
   const [wrong, setWrong] = useState({});
   const busy = useRef(false);
@@ -99,8 +103,8 @@ function Confirm({ why: started = '', onSignedIn }) {
     else setWrong(answer === 'VALIDATION_FAILED' ? { zone: 'Choose another time zone. If that doesn’t help, choose another name.' } : { all: UNREACHABLE });
   };
   const go = () => {
-    const missing = { adult: !adult && 'Tick the box if you are 18 or over.', name: !cleanName(name) && NAME_WRONG, zone: !zone && 'Choose your time zone.' };
-    if (missing.adult || missing.name || missing.zone) return setWrong(missing);
+    const missing = { adult: !adult && 'Tick the box if you are 18 or over.', consent: !consent && AGREE_FIRST, name: !cleanName(name) && NAME_WRONG, zone: !zone && 'Choose your time zone.' };
+    if (missing.adult || missing.consent || missing.name || missing.zone) return setWrong(missing);
     return run(() => signUp(started, zone, name));
   };
   const marked = (field) => (wrong[field] ? { 'aria-invalid': true, 'aria-describedby': `${field}-wrong` } : {});
@@ -110,6 +114,8 @@ function Confirm({ why: started = '', onSignedIn }) {
       <p>This service is for people aged 18 or over.</p>
       <label className="check"><input type="checkbox" checked={adult} onChange={(event) => setAdult(event.target.checked)} {...marked('adult')} /><span>I confirm I am 18 or over and accept the terms.</span></label>
       {told('adult')}
+      <label className="check"><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} {...marked('consent')} /><span>{CONSENT} <Draft /></span></label>
+      {told('consent')}
       <p className="muted">We record only that you confirmed, and when. This is your own declaration, not an age check.</p>
       <p className="placeholder">Terms and privacy notice: not yet written</p>
       <NameField value={name} onChange={setName} wrong={wrong.name} />

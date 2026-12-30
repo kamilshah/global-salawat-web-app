@@ -53,6 +53,7 @@ test('Leaving', { skip: binary ? false : 'no Chrome or Chromium on this machine 
         await p.click('link', 'Sign in with Google');
         await p.click('link', 'Made-up person 2');
         await p.click('checkbox', /18 or over/);
+        await p.click('checkbox', /I agree/);
         await p.click('button', 'Continue');
         await p.heading('Home');
       },

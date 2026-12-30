@@ -194,7 +194,7 @@ const GROUPS = [
     ['everybody', 'src/signin/handler.mjs', [['a count is only for the account it names', 'session && names(request, session) ?', 'session ?', 'two people in two tabs']]],
     ['signin', 'src/app/SignedOut.jsx', [
       ['the box must be ticked', "adult: !adult && 'Tick", "adult: false && 'Tick", NEW],
-      ['the box starts empty', 'useState(false)', 'useState(true)', NEW],
+      ['the box starts empty', 'const [adult, setAdult] = useState(false)', 'const [adult, setAdult] = useState(true)', NEW],
       ['a zone must be chosen', "zone: !zone && 'Choose", "zone: false && 'Choose", 'if the device has no time zone'],
       ['a lost yes is still a yes', "await onSignedIn(answer === 'DONE', await accountOf(started))", "answer === 'DONE' ? await onSignedIn(true) : 'nobody'", 'a lost answer to Continue'],
       ['under 18 is told only once it is true', "return (await stopSignUp(started)) === 'LOCKED' ? 'UNREACHABLE' : 'STOPPED';", "stopSignUp(started).catch(() => {}); return 'STOPPED';", 'someone under 18'],
@@ -211,11 +211,16 @@ const GROUPS = [
       ['the words for a made-up one', '<strong>Use a made-up name. Don’t enter a real one.</strong>', "''", 'sign-up asks for'],
       ['filled in', "MADE_UP ? madeUpName() : ''", "''", 'sign-up asks for'],
     ]],
+    ['consent', 'src/app/SignedOut.jsx', [['the second box must be ticked', 'consent: !consent && AGREE_FIRST', 'consent: false', 'sign-up makes no account']]],
+    ['consent', 'src/app/App.jsx', [
+      ['asked of who never agreed', 'person.consented === false && <Consent', 'false && <Consent', 'somebody who signed up'],
+      ['no agreeing without the tick', 'if (!agreed) return setTold({ wrong: AGREE_FIRST });', '', 'somebody who signed up'],
+    ]],
     ['name', 'src/app/SignedOut.jsx', [['the app looks first', 'name: !cleanName(name) && NAME_WRONG', 'name: false', 'sign-up asks for']]],
     ['name', 'src/app/App.jsx', [
       ['asked if there is none', 'const nameless = !person.name && ', 'const nameless = false && ', 'somebody from before'],
       ['but can leave', " && (SCREENS[name].under ?? name) !== 'account'", '', 'somebody from before'],
-      ['the app goes on with the new name', '{ ...now, person: { ...now.person, name } }', 'now', RENAMES],
+      ['the app goes on with the new name', 'const onNamed = (name) => change({ name });', 'const onNamed = () => {};', RENAMES],
       ['the focus after the question', 'takeAway(() => onNamed(name))', 'onNamed(name)', 'somebody from before'],
     ]],
     ['signin', 'src/app/App.jsx', [

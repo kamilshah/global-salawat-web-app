@@ -51,7 +51,11 @@ async function sent(response) {
   return code ?? 'DONE';
 }
 /** started: which started sign-up the screen is about, from its address. Makes the account: 'DONE', 'VALIDATION_FAILED' (the zone) or 'SIGN_UP_ENDED'. */
-export const signUp = (started, zone, name) => post('/v1/sign-up', { for: started, adult: true, zone, name }).then(sent);
+export const signUp = (started, zone, name) => post('/v1/sign-up', { for: started, adult: true, consent: true, zone, name }).then(sent);
+/** For who has not agreed to the words asked now. Throws unless the server surely has it. */
+export async function agreeConsent(account) {
+  if ((await post('/v1/consent', { agreed: true }, naming(account))).status !== 200) throw new Error('not saved');
+}
 export const stopSignUp = (name) => post('/v1/sign-up/under-18', { for: name }).then(sent);
 /** 'DONE', or 'UNAUTHENTICATED' if this account is not signed in here any more. */
 export const signOut = (account, everywhere) => post(everywhere ? '/v1/sign-out/everywhere' : '/v1/sign-out', {}, naming(account)).then(sent);
