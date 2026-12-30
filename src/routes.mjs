@@ -10,8 +10,8 @@ import { createSubmissionHandler } from './submissions/handler.mjs';
 import { createEntriesHandler, createTotalsHandler } from './submissions/read.mjs';
 import { createPublicTotalHandler } from './total/read.mjs';
 
-/** countSettings: see submissions/config.mjs. totalSettings: see total/read.mjs. groupSettings: see groups/handler.mjs. The rest is as for createSignIn. Gives { routes, principal, clean }, routes as { 'GET /path': handler }. */
-export function createRoutes({ countSettings, totalSettings, groupSettings, ...signIn }) {
+/** groupKinds: which kinds of group are open, { private, public }. Only exactly true opens one (#159). countSettings: see submissions/config.mjs. totalSettings: see total/read.mjs. groupSettings: see groups/handler.mjs. The rest is as for createSignIn. Gives { routes, principal, clean }, routes as { 'GET /path': handler }. */
+export function createRoutes({ countSettings, totalSettings, groupSettings, groupKinds, ...signIn }) {
   const { db, deletion, clock, log, origin } = signIn;
   const { routes, principal, changer, clean } = createSignIn(signIn);
   const services = { db, clock, log, principal, settings: countSettings };
@@ -19,13 +19,13 @@ export function createRoutes({ countSettings, totalSettings, groupSettings, ...s
     const refuse = respond(event, log, async () => { throw new SubmissionError('NOT_FROM_THE_APP'); });
     return async (request) => (isFromTheApp(request, origin) ? handle(request) : refuse(request));
   };
-  const groups = createGroups({ db, deletion, clock, log, principal, changer, settings: groupSettings });
+  const groups = createGroups({ db, deletion, clock, log, principal, changer, settings: groupSettings, kinds: groupKinds });
   return {
     principal,
     clean: async () => { await clean(); await groups.clean(); },
     routes: {
       ...routes,
-      'POST /v1/submissions': change('submission', createSubmissionHandler({ ...services, principal: changer })),
+      'POST /v1/submissions': change('submission', createSubmissionHandler({ ...services, principal: changer, isClosed: groups.isClosed })),
       'POST /v1/corrections': change('correction', createCorrectionHandler({ ...services, principal: changer })),
       ...groups.reads,
       ...Object.fromEntries(Object.entries(groups.changes).map(([name, handle]) => [`POST /v1/groups/${name}`, change(`group-${name}`, handle)])),

@@ -206,7 +206,7 @@ test('Counting for a group', { skip: binary ? false : 'no Chrome or Chromium on 
       await p.shows(/Not submitted\s+5\s/);
       await s.remove();
       await p.click('button', /^Submit 5/);
-      await p.shows('5 from 31 January 2027 not counted. You’re not in that group any more, or it has gone.');
+      await p.shows('5 from 31 January 2027 not counted. You’re not in that group any more, or it isn’t taking counts.');
       await p.fits('refused');
       await p.shows('You’re not in the group you chose any more.'); // so that the next one isn't refused too
       assert.deepEqual(s.ledger(), []);

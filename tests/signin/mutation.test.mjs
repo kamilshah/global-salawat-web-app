@@ -74,7 +74,7 @@ const GROUPS = [
     ['not in the address', "request.headers.get('x-account') === session.ref", "[request.headers.get('x-account'), new URL(request.url).searchParams.get('account')].includes(session.ref)", 'there are these twenty-six routes'],
   ]],
   ['account', 'src/routes.mjs', [
-    ['counts only from the app', "change('submission', createSubmissionHandler({ ...services, principal: changer }))", 'createSubmissionHandler({ ...services, principal: changer })', 'counts and corrections too'],
+    ['counts only from the app', "change('submission', createSubmissionHandler({ ...services, principal: changer, isClosed: groups.isClosed }))", 'createSubmissionHandler({ ...services, principal: changer, isClosed: groups.isClosed })', 'counts and corrections too'],
     ['corrections only from the app', "change('correction', createCorrectionHandler({ ...services, principal: changer }))", 'createCorrectionHandler({ ...services, principal: changer })', 'counts and corrections too'],
   ]],
   ['display-name', 'src/signin/handler.mjs', [

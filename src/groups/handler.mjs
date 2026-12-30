@@ -43,15 +43,13 @@ const newRef = () => crypto.randomUUID().replaceAll('-', '');
 /** No key is stored. The same key of another person is another group, and tells them nothing. */
 const idOf = async (accountId, key) => (await hashToken(`group of ${accountId} ${key}`)).slice(0, 32);
 
-/** In a public group nobody invites. */
-const rights = ({ role, may_invite: mayInvite }, open) => ({ owner: role === 'OWNER', may_invite: !open && (role === 'OWNER' || Boolean(mayInvite)) });
+/** noInviting: in a public group nobody invites, and nobody does while private groups are closed. */
+const rights = ({ role, may_invite: mayInvite }, noInviting) => ({ owner: role === 'OWNER', may_invite: !noInviting && (role === 'OWNER' || Boolean(mayInvite)) });
 /** What the group is for, if anybody has said. */
 const words = ({ about }) => (about ? { about } : {});
 const kind = ({ visibility }) => (visibility === 'PUBLIC' ? { public: true } : {});
 /** Whether this member may be told of everybody in the group, and of its total as it is now: in a public group only an owner may. */
 const seesAll = (g) => g.visibility !== 'PUBLIC' || g.role === 'OWNER';
-/** What a member is told of the group itself. */
-const told = (g) => ({ group: g.id, name: g.name, ...kind(g), ...rights(g, g.visibility === 'PUBLIC'), only_owner: g.role === 'OWNER' && Boolean(g.alone), ...(seesAll(g) && { total_units: g.total_units }) });
 
 /** No limit is approved, so each must be given, and the version of the words about what members see. */
 function check(settings = {}) {
@@ -61,7 +59,13 @@ function check(settings = {}) {
 }
 
 /** db, clock, log: as for createSubmissionHandler. deletion: from createDeletion. principal: for reading; changer: for a change, within the limit. Gives { reads, changes, clean }. */
-export function createGroups({ db, deletion, clock, log, principal, changer, settings }) {
+export function createGroups({ db, deletion, clock, log, principal, changer, settings, kinds = {} }) {
+  // Which kinds are switched on (#159). Closed: none is made, invited to, joined, found or newly counted into. Those who are in one
+  // already still see it, can leave it, and as owners can manage and delete it, so that nobody is stuck.
+  const open = { get private() { return kinds.private === true; }, get public() { return kinds.public === true; } };
+  const isOpen = (visibility) => (visibility === 'PUBLIC' ? open.public : open.private);
+  /** What a member is told of the group itself. */
+  const told = (g) => ({ group: g.id, name: g.name, ...kind(g), ...rights(g, g.visibility === 'PUBLIC' || !open.private), only_owner: g.role === 'OWNER' && Boolean(g.alone), ...(seesAll(g) && { total_units: g.total_units }), ...(!isOpen(g.visibility) && { closed: true }) });
   const { MAX_GROUPS, MAX_MEMBERS, MAX_LINKS, MAX_PUBLIC_GROUPS, WORDS_VERSION, MAX_BODY_BYTES, MAX_TEXT_BODY_BYTES } = check(settings);
   const removeEnded = (now) => ['DELETE FROM group_invitations WHERE ends_at <= ?', now];
   const membership = async (group, accountId) => (await db.all(MEMBERSHIP, group, accountId))[0];
@@ -94,8 +98,9 @@ export function createGroups({ db, deletion, clock, log, principal, changer, set
   const needName = async (id) => need((await db.all('SELECT 1 FROM accounts WHERE id = ? AND display_name IS NOT NULL', id)).length);
 
   // A group that is there from an earlier try keeps what it has: the answer says what that is.
-  const create = change('group-create', { key: (key) => isText(key) && KEY.test(key), name: cleanName, agreed: ticked }, async (id, { key, name, about = '', public: open = false }) => {
-    const visibility = open ? 'PUBLIC' : 'PRIVATE';
+  const create = change('group-create', { key: (key) => isText(key) && KEY.test(key), name: cleanName, agreed: ticked }, async (id, { key, name, about = '', public: isPublic = false }) => {
+    const visibility = isPublic ? 'PUBLIC' : 'PRIVATE';
+    need(isOpen(visibility), 'NOT_ALLOWED');
     await needName(id);
     const group = await idOf(id, key);
     const today = utcDay(clock());
@@ -121,7 +126,7 @@ export function createGroups({ db, deletion, clock, log, principal, changer, set
 
   const needRight = (member) => {
     need(member, 'GROUP_NOT_FOUND');
-    need(member.visibility !== 'PUBLIC' && (member.role === 'OWNER' || member.may_invite), 'NOT_ALLOWED');
+    need(open.private && member.visibility !== 'PUBLIC' && (member.role === 'OWNER' || member.may_invite), 'NOT_ALLOWED');
   };
   const invite = inGroup('group-invite', { days: (days) => LINK_DAYS.includes(days) }, async (id, { group, days }, member) => {
     needRight(member);
@@ -139,6 +144,7 @@ export function createGroups({ db, deletion, clock, log, principal, changer, set
   });
 
   const byLink = async (id, token) => {
+    need(open.private, 'NOT_ALLOWED');
     const [found] = await db.all(BY_LINK, id, await hashToken(token), clock());
     need(found, 'INVITATION_ENDED');
     return found;
@@ -166,8 +172,9 @@ export function createGroups({ db, deletion, clock, log, principal, changer, set
 
   // Without a link: any public group, by its id. A private one is answered like none.
   const joinPublic = change('group-join-public', { group: isText, agreed: ticked }, async (id, { group }) => {
-    const open = "SELECT name FROM groups WHERE id = ? AND visibility = 'PUBLIC' AND state = 'ACTIVE'";
-    const [found] = await db.all(open, group);
+    const listed = "SELECT name FROM groups WHERE id = ? AND visibility = 'PUBLIC' AND state = 'ACTIVE'";
+    need(open.public, 'GROUP_NOT_FOUND');
+    const [found] = await db.all(listed, group);
     need(found, 'GROUP_NOT_FOUND');
     if (!(await membership(group, id))) {
       await needName(id);
@@ -177,7 +184,7 @@ export function createGroups({ db, deletion, clock, log, principal, changer, set
           AND (SELECT count(*) FROM group_members WHERE group_id = groups.id) < ? AND ${ROOM_FOR_ONE_MORE}`,
       id, newRef(), utcDay(clock()), `${WORDS_VERSION}-public`, group, id, MAX_MEMBERS, id, MAX_GROUPS]]);
       if (!(await membership(group, id))) {
-        need((await db.all(open, group)).length, 'GROUP_NOT_FOUND');
+        need((await db.all(listed, group)).length, 'GROUP_NOT_FOUND');
         need(false, 'GROUP_LIMIT');
       }
     }
@@ -214,6 +221,7 @@ export function createGroups({ db, deletion, clock, log, principal, changer, set
 
   // from: the words that the owner started from, so that what another owner has written since is not overwritten unseen.
   const setAbout = byOwner('group-about', { about: isAbout, from: isText }, async (id, { group, about, from }) => {
+    need(isOpen((await membership(group, id))?.visibility), 'NOT_ALLOWED');
     const { text } = cleanAbout(about);
     await db.batch([[`UPDATE groups SET about = ? WHERE id = ? AND state = 'ACTIVE' AND about IS ? AND ${BY_AN_OWNER}`, text, group, from || null, group, id]]);
     const now = await membership(group, id);
@@ -277,7 +285,7 @@ export function createGroups({ db, deletion, clock, log, principal, changer, set
       body: {
         ...told(mine),
         ...words(mine),
-        members: shown.map((m) => ({ ...((seesAll(mine) || m.ref === own) && { member: m.ref }), name: m.name, you: m.account_id === id, ...rights(m, mine.visibility === 'PUBLIC') })),
+        members: shown.map((m) => ({ ...((seesAll(mine) || m.ref === own) && { member: m.ref }), name: m.name, you: m.account_id === id, ...rights(m, mine.visibility === 'PUBLIC' || !open.private) })),
         month,
         contributions: lines.filter((l) => l.member === null || known(l)).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : (place.get(a.member) ?? Infinity) - (place.get(b.member) ?? Infinity))),
       },
@@ -286,24 +294,32 @@ export function createGroups({ db, deletion, clock, log, principal, changer, set
 
   const list = respond('groups', log, async (request) => {
     const { id } = await signedIn(db, principal, request);
-    return { status: 200, outcome: 'READ', body: { groups: (await db.all(MINE, id)).map(told) } };
+    return { status: 200, outcome: 'READ', body: { groups: (await db.all(MINE, id)).map(told), ...(!(open.private && open.public) && { open: { private: open.private, public: open.public } }) } };
   });
 
   // For anybody signed in: names and words are all that is told of a group before joining, and who runs it.
   const listPublic = respond('groups-public', log, async (request) => {
     const { id } = await signedIn(db, principal, request);
     const found = new Map();
-    for (const g of await db.all(LISTED, id)) {
+    for (const g of open.public ? await db.all(LISTED, id) : []) {
       if (!found.has(g.id)) found.set(g.id, { group: g.id, name: g.name, ...words(g), owners: [], member: Boolean(g.member) });
       found.get(g.id).owners.push(g.owner);
     }
     const order = new Intl.Collator('en', { sensitivity: 'base' });
     const groups = [...found.values()].sort((x, y) => order.compare(x.name, y.name));
     for (const g of groups) g.owners.sort(order.compare);
-    return { status: 200, outcome: 'READ', body: { groups } };
+    return { status: 200, outcome: 'READ', body: { groups, ...(!open.public && { closed: true }) } };
   });
 
+  /** Whether a group is of a kind that is closed, so that nothing new is counted into it. */
+  const isClosed = async (group) => {
+    if (open.private && open.public) return false;
+    const [found] = await db.all('SELECT visibility FROM groups WHERE id = ?', group);
+    return Boolean(found) && !isOpen(found.visibility);
+  };
+
   return {
+    isClosed,
     reads: { 'GET /v1/groups': list, 'GET /v1/groups/public': listPublic, 'GET /v1/group': show },
     changes: { create, invite, look, join, 'join-public': joinPublic, leave, remove, member: setMember, about: setAbout, withdraw, delete: deleteGroup },
     clean: () => db.batch([removeEnded(clock())]),

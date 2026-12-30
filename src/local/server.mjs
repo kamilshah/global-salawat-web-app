@@ -25,9 +25,10 @@ function readFiles(dist) {
   return new Map(Object.entries({ ...served, 'GET /': served['GET /index.html'] }));
 }
 
-/** sqlite, journal: open node:sqlite databases, the second for the deletion journal only. log(entry): outcomes only. dist: the folder of the built app. 
+/** sqlite, journal: open node:sqlite databases, the second for the deletion journal only. log(entry): outcomes only. dist: the folder of the built app.
+ * groupKinds: which kinds of group are open; here both, as everything is made up. 
  * Gives { url, address, close, batch }. batch(): one batch of the public total, which also runs once at the start. It never throws. */
-export async function startLocal({ dist, sqlite, journal, log = () => {}, host = HERE, port = 0, clock = Date.now, env = process.env }) {
+export async function startLocal({ dist, sqlite, journal, log = () => {}, host = HERE, port = 0, clock = Date.now, env = process.env, groupKinds = { private: true, public: true } }) {
   if (host !== HERE) throw new Error(`it starts only on ${HERE}: anybody can sign in as its made-up people`);
   if (env.NODE_ENV === 'production') throw new Error('it never runs as production: anybody can sign in as its made-up people');
   for (const [database, folder] of [[sqlite, '../../migrations/'], [journal, '../../migrations/journal/']]) migrate(database, readMigrations(fileURLToPath(new URL(folder, import.meta.url))));
@@ -67,7 +68,7 @@ export async function startLocal({ dist, sqlite, journal, log = () => {}, host =
   const publicTotal = createPublicTotal({ db, clock, log, settings: BATCH_SETTINGS });
   const batch = () => publicTotal.run().catch(() => { log({ event: 'public-total', outcome: 'STOPPED' }); return 'STOPPED'; });
   await batch();
-  const { routes } = createRoutes({ db, deletion, clock, google, origin: url, settings: SIGN_IN_SETTINGS, countSettings: COUNT_SETTINGS, totalSettings: TOTAL_SETTINGS, groupSettings: GROUP_SETTINGS, about: ABOUT, log });
+  const { routes } = createRoutes({ db, deletion, clock, google, origin: url, settings: SIGN_IN_SETTINGS, countSettings: COUNT_SETTINGS, totalSettings: TOTAL_SETTINGS, groupSettings: GROUP_SETTINGS, groupKinds, about: ABOUT, log });
   set(routes);
   return { url, address, google: madeUp.url, batch, close: () => Promise.all([stop(), madeUp.close()]) };
 }

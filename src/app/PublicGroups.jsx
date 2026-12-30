@@ -12,7 +12,7 @@ const BackToList = () => <p><a className="back" href="#find">Back to Public grou
 /** other: what to show while there is no list. */
 function usePublicGroups(person, totals) {
   const { state, data, readAgain } = useFresh(useCallback(() => readPublicGroups(person.account), [person.account]), totals.read);
-  const other = data ? null : state === 'failed'
+  const other = data ? (data.closed ? <p role="status">Public groups aren’t open yet.</p> : null) : state === 'failed'
     ? <><p role="alert">The public groups can’t be loaded just now.</p><Button onClick={() => { focusHeading(); readAgain(); }}>Try again</Button></>
     : <p>Loading the public groups…</p>;
   return { groups: data, other };
@@ -23,7 +23,7 @@ export function FindGroups({ person, totals }) {
   return (
     <>
       <p><a className="back" href="#groups">Back to Groups</a></p>
-      <p>Anyone signed in can join these. Nobody has checked their names or words. <Draft /></p>
+      {!groups?.closed && <p>Anyone signed in can join these. Nobody has checked their names or words. <Draft /></p>}
       {other ?? (!groups.length ? <p>There are none yet.</p> : (
         <ul className="list">
           {groups.map((g) => (

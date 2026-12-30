@@ -31,6 +31,11 @@ Run the workflow with **closed**. The screens still open, but nothing is taken o
 
 **A new code:** change the secret `SITE_CODE` and run the workflow again. Everybody has to enter the new one.
 
+## Switching private and public groups on or off
+The two settings are `PRIVATE_GROUPS` and `PUBLIC_GROUPS`, under `vars` in `src/site/wrangler.jsonc`. Only the value `on` opens a kind; missing or anything else is off. This site has made-up data only and has both `on`. A change takes effect at the next run of the workflow, and everything built later for public groups follows the same switch.
+
+Switching a kind off is **not an emergency stop**. Nobody can then make, join, find or count into a group of that kind, or change its words. Those already in one still see it, with its names and numbers, so that they can leave it or delete it. Invitation links made before work again if the kind is switched on again, unless they were withdrawn or have ended.
+
 ## Going back to an earlier time
 D1 can go back to any minute of the last 7 days. People who deleted their account since then would be in the database again, so the site deletes them again, from a second database that is never put back.
 

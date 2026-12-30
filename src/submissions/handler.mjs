@@ -10,9 +10,9 @@ const INSERT_LEDGER = `INSERT INTO ledger (public_id, account_id, op_id, salawat
 
 /**
  * db: { all, batch } as in src/db/local.mjs. clock(): UTC milliseconds. principal(request): { accountId } or null.
- * settings: see config.mjs. log(entry): receives the outcome only. isOpen: see time.mjs. newId(): a random version 4 UUID.
+ * settings: see config.mjs. isClosed(groupId): whether nothing new may be counted into it (#159). log(entry): receives the outcome only. isOpen: see time.mjs. newId(): a random version 4 UUID.
  */
-export function createSubmissionHandler({ db, clock, principal, settings, log, isOpen, newId = () => crypto.randomUUID() }) {
+export function createSubmissionHandler({ db, clock, principal, settings, log, isOpen, isClosed = async () => false, newId = () => crypto.randomUUID() }) {
   const config = loadConfig(settings);
 
   return respond('submission', log, async (request) => {
@@ -27,6 +27,8 @@ export function createSubmissionHandler({ db, clock, principal, settings, log, i
     if (known) return known;
     const { units, source, groupId, claimedAt, sentAt } = validateSubmission(op, config);
     const when = attribute({ claimedAt, sentAt, now, creationZone: zone, history, config, isOpen });
+    // Answered as for a group that the person is not in, so that the app offers to add it for them alone. A retry of a stored one is answered above.
+    if (groupId !== null && await isClosed(groupId)) throw new SubmissionError('GROUP_MEMBERSHIP_INVALID');
 
     const publicId = newId();
     try {

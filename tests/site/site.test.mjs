@@ -7,7 +7,7 @@ import test from 'node:test';
 import { localDatabase } from '../../src/db/local.mjs';
 import { migrate } from '../../src/db/migrate.mjs';
 import { createSite } from '../../src/site/site.mjs';
-import worker from '../../src/site/worker.mjs';
+import worker, { groupKindsOf } from '../../src/site/worker.mjs';
 import { JOURNAL_MIGRATIONS, MIGRATIONS } from '../db/lib/database.mjs';
 
 const ORIGIN = 'https://site.example.com';
@@ -17,13 +17,13 @@ const DAY = 24 * 60 * MINUTE;
 const databases = () => [MIGRATIONS, JOURNAL_MIGRATIONS].map((migrations) => { const db = new DatabaseSync(':memory:'); migrate(db, migrations); return db; });
 
 /** One site, and browsers that keep cookies. files: what the host keeps of the built app. */
-function start({ code = CODE, open = true, files = { '/': '<p>the app' }, stores = databases(), limits, wrap = (db) => db } = {}) {
+function start({ code = CODE, open = true, files = { '/': '<p>the app' }, stores = databases(), limits, wrap = (db) => db, groupKinds } = {}) {
   const [sqlite, journal] = stores;
   const clock = { now: Date.now() };
   const logs = [];
   const given = { code, open };
   const site = () => createSite({
-    db: wrap(localDatabase(sqlite)), journal: localDatabase(journal), ...given, limits, clock: () => clock.now, log: (entry) => logs.push(entry),
+    db: wrap(localDatabase(sqlite)), journal: localDatabase(journal), ...given, limits, groupKinds, clock: () => clock.now, log: (entry) => logs.push(entry),
     files: async (request) => { const text = files[new URL(request.url).pathname]; return new Response(text ?? 'none', { status: text ? 200 : 404, headers: { 'cache-control': 'public, max-age=60', etag: 'x' } }); },
   });
   function browser() {
@@ -307,4 +307,23 @@ test('nothing of the site can ask the real Google', () => {
   };
   read(new URL('../../src/site/worker.mjs', import.meta.url));
   assert.ok(seen.size > 15 && ![...seen].some((f) => f.endsWith('/google.mjs') && !f.includes('made-up')), [...seen].join('\n'));
+});
+
+test('the switches for groups are off unless a setting is exactly on, and this test site sets both', () => {
+  assert.deepEqual(groupKindsOf({}), { private: false, public: false });
+  assert.deepEqual(groupKindsOf({ PRIVATE_GROUPS: 'On', PUBLIC_GROUPS: 'yes' }), { private: false, public: false });
+  assert.deepEqual(groupKindsOf({ PRIVATE_GROUPS: 'on' }), { private: true, public: false });
+  assert.deepEqual(groupKindsOf({ PUBLIC_GROUPS: 'on' }), { private: false, public: true });
+  const { vars } = JSON.parse(readFileSync(new URL('../../src/site/wrangler.jsonc', import.meta.url), 'utf8').replace(/^\s*\/\/.*$/gm, ''));
+  assert.deepEqual(groupKindsOf(vars), { private: true, public: true });
+});
+
+test('the site opens a kind of group only where it is switched on', async () => {
+  for (const [groupKinds, status] of [[undefined, 403], [{ private: true }, 201]]) {
+    const s = start({ groupKinds });
+    const b = await inside(s);
+    await b.signIn();
+    const made = await b.ask('/v1/groups/create', { method: 'POST', body: JSON.stringify({ key: crypto.randomUUID(), name: 'Test group', agreed: true }) });
+    assert.equal(made.status, status);
+  }
 });

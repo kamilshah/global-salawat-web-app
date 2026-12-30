@@ -20,8 +20,9 @@ function useChoice(person, totals, device, first) {
   const refused = device.view?.items.filter((i) => i.reason === 'GROUP_MEMBERSHIP_INVALID').length ?? 0;
   useEffect(() => { if (refused) refresh(); }, [refused, refresh]); // or the next one would be refused too
   const [chosen, choose] = useState(first || null);
-  const group = groups.data?.find((g) => g.id === chosen);
-  return { ...groups, chosen, choose, group, id: chosen === null ? null : group?.id };
+  const data = groups.data?.filter((g) => !g.closed); // nothing new is counted into one of a kind that is switched off (#159)
+  const group = data?.find((g) => g.id === chosen);
+  return { ...groups, data, chosen, choose, group, id: chosen === null ? null : group?.id };
 }
 
 /**

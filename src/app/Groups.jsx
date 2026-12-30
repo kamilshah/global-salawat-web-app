@@ -8,6 +8,8 @@ import { awaitSignIn, dropInvitation, useInvitation } from './invitation.mjs';
 import { MADE_UP, NAME_WRONG } from './Name.jsx';
 import { useFresh } from './useGroups.mjs';
 
+const BOTH = { private: true, public: true }; // until the server has said otherwise
+const NO_GROUPS = 'Groups aren’t open yet. Counting works without one.';
 const TOO_MANY = 'You are in as many groups as you can be. Leave one first.';
 export const Draft = () => <span className="tag">Draft wording</span>;
 /** What people wrote themselves, in its own writing direction, so that it can't disturb the words around it. */
@@ -15,12 +17,14 @@ export const Name = ({ children }) => <bdi>{children}</bdi>;
 
 export function Groups({ person, totals }) {
   const { state, data, readAgain } = useFresh(useCallback(() => readGroups(person.account), [person.account]), totals.read);
+  const open = data?.open ?? BOTH;
+  const none = !open.private && !open.public;
   return (
     <>
-      <p>Private groups are joined by invitation. Anyone signed in can join a public one. <Draft /></p>
+      {!none && <p>Private groups are joined by invitation. Anyone signed in can join a public one. <Draft /></p>}
       {state === 'loading' && <p>Loading your groups…</p>}
       {state === 'failed' && <><p role="alert">Your groups can’t be loaded. Nothing has been lost.</p><Button onClick={() => { focusHeading(); readAgain(); }}>Try again</Button></>}
-      {state === 'ready' && !data.length && <p>You’re not in a group. Counting works without one.</p>}
+      {state === 'ready' && !data.length && <p>{none ? NO_GROUPS : 'You’re not in a group. Counting works without one.'}</p>}
       {state === 'ready' && data.length > 0 && (
         <ul className="list">
           {data.map((g) => (
@@ -31,7 +35,9 @@ export function Groups({ person, totals }) {
           ))}
         </ul>
       )}
-      <div className="row"><a className="button primary" href="#create">Create a group</a><a className="button" href="#find">Find a public group</a><a className="button" href="#join">Join with an invitation</a></div>
+      {state !== 'loading' && !none && (
+        <div className="row"><a className="button primary" href="#create">Create a group</a>{open.public && <a className="button" href="#find">Find a public group</a>}{open.private && <a className="button" href="#join">Join with an invitation</a>}</div>
+      )}
     </>
   );
 }
@@ -67,7 +73,10 @@ export function CreateGroup({ person, totals }) {
   const [about, setAbout] = useState('');
   const [agreed, setAgreed] = useState(false);
   const [kind, setKind] = useState('private');
-  const open = kind === 'public';
+  const read = useFresh(useCallback(() => readGroups(person.account), [person.account]), totals.read);
+  const opened = read.data?.open ?? BOTH;
+  const choice = opened.private && opened.public;
+  const open = choice ? kind === 'public' : opened.public;
   const key = useRef(crypto.randomUUID()); // the same one until it is made, so that a second try after a lost answer makes no second group
   const [told, run, setTold] = useAsk();
   const go = () => {
@@ -80,6 +89,7 @@ export function CreateGroup({ person, totals }) {
       if (answer?.done && answer.name) return { done: { ...answer, other: (answer.about ?? null) !== words.text, otherKind: (answer.public === true) !== open } };
       if (answer?.code === 'PUBLIC_GROUPS_FULL') return { problem: 'There are as many public groups as there can be. A private group can still be made.' };
       if (answer?.code === 'GROUP_LIMIT') return { problem: TOO_MANY };
+      if (answer?.code === 'NOT_ALLOWED') return { problem: 'Groups of this kind aren’t open just now. If yours was made earlier, it is in your list.' };
       totals.read(); // it tells whether the person is signed out
       if (answer?.code === 'UNAUTHENTICATED') return { problem: 'Your group was not made, as you are signed out here.' };
       if (answer?.code === 'GROUP_NOT_FOUND') key.current = crypto.randomUUID(); // it was made, and has gone since
@@ -103,6 +113,8 @@ export function CreateGroup({ person, totals }) {
     );
   }
   const { wrong = {} } = told;
+  if (read.state === 'loading' && !read.data) return <p>Loading…</p>;
+  if (!opened.private && !opened.public) return <><p><a className="back" href="#groups">Back to Groups</a></p><p role="status">{NO_GROUPS}</p></>;
   return (
     <>
       <p><a className="back" href="#groups">Back to Groups</a></p>
@@ -111,12 +123,14 @@ export function CreateGroup({ person, totals }) {
         <input id="name" type="text" autoComplete="off" value={name} onChange={(event) => setName(event.target.value)} aria-invalid={wrong.name ? true : undefined} aria-describedby={wrong.name ? 'name-wrong name-help' : 'name-help'} />
         {wrong.name && <p id="name-wrong" className="error" role="alert">{wrong.name}</p>}
         <p id="name-help" className="muted">{MADE_UP && <strong>Use a made-up name. Don’t enter a real one. </strong>}You become its owner.</p>
+        {choice && <>
         <label htmlFor="kind">Who can join</label>
         <select id="kind" value={kind} onChange={(event) => { setKind(event.target.value); setAgreed(false); }}>
           <option value="private">Private: only with your invitation</option>
           <option value="public">Public: anyone signed in</option>
         </select>
         <p className="muted">This can’t be changed later.</p>
+        </>}
         <AboutField value={about} onChange={setAbout} wrong={wrong.about} open={open} />
         {open ? (
           <p className="note"><strong>Who sees what</strong><br />Anyone signed in sees the name, what it is for and your display name, as soon as you make it. Nobody checks them first. Anybody you make an owner has their name shown in the same way. Owners see each member’s display name and what they contribute to this group (number and date). Other members see only the owners’ names and their own contributions. <Draft /></p>
@@ -145,6 +159,7 @@ function Invitation({ token, account, onFail }) {
     return changeGroup(account, 'look', { token }).then((answer) => {
       if (answer.done && answer.name) { setFound({ state: answer.group ? 'member' : 'invited', name: answer.name, about: answer.about, group: answer.group }); if (answer.group) dropInvitation(); }
       else if (answer.code === 'INVITATION_ENDED') { setFound({ state: 'ended' }); dropInvitation(); }
+      else if (answer.code === 'NOT_ALLOWED') setFound({ state: 'closed' });
       else throw new Error('not an answer about it');
     }).catch(() => { setFound({ state: 'failed' }); onFail(); });
   }, [account, token, onFail]);
@@ -156,6 +171,7 @@ function Invitation({ token, account, onFail }) {
       const answer = await changeGroup(account, 'join', { token, agreed: true }).catch(() => null);
       if (answer?.done && answer.name) { dropInvitation(); return { done: answer }; }
       if (answer?.code === 'INVITATION_ENDED') { setFound({ state: 'ended' }); dropInvitation(); return {}; }
+      if (answer?.code === 'NOT_ALLOWED') { setFound({ state: 'closed' }); return {}; }
       if (answer?.code === 'GROUP_LIMIT') return { problem: 'You can’t join now. The group is full, or you are in as many groups as you can be.' };
       onFail();
       if (answer?.code === 'UNAUTHENTICATED') return { problem: 'You haven’t joined, as you are signed out here. The invitation is kept in this tab.' };
@@ -166,6 +182,7 @@ function Invitation({ token, account, onFail }) {
   if (told.done) return <><p className="note" role="status">You are in <strong><Name>{told.done.name}</Name></strong> now.</p>{next(told.done.group)}</>;
   if (found.state === 'loading') return <p>Looking at your invitation…</p>;
   if (found.state === 'failed') return <><Problem>Your invitation can’t be looked at just now. It is kept in this tab.</Problem><Button onClick={() => { focusHeading(); look(); }}>Try again</Button></>;
+  if (found.state === 'closed') return <><Problem>Joining by invitation isn’t open just now. Your invitation is kept in this tab.</Problem><a className="button" href="#home">Go home</a></>;
   if (found.state === 'ended') return <><Problem><strong>This invitation doesn’t work.</strong> Ask the person who sent it for a new one.</Problem><a className="button" href="#home">Go home</a></>;
   if (found.state === 'member') return <><p className="note" role="status">You are already in <strong><Name>{found.name}</Name></strong>.</p>{next(found.group)}</>;
   return (

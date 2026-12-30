@@ -66,7 +66,7 @@ export function Group({ person, totals, id }) {
       {group.public
         ? <p className="note">Owners see each member’s display name and what they contribute to this group (number and date). Other members see only the owners’ names and their own contributions.{limited && ' If an owner makes you an owner, your name is shown to everybody signed in.'} <Draft /></p>
         : <p className="note">Members see each other’s display names and contributions to this group (number and date). They don’t see lifetime totals or other groups. Nothing about one person is public. <Draft /></p>}
-      <a className="button primary wide" href={`#count.${id}`}>Count for this group</a>
+      {group.closed ? <p className="note">This group isn’t taking counts just now.</p> : <a className="button primary wide" href={`#count.${id}`}>Count for this group</a>}
       <section className="card">
         <h2>{limited ? 'Your contributions this month' : 'This month’s contributions'}</h2>
         <p className="muted">{monthName(`${group.month}-01`)}, newest first</p>
@@ -136,11 +136,12 @@ export function ManageGroup({ person, totals, id }) {
       {told.problem && <Problem>{told.problem}</Problem>}
       <div role="status">{told.note && <p className="note">{told.note}</p>}</div>
       {group.public && !group.owner && <p>Only owners can manage a public group.</p>}
-      {group.public ? <p>Anyone signed in can join from the list of public groups.</p>
+      {group.closed ? <p>Nobody can join this group just now.</p>
+        : group.public ? <p>Anyone signed in can join from the list of public groups.</p>
         : group.mayInvite ? <Invite person={person} id={id} link={link} onLink={setLink} refresh={refresh} onWithdraw={group.owner ? () => setAsking({ about: 'links' }) : null} /> : <p>Only owners, and members they allow, can invite.</p>}
       {group.owner && (
         <>
-          <EditAbout person={person} id={id} about={group.about} open={group.public} refresh={refresh} onRefused={() => setTold({ problem: NOT_OWNER })} />
+          {!group.closed && <EditAbout person={person} id={id} about={group.about} open={group.public} refresh={refresh} onRefused={() => setTold({ problem: NOT_OWNER })} />}
           <section className="card">
             <h2>Members</h2>
             <ul className="list">
