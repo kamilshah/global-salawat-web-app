@@ -12,7 +12,7 @@ test('Groups with switches, on the screens', { skip: binary ? false : 'no Chrome
   t.after(async () => { await browser.close(); remove(); });
 
   /** then: what is switched on, once the person is in a private "Quiet Harbour" and another runs a public "Open Harbour". */
-  const page = (name, then, run, { at = 'groups', member = true } = {}) => only(t, name, async (t) => {
+  const page = (name, then, run, { at = 'groups', member = true, inShared = false } = {}) => only(t, name, async (t) => {
     const groupKinds = { private: true, public: true };
     const s = await serve(dist, { groupKinds });
     t.after(s.close);
@@ -22,6 +22,7 @@ test('Groups with switches, on the screens', { skip: binary ? false : 'no Chrome
       await another(s, 8).join(await me.link(s.hidden));
     }
     s.shared = (await another(s, 9).change('create', { key: crypto.randomUUID(), name: 'Open Harbour', agreed: true, public: true })).group;
+    if (inShared) await me.change('join-public', { group: s.shared, agreed: true });
     Object.assign(groupKinds, then);
     s.kinds = groupKinds;
     const p = handy(await browser.open(`${s.url}/#${at.replace('*', s.hidden).replace('+', s.shared)}`));
@@ -33,6 +34,14 @@ test('Groups with switches, on the screens', { skip: binary ? false : 'no Chrome
   const not = async (p, ...words) => { const text = await p.text(); for (const word of words) assert.ok(!text.includes(word), word); };
 
   await Promise.all([
+    page('a member of a closed public group is promised no total, no daily room and no way back', { public: false }, async (p) => {
+      await p.shows('This group isn’t taking counts just now.');
+      await not(p, 'at most 10,000 a day', 'No total yet');
+      await p.click('button', 'Leave group');
+      await p.shows('Nobody can join this group just now.');
+      assert.ok(!(await p.evaluate('document.body.innerText')).includes('join again from the list'));
+    }, { at: 'group.+', inShared: true }),
+
     page('a tick given for one kind does not make the other, when what is switched on changes under it', { private: false }, async (p, s) => {
       await p.write('Group name', 'Morning Kite');
       await p.click('checkbox', /who sees what/);

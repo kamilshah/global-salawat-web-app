@@ -121,12 +121,24 @@ GROUPS.push(['switches', HANDLER, [
   ['no right to invite is told', "g.visibility === 'PUBLIC' || !open.private", "g.visibility === 'PUBLIC'", NOPRIVATE],
   ['told as closed', '...(!isOpen(g.visibility) && { closed: true })', '...{}', NOPRIVATE],
   ['no public group is joined', "need(open.public, 'GROUP_NOT_FOUND');\n", '', NOPUBLIC],
-  ['no public group is listed', 'open.public ? await db.all(LISTED, id) : []', 'await db.all(LISTED, id)', NOPUBLIC],
+  ['no public group is listed', 'open.public ? await db.all(LISTED, id, id) : []', 'await db.all(LISTED, id, id)', NOPUBLIC],
   ['nothing is counted into a closed one', 'return Boolean(found) && !isOpen(found.visibility);', 'return false;', NOCOUNT],
   ['no new right to invite', "need(!(asked && !kinds.private), 'NOT_ALLOWED');", '', 'while private groups are closed'],
   ['the words stay', "need(isOpen((await membership(group, id))?.visibility), 'NOT_ALLOWED');", '', CLOSEDWORDS],
 ]]);
 GROUPS.push(['switches', 'src/submissions/handler.mjs', [['a count is checked against the switch', 'if (closed && groupId !== null)', 'if (false)', NOCOUNT]]]);
+// Remove and block (G-087).
+const BLOCKED = 'who is removed can join again';
+const GONE = 'blocking somebody who has gone';
+const BLOCKS = 'only an owner of a public group blocks';
+GROUPS.push(['public', HANDLER, [
+  ['blocked only if asked', '...(block ? [[', '...(true ? [[', BLOCKED],
+  ['a block is stored', '...(block ? [[', '...(false ? [[', BLOCKED],
+  ['the blocked see no such group', "need((await db.all(listed, group)).length && !(await blocked()), 'GROUP_NOT_FOUND');", "need((await db.all(listed, group)).length, 'GROUP_NOT_FOUND');", BLOCKED],
+  ['nor in the list', "g.state = 'ACTIVE' AND ${NOT_BLOCKED} ORDER BY", "g.state = 'ACTIVE' AND (1 OR ${NOT_BLOCKED}) ORDER BY", BLOCKED],
+  ['nobody blocked is told', "need(false, 'NOT_FOUND'); // they had gone", '// they had gone', GONE],
+  ['only in a public group', "need(!block || visibility === 'PUBLIC', 'NOT_ALLOWED');", '', BLOCKS],
+]]);
 // The published total (#151 scope 6).
 const FIRST = 'a first total appears';
 const SMALL = 'under 100 there is no total';

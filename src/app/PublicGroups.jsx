@@ -14,7 +14,7 @@ export const Published = ({ units }) => (units ? (
     <p className="big">{number(units)}</p>
     <p className="muted">Self-reported. Rounded down to 100, and updated at most every 15 minutes.</p>
   </>
-) : <p className="muted">No total yet. It appears once 5 people have counted and it has reached 100.</p>);
+) : <p className="muted">No total yet. It is shown rounded down to 100, once at least 5 people have counted and it has reached 100.</p>);
 const BackToList = () => <p><a className="back" href="#find">Back to Public groups</a></p>;
 
 /** other: what to show while there is no list. */
@@ -74,7 +74,7 @@ export function PublicGroup({ person, totals, id }) {
       <About words={group.about} />
       <p>Run by <Owners names={group.owners} /></p>
       <Published units={group.shown} />
-      <p className="note"><strong>Who sees what</strong><br />Owners see your display name and what you contribute to this group (number and date). Other members don’t. Not your lifetime total or other groups. If an owner later makes you an owner, your name is shown to everybody signed in. You can add at most 10,000 a day to a public group, unless you are one of its owners. <Draft /></p>
+      <p className="note"><strong>Who sees what</strong><br />Owners see your display name and what you contribute to this group (number and date). Other members don’t. Not your lifetime total or other groups. If an owner later makes you an owner, your name is shown to everybody signed in. Everybody signed in sees the group’s total, rounded down to 100. You may have counted most of the first one. You can add at most 10,000 a day to a public group, unless you are one of its owners. <Draft /></p>
       <Agree agreed={agreed} onChange={setAgreed} wrong={told.wrong}>I understand who sees what.</Agree>
       {told.problem && <Problem>{told.problem}</Problem>}
       <div className="row"><Button type="submit" className="primary" once>Join group</Button></div>

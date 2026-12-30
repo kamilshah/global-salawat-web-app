@@ -86,6 +86,7 @@ test('Public groups on the screens', { skip: binary ? false : 'no Chrome or Chro
       await p.click('link', /Open Harbour/);
       await p.shows('Owners see your display name and what you contribute');
       await p.shows('If an owner later makes you an owner, your name is shown to everybody signed in.');
+      await p.shows('Everybody signed in sees the group’s total, rounded down to 100. You may have counted most of the first one.');
       await p.shows('You can add at most 10,000 a day to a public group, unless you are one of its owners.');
       await p.click('button', 'Join group');
       await p.shows('Tick the box if you want to join.');
@@ -101,6 +102,7 @@ test('Public groups on the screens', { skip: binary ? false : 'no Chrome or Chro
       await p.shows('Run by Quiet River 9');
       await p.shows('Your contributions this month');
       await p.shows('You can add at most 10,000 a day to this group.');
+      await p.shows('Everybody signed in sees the group’s total, rounded down to 100. You may have counted most of the first one.');
       const text = await p.text();
       assert.match(text, /\b5\b/);
       for (const word of ['Quiet River 8', 'Group total', '70', '75', 'Invite']) assert.ok(!text.includes(word), word);
@@ -161,7 +163,7 @@ test('Public groups on the screens', { skip: binary ? false : 'no Chrome or Chro
     }, { at: 'create' }),
 
     page('a member of a public group is shown its rounded total, and is told so where there is none yet', async (p, s) => {
-      await p.shows('No total yet. It appears once 5 people have counted and it has reached 100.');
+      await p.shows('No total yet. It is shown rounded down to 100, once at least 5 people have counted and it has reached 100.');
       s.sqlite.prepare('UPDATE group_figures SET published_units = 1200 WHERE group_id = ?').run(s.group);
       await p.again();
       await p.shows('1,200');
@@ -182,6 +184,23 @@ test('Public groups on the screens', { skip: binary ? false : 'no Chrome or Chro
       await p.click('link', 'See your groups');
       await p.shows(/1,200\s+in total/);
     }, { at: 'find' }),
+
+    page('an owner can remove somebody, who can then join again', async (p, s) => {
+      await p.click('button', 'Options for Quiet River 8');
+      await p.click('button', 'Remove from the group');
+      await p.shows('Removed, they can join again from the list. Blocked, they can’t, and that can’t be undone.');
+      await p.click('button', 'Remove');
+      await p.shows('Quiet River 8 is not in the group any more. They can join again from the list.');
+      assert.equal((await s.third.change('join-public', { group: s.group, agreed: true })).group, s.group);
+    }, { role: 'owner', at: 'manage.*' }),
+
+    page('an owner can remove and block somebody', async (p, s) => {
+      await p.click('button', 'Options for Quiet River 8');
+      await p.click('button', 'Remove from the group');
+      await p.click('button', 'Remove and block');
+      await p.shows('Quiet River 8 is removed and blocked. They can’t join this group again.');
+      assert.equal((await s.third.change('join-public', { group: s.group, agreed: true })).code, 'GROUP_NOT_FOUND');
+    }, { role: 'owner', at: 'manage.*' }),
 
     ...LAYOUTS.map(([how, options, before]) => page(`the new screens fit ${how}`, async (p, s) => {
       await p.shows('Run by Quiet River 9');

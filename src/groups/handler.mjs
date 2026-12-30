@@ -27,10 +27,12 @@ const MEMBERS = `SELECT m.account_id, m.ref, m.role, m.may_invite, a.display_nam
 const LINES = `SELECT l.attributed_local_date AS date, m.ref AS member, sum(l.units) AS units
   FROM ledger l LEFT JOIN group_members m ON m.group_id = l.group_id AND m.account_id = l.account_id
   WHERE l.group_id = ? AND l.attributed_month = ? GROUP BY l.attributed_local_date, m.ref HAVING sum(l.units) > 0`;
+/** Removed and blocked by an owner: for them the group is as if it weren't there. */
+const NOT_BLOCKED = 'NOT EXISTS (SELECT 1 FROM group_blocks WHERE group_id = g.id AND account_id = ?)';
 /** Every public group, with a row for each of its owners. */
 const LISTED = `SELECT g.id, g.name, g.about, f.published_units, a.display_name AS owner, EXISTS (SELECT 1 FROM group_members WHERE group_id = g.id AND account_id = ?) AS member
   FROM groups g JOIN group_members m ON m.group_id = g.id AND m.role = 'OWNER' JOIN accounts a ON a.id = m.account_id LEFT JOIN group_figures f ON f.group_id = g.id
-  WHERE g.visibility = 'PUBLIC' AND g.state = 'ACTIVE' ORDER BY g.id, m.ref`;
+  WHERE g.visibility = 'PUBLIC' AND g.state = 'ACTIVE' AND ${NOT_BLOCKED} ORDER BY g.id, m.ref`;
 const ROOM_FOR_A_PUBLIC_ONE = "(? = 'PRIVATE' OR (SELECT count(*) FROM groups WHERE visibility = 'PUBLIC' AND state <> 'DELETING') < ?)";
 /** Asked for once more in each statement of an owner, as it can have been taken away since the look. */
 const BY_AN_OWNER = "EXISTS (SELECT 1 FROM group_members WHERE group_id = ? AND account_id = ? AND role = 'OWNER')";
@@ -177,16 +179,18 @@ export function createGroups({ db, deletion, clock, log, principal, changer, set
     const listed = "SELECT name FROM groups WHERE id = ? AND visibility = 'PUBLIC' AND state = 'ACTIVE'";
     need(open.public, 'GROUP_NOT_FOUND');
     const [found] = await db.all(listed, group);
+    const blocked = async () => (await db.all('SELECT 1 FROM group_blocks WHERE group_id = ? AND account_id = ?', group, id)).length > 0;
     need(found, 'GROUP_NOT_FOUND');
     if (!(await membership(group, id))) {
       await needName(id);
       await db.batch([[`INSERT INTO group_members (group_id, account_id, ref, role, may_invite, joined_day, words_version)
         SELECT id, ?, ?, 'MEMBER', 0, ?, ? FROM groups WHERE id = ? AND visibility = 'PUBLIC' AND state = 'ACTIVE'
           AND NOT EXISTS (SELECT 1 FROM group_members WHERE group_id = groups.id AND account_id = ?)
+          AND NOT EXISTS (SELECT 1 FROM group_blocks WHERE group_id = groups.id AND account_id = ?)
           AND (SELECT count(*) FROM group_members WHERE group_id = groups.id) < ? AND ${ROOM_FOR_ONE_MORE}`,
-      id, newRef(), utcDay(clock()), `${WORDS_VERSION}-public`, group, id, MAX_MEMBERS, id, MAX_GROUPS]]);
+      id, newRef(), utcDay(clock()), `${WORDS_VERSION}-public`, group, id, id, MAX_MEMBERS, id, MAX_GROUPS]]);
       if (!(await membership(group, id))) {
-        need((await db.all(listed, group)).length, 'GROUP_NOT_FOUND');
+        need((await db.all(listed, group)).length && !(await blocked()), 'GROUP_NOT_FOUND');
         need(false, 'GROUP_LIMIT');
       }
     }
@@ -203,23 +207,29 @@ export function createGroups({ db, deletion, clock, log, principal, changer, set
     need(member, 'GROUP_NOT_FOUND');
     need(member.role === 'OWNER', 'NOT_ALLOWED');
   };
-  const byOwner = (event, fields, work, size) => inGroup(event, fields, async (id, body, member) => {
+  const byOwner = (event, fields, work, size, optional = {}) => inGroup(event, fields, async (id, body, member) => {
     isOwner(member);
-    return work(id, body);
-  }, {}, size);
+    return work(id, body, member);
+  }, optional, size);
   const find = async (group, ref) => (await db.all('SELECT account_id, role, may_invite FROM group_members WHERE group_id = ? AND ref = ?', group, ref))[0];
 
-  // All links of the group end with it, or whoever is removed could come straight back.
-  const remove = byOwner('group-remove', { member: isText }, async (id, { group, member: ref }) => {
+  // All links of the group end with it, or whoever is removed could come straight back. In a public group they are blocked instead, if asked.
+  const remove = byOwner('group-remove', { member: isText }, async (id, { group, member: ref, block = false }, { visibility }) => {
+    need(!block || visibility === 'PUBLIC', 'NOT_ALLOWED');
     const found = await find(group, ref);
     need(found?.account_id !== id); // that is leaving
     await db.batch([
       [`DELETE FROM group_invitations WHERE group_id = ? AND EXISTS (SELECT 1 FROM group_members WHERE group_id = ? AND ref = ?) AND ${BY_AN_OWNER}`, group, group, ref, group, id],
+      ...(block ? [[`INSERT OR IGNORE INTO group_blocks (group_id, account_id, ref) SELECT group_id, account_id, ref FROM group_members WHERE group_id = ? AND ref = ? AND ${BY_AN_OWNER}`, group, ref, group, id]] : []),
       [`DELETE FROM group_members WHERE group_id = ? AND ref = ? AND ${BY_AN_OWNER}`, group, ref, group, id],
     ]);
     if (await find(group, ref)) isOwner(await membership(group, id));
+    if (block && !(await db.all('SELECT 1 FROM group_blocks WHERE group_id = ? AND ref = ?', group, ref)).length) {
+      isOwner(await membership(group, id));
+      need(false, 'NOT_FOUND'); // they had gone already, so nobody is blocked
+    }
     return { status: 200, outcome: 'REMOVED', body: {} };
-  });
+  }, undefined, { block: (value) => typeof value === 'boolean' });
 
   // from: the words that the owner started from, so that what another owner has written since is not overwritten unseen.
   const setAbout = byOwner('group-about', { about: isAbout, from: isText }, async (id, { group, about, from }) => {
@@ -304,7 +314,7 @@ export function createGroups({ db, deletion, clock, log, principal, changer, set
   const listPublic = respond('groups-public', log, async (request) => {
     const { id } = await signedIn(db, principal, request);
     const found = new Map();
-    for (const g of open.public ? await db.all(LISTED, id) : []) {
+    for (const g of open.public ? await db.all(LISTED, id, id) : []) {
       if (!found.has(g.id)) found.set(g.id, { group: g.id, name: g.name, ...words(g), ...shown(g), owners: [], member: Boolean(g.member) });
       found.get(g.id).owners.push(g.owner);
     }

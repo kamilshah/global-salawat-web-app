@@ -424,6 +424,8 @@ const PUB_OWNER = 'who is made an owner';
 const PUB_MANAGE = 'an owner of a public group';
 const PUB_BUTTON = 'an owner gets to Manage group';
 const PUB_TOLD = 'before a public group is made, its owner';
+const PUB_REMOVE = 'an owner can remove somebody';
+const PUB_BLOCK = 'an owner can remove and block';
 const PUB_FIGURE = 'a member of a public group is shown';
 const PUB_FIGURES = 'the total is shown in the list';
 GROUPS.push(
@@ -443,18 +445,23 @@ GROUPS.push(
     ['in the list of public groups', '{g.shown && <>', '{false && <>', PUB_FIGURES],
     ['before joining', '      <Published units={group.shown} />\n', '', PUB_FIGURES],
     ['the tick', 'if (!agreed) {', 'if (false) {', PUB_JOIN],
+    ['said before joining what a first total can show', 'Everybody signed in sees the group’s total, rounded down to 100. You may have counted most of the first one. You can add', 'You can add', PUB_JOIN],
     ['said before joining that an owner’s name is public', 'If an owner later makes you an owner, your name is shown to everybody signed in. ', '', PUB_JOIN],
   ]],
   ['public-groups', 'src/app/Group.jsx', [
     ['a member is told the limit', '<p className="muted">You can add at most 10,000 a day to this group.</p>', '', PUB_MEMBER],
     ['no total for a member', 'const limited = group.public && !group.owner;', 'const limited = false;', PUB_MEMBER],
+    ['a member is told what a first total can show', " Everybody signed in sees the group’s total, rounded down to 100. You may have counted most of the first one.'}", "'}", PUB_MEMBER],
     ['the new owner is told', '{group.public && group.owner && <p', '{false && <p', PUB_OWNER],
-    ['how to come back', "{group.public ? 'You can join again from the list.' : 'To come back you need a new invitation.'}", 'To come back you need a new invitation.', PUB_MEMBER],
+    ['how to come back', "{group.closed ? CLOSED_TO_ALL : group.public ? 'You can join again from the list.' : 'To come back you need a new invitation.'}", 'To come back you need a new invitation.', PUB_MEMBER],
     ['no links', ': group.public ? <p>Anyone', ': false ? <p>Anyone', PUB_MANAGE],
     ['told before making an owner', '{group.public && !member.owner && <p>', '{false && <p>', PUB_MANAGE],
     ['owners have the button', '{(group.mayInvite || group.owner) && <a', '{group.mayInvite && <a', PUB_BUTTON],
     ['no word of inviting', "group.public ? 'is not an owner any more.' : ", '', 'who stops being an owner'],
     ['for owners', '{group.public && !group.owner && <p>', '{false && <p>', 'a member who opens Manage group'],
+    ['block is offered', "more={group.public ? { 'Remove and block'", "more={false ? { 'Remove and block'", PUB_BLOCK],
+    ['block is sent', 'member: member.ref, block: true }', 'member: member.ref }', PUB_BLOCK],
+    ['told what each does', 'Removed, they can join again from the list. Blocked, they can’t, and that can’t be undone.', '', PUB_REMOVE],
     ['no right to invite to give', '...(!group.public && !member.owner', '...(!member.owner', PUB_MANAGE],
   ]],
 );

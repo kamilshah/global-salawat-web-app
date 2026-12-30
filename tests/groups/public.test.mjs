@@ -123,3 +123,50 @@ test('a count over the daily limit of a public group is refused and nothing of i
   s.clock.now += DAY;
   assert.equal((await q.send(q.submission(1, group))).status, 201);
 });
+
+const ref = async (owner, group, name) => (await owner.page(group)).members.find((m) => !m.you)?.member;
+const remove = (owner, group, member, more = {}) => owner.post('remove', { group, member, ...more });
+
+test('who is removed can join again, and who is removed and blocked can’t', async (t) => {
+  const s = await people(t, 2);
+  const [p, q] = s.everybody;
+  const { body: { group } } = await make(p);
+  await join(q, group);
+  assert.equal((await remove(p, group, await ref(p, group))).status, 200);
+  assert.equal((await join(q, group)).status, 200);
+  const blocked = await ref(p, group);
+  assert.equal((await remove(p, group, blocked, { block: true })).status, 200);
+  assert.equal((await remove(p, group, blocked, { block: true })).status, 200); // sent again after a lost answer
+  assert.deepEqual(said(await join(q, group)), [404, 'GROUP_NOT_FOUND']); // as for a group that isn't there
+  assert.deepEqual(await list(q), []);
+  assert.equal(s.all('SELECT * FROM group_members WHERE account_id = ?', q.id).length, 0);
+});
+
+test('blocking somebody who has gone already says so, as it blocked nobody', async (t) => {
+  const s = await people(t, 2);
+  const [p, q] = s.everybody;
+  const { body: { group } } = await make(p);
+  await join(q, group);
+  const gone = await ref(p, group);
+  await q.post('leave', { group });
+  assert.deepEqual(said(await remove(p, group, gone, { block: true })), [404, 'NOT_FOUND']);
+});
+
+test('only an owner of a public group blocks, and a block goes with the account and with the group', async (t) => {
+  const s = await people(t, 3);
+  const [p, q, r] = s.everybody;
+  const hidden = await p.create('Private circle');
+  await q.join(await p.link(hidden));
+  assert.deepEqual(said(await remove(p, hidden, await ref(p, hidden), { block: true })), [403, 'NOT_ALLOWED']);
+  const { body: { group } } = await make(p);
+  await join(q, group);
+  const other = await ref(p, group);
+  await join(r, group);
+  assert.deepEqual(said(await remove(r, group, other, { block: true })), [403, 'NOT_ALLOWED']);
+  await remove(p, group, other, { block: true });
+  await q.remove();
+  assert.deepEqual(s.all('SELECT * FROM group_blocks'), []);
+  await remove(p, group, await ref(p, group), { block: true });
+  await p.post('delete', { group, agreed: true });
+  assert.deepEqual(s.all('SELECT * FROM group_blocks'), []);
+});

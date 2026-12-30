@@ -105,3 +105,20 @@ test('a public group made before totals were kept gets its row', () => {
   migrate(before, MIGRATIONS);
   assert.deepEqual(before.prepare('SELECT group_id, fresh, published_units FROM group_figures').all().map((r) => ({ ...r })), [{ group_id: 'g-1', fresh: 0, published_units: null }]);
 });
+
+test('whoever is blocked can’t be put back into that group, as the database itself sees to', () => {
+  const db = group();
+  group('g-2', 'PUBLIC', db);
+  const block = (group_id, account_id) => insert(db, 'group_blocks', { group_id, account_id, ref: REF(5) });
+  block('g-1', 'acct-2');
+  assert.throws(() => member(db), /GROUP_BLOCKED/);
+  member(db, { group_id: 'g-2', ref: REF(8) }); // another group
+  insert(db, 'accounts', { id: 'acct-3', zone: 'UTC', created_at: 0, display_name: 'Third' });
+  member(db, { account_id: 'acct-3', ref: REF(7) }); // another account
+  block('g-2', 'acct-1');
+  block('g-2', 'acct-3');
+  db.exec("UPDATE accounts SET state = 'DELETING', deletion_reason = 'USER', deletion_month = '2027-02' WHERE id = 'acct-3'");
+  assert.equal(db.prepare('SELECT count(*) AS n FROM group_blocks').get().n, 2);
+  db.exec("UPDATE groups SET state = 'DELETING', deletion_month = '2027-01' WHERE id = 'g-2'");
+  assert.deepEqual(db.prepare('SELECT group_id FROM group_blocks').all().map((r) => r.group_id), ['g-1']);
+});

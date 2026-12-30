@@ -55,7 +55,7 @@ export function Group({ person, totals, id }) {
         <h2><Name>{group.name}</Name></h2>
         <About words={group.about} />
         {group.public && <p className="muted">Public group</p>}
-        {limited ? <><p>Run by <Owners names={group.members.filter((m) => m.owner).map((m) => m.name)} /></p><Published units={group.shown} /><p className="muted">You can add at most 10,000 a day to this group.</p></> : (
+        {limited ? <><p>Run by <Owners names={group.members.filter((m) => m.owner).map((m) => m.name)} /></p>{!group.closed && <><Published units={group.shown} /><p className="muted">You can add at most 10,000 a day to this group.</p></>}</> : (
           <>
             <p className="muted">Group total</p>
             <p className="big">{number(group.total)}</p>
@@ -65,7 +65,7 @@ export function Group({ person, totals, id }) {
       </section>
       {group.public && group.owner && <p className="note warn">You are an owner, so your display name is shown to everybody signed in.</p>}
       {group.public
-        ? <p className="note">Owners see each member’s display name and what they contribute to this group (number and date). Other members see only the owners’ names and their own contributions.{limited && ' If an owner makes you an owner, your name is shown to everybody signed in.'} <Draft /></p>
+        ? <p className="note">Owners see each member’s display name and what they contribute to this group (number and date). Other members see only the owners’ names and their own contributions.{limited && ' If an owner makes you an owner, your name is shown to everybody signed in. Everybody signed in sees the group’s total, rounded down to 100. You may have counted most of the first one.'} <Draft /></p>
         : <p className="note">Members see each other’s display names and contributions to this group (number and date). They don’t see lifetime totals or other groups. Nothing about one person is public. <Draft /></p>}
       {group.closed ? <p className="note">This group isn’t taking counts just now.</p> : <a className="button primary wide" href={`#count.${id}`}>Count for this group</a>}
       <section className="card">
@@ -95,7 +95,7 @@ export function Group({ person, totals, id }) {
       </div>
       {leaving && (
         <Ask title={<>Leave <Name>{group.name}</Name>?</>} yes="Leave" no="Stay" onYes={leave} onNo={() => setLeaving(false)}>
-          <p>What you counted stays in your own total and in the group’s, listed under “Former member”. {group.public ? 'You can join again from the list.' : 'To come back you need a new invitation.'}</p>
+          <p>What you counted stays in your own total and in the group’s, listed under “Former member”. {group.closed ? CLOSED_TO_ALL : group.public ? 'You can join again from the list.' : 'To come back you need a new invitation.'}</p>
         </Ask>
       )}
     </>
@@ -178,8 +178,9 @@ export function ManageGroup({ person, totals, id }) {
         </Ask>
       )}
       {asking?.about === 'remove' && (
-        <Ask key="remove" title={<>Remove {name}?</>} yes="Remove" no="Keep them in" onYes={() => change('remove', { member: member.ref }, <>{name} is not in the group any more. {group.closed ? CLOSED_TO_ALL : group.public ? 'They can join again from the list.' : 'All invitation links have ended.'}</>)} onNo={() => setAsking(null)}>
-          <p>What they counted stays in the group’s total, listed under “Former member”. {group.closed ? CLOSED_TO_ALL : group.public ? 'They can join again from the list.' : 'All invitation links end, so that they can’t come straight back. A new link would let them in again.'}</p>
+        <Ask key="remove" title={<>Remove {name}?</>} yes="Remove" no="Keep them in" onYes={() => change('remove', { member: member.ref }, <>{name} is not in the group any more. {group.closed ? CLOSED_TO_ALL : group.public ? 'They can join again from the list.' : 'All invitation links have ended.'}</>)} onNo={() => setAsking(null)}
+          more={group.public ? { 'Remove and block': () => change('remove', { member: member.ref, block: true }, <>{name} is removed and blocked. They can’t join this group again.</>) } : {}}>
+          <p>What they counted stays in the group’s total, listed under “Former member”. {group.closed && `${CLOSED_TO_ALL} `}{group.public ? group.closed ? 'Removed, they can join again only once it is open. Blocked, they can’t at all, and that can’t be undone.' : 'Removed, they can join again from the list. Blocked, they can’t, and that can’t be undone.' : !group.closed && 'All invitation links end, so that they can’t come straight back. A new link would let them in again.'}</p>
         </Ask>
       )}
     </>
