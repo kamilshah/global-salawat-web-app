@@ -161,7 +161,7 @@ test('Public groups on the screens', { skip: binary ? false : 'no Chrome or Chro
     }, { at: 'create' }),
 
     page('a member of a public group is shown its rounded total, and is told so where there is none yet', async (p, s) => {
-      await p.shows('No total yet. It appears once 5 people are in the group and it has reached 100.');
+      await p.shows('No total yet. It appears once 5 people have counted and it has reached 100.');
       s.sqlite.prepare('UPDATE group_figures SET published_units = 1200 WHERE group_id = ?').run(s.group);
       await p.again();
       await p.shows('1,200');

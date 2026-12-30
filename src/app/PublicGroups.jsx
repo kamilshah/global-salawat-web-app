@@ -14,7 +14,7 @@ export const Published = ({ units }) => (units ? (
     <p className="big">{number(units)}</p>
     <p className="muted">Self-reported. Rounded down to 100, and updated at most every 15 minutes.</p>
   </>
-) : <p className="muted">No total yet. It appears once 5 people are in the group and it has reached 100.</p>);
+) : <p className="muted">No total yet. It appears once 5 people have counted and it has reached 100.</p>);
 const BackToList = () => <p><a className="back" href="#find">Back to Public groups</a></p>;
 
 /** other: what to show while there is no list. */
