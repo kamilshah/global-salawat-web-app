@@ -31,7 +31,7 @@ const GROUPS = [
     ['only this computer', 'if (host !== HERE) throw', 'if (false) throw', ONLY_HERE],
     ['never production', "if (env.NODE_ENV === 'production') throw", 'if (false) throw', ONLY_HERE],
     ['a batch at the start', '  await batch();\n', '', 'a batch of the public total'],
-    ['a batch that can’t run', ".catch(() => { log({ event: 'public-total', outcome: 'STOPPED' }); return 'STOPPED'; })", '', 'a batch of the public total'],
+    ['a batch that can’t run', ".catch(stopped('public-total'))", '', 'a batch of the public total'],
     ['the Host header', 'asked !== own || ', '', OTHERS],
     ['the Origin header', ' || (origin !== undefined && origin !== `http://${own}`)', '', OTHERS],
   ]],
@@ -279,7 +279,7 @@ const GROUPS = [
     ['group-count', 'src/app/useGroups.mjs', [['what was known stays known', '{ data: old.data, ...next }', 'next', 'a group that can’t be known']]],
     ['group-count', 'src/app/Held.jsx', [
       ['why the limit refused it', "if (reason === 'GROUP_DAILY_LIMIT') return", 'if (false) return', 'a count over the daily limit'],
-    ['why it was refused', "if (reason === 'GROUP_MEMBERSHIP_INVALID') return", 'if (false) return', 'a count refused for the group'],
+      ['why it was refused', "if (reason === 'GROUP_MEMBERSHIP_INVALID') return", 'if (false) return', 'a count refused for the group'],
       ['where it goes', "item.reason?.startsWith('GROUP_') ? 'my own total' : 'today'", "'today'", 'a count refused for the group'],
       ['no longer for the group', 'const alone = groupId ?', 'const alone = false ?', 'a count for a group that waited'],
     ]],
@@ -423,9 +423,14 @@ const PUB_LIST = 'the list of a member';
 const PUB_OWNER = 'who is made an owner';
 const PUB_MANAGE = 'an owner of a public group';
 const PUB_BUTTON = 'an owner gets to Manage group';
+const PUB_TOLD = 'before a public group is made, its owner';
+const PUB_FIGURE = 'a member of a public group is shown';
+const PUB_FIGURES = 'the total is shown in the list';
 GROUPS.push(
   ['public-groups', 'src/app/api.mjs', [['no total for who may not be told', '|| (g.public === true && g.owner !== true && g.total_units === undefined)', '', PUB_LIST]]],
   ['public-groups', 'src/app/Groups.jsx', [
+    ['what a first total can show', ' One of them may have counted most of the first total, and your name is beside it.', '', PUB_TOLD],
+    ['the total in one’s own list', '(g.total ?? g.shown) !== undefined ?', 'g.total !== undefined ?', PUB_FIGURES],
     ['the kind is sent', '...(open && { public: true })', '', PUB_MADE],
     ['another kind than chosen is told', "otherKind: (answer.public === true) !== open", 'otherKind: false', PUB_RETRY],
     ['asked again for another kind', 'const agreed = agreedTo === open;', 'const agreed = agreedTo !== null;', PUB_RETRY],
@@ -433,10 +438,15 @@ GROUPS.push(
   ]],
   ['public-groups', 'src/app/About.jsx', [['who sees the words', "{open ? 'Everybody signed in sees it, also before joining.'", "{false ? ''", PUB_MADE]]],
   ['public-groups', 'src/app/PublicGroups.jsx', [
+    ['the total is shown', 'export const Published = ({ units }) => (units ? (', 'export const Published = ({ units }) => (false ? (', PUB_FIGURE],
+    ['said how old it can be', 'Rounded down to 100, and updated at most every 15 minutes.', '', PUB_FIGURE],
+    ['in the list of public groups', '{g.shown && <>', '{false && <>', PUB_FIGURES],
+    ['before joining', '      <Published units={group.shown} />\n', '', PUB_FIGURES],
     ['the tick', 'if (!agreed) {', 'if (false) {', PUB_JOIN],
     ['said before joining that an owner’s name is public', 'If an owner later makes you an owner, your name is shown to everybody signed in. ', '', PUB_JOIN],
   ]],
   ['public-groups', 'src/app/Group.jsx', [
+    ['a member is told the limit', '<p className="muted">You can add at most 10,000 a day to this group.</p>', '', PUB_MEMBER],
     ['no total for a member', 'const limited = group.public && !group.owner;', 'const limited = false;', PUB_MEMBER],
     ['the new owner is told', '{group.public && group.owner && <p', '{false && <p', PUB_OWNER],
     ['how to come back', "{group.public ? 'You can join again from the list.' : 'To come back you need a new invitation.'}", 'To come back you need a new invitation.', PUB_MEMBER],

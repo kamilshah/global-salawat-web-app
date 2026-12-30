@@ -1,7 +1,8 @@
 // What the database itself guarantees about public groups (#151). Synthetic data only.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { insert, open } from './lib/database.mjs';
+import { migrate } from '../../src/db/migrate.mjs';
+import { MIGRATIONS, insert, open } from './lib/database.mjs';
 
 const REF = (n) => String(n).repeat(32);
 function group(id = 'g-1', visibility = 'PUBLIC', db = open()) {
@@ -64,4 +65,43 @@ test('who is not an owner adds at most 10,000 a day to a public group, as the da
   group('g-3', 'PRIVATE', db);
   member(db, { group_id: 'g-3', ref: REF(7) });
   count(20_000, { group_id: 'g-3' });
+});
+
+test('who has stored a count is counted once toward the next total, as the database itself sees to', () => {
+  const db = group();
+  member(db);
+  const figures = () => db.prepare('SELECT group_id, fresh FROM group_figures ORDER BY group_id').all().map((r) => ({ ...r }));
+  const takes = () => db.prepare('SELECT account_id FROM group_takes ORDER BY account_id').all().map((r) => r.account_id);
+  let n = 0;
+  const count = (more = {}) => insert(db, 'ledger', { public_id: crypto.randomUUID(), account_id: 'acct-2', op_id: `op-${n += 1}`, salawat_type_id: 1, kind: 'ADD', units: 5, source: 'TAP', group_id: 'g-1', accepted_at: 1, effective_at: 1,
+    occurred_local_date: '2027-01-05', attributed_local_date: '2027-01-05', attributed_month: '2027-01', late_attribution: 0, ...more }).lastInsertRowid;
+  const first = count();
+  count();
+  count({ account_id: 'acct-1' });
+  assert.deepEqual(figures(), [{ group_id: 'g-1', fresh: 2 }]);
+  db.exec('UPDATE group_figures SET period = 2, fresh = 0');
+  count({ kind: 'CORRECTION', units: -1, corrected_submission_id: Number(first) });
+  assert.deepEqual(figures(), [{ group_id: 'g-1', fresh: 0 }]);
+  count();
+  count();
+  assert.deepEqual(figures(), [{ group_id: 'g-1', fresh: 1 }]);
+  for (const bad of ['period = 0', 'fresh = -1', 'published_units = -1']) assert.throws(() => db.exec(`UPDATE group_figures SET ${bad}`), /CHECK/, bad);
+  group('g-2', 'PRIVATE', db);
+  member(db, { group_id: 'g-2', ref: REF(7) });
+  count({ group_id: 'g-2' });
+  assert.deepEqual(figures().map((f) => f.group_id), ['g-1']);
+  group('g-3', 'PUBLIC', db);
+  member(db, { group_id: 'g-3', ref: REF(6) });
+  count({ group_id: 'g-3' });
+  db.exec("UPDATE accounts SET state = 'DELETING', deletion_reason = 'USER', deletion_month = '2027-02' WHERE id = 'acct-2'");
+  assert.deepEqual(takes(), ['acct-1']);
+  db.exec("UPDATE groups SET state = 'DELETING', deletion_month = '2027-01' WHERE id = 'g-1'");
+  assert.deepEqual([takes(), figures().map((f) => f.group_id)], [[], ['g-3']]);
+});
+
+test('a public group made before totals were kept gets its row', () => {
+  const before = open(MIGRATIONS.slice(0, 13));
+  group('g-1', 'PUBLIC', before);
+  migrate(before, MIGRATIONS);
+  assert.deepEqual(before.prepare('SELECT group_id, fresh, published_units FROM group_figures').all().map((r) => ({ ...r })), [{ group_id: 'g-1', fresh: 0, published_units: null }]);
 });

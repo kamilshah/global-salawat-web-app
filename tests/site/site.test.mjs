@@ -200,9 +200,11 @@ test('restored from before a deletion and closed, the timer deletes the person a
 
   const back = start({ stores: [new DatabaseSync(path), s.journal], open: false });
   assert.equal(all(back.sqlite, 'accounts').length, 2);
+  back.sqlite.exec("INSERT INTO group_figures (group_id, published_units, slot) VALUES ('made-up', 300, 0)"); // as the copy had it
   await back.tick();
   await back.tick();
   assert.deepEqual(back.logs.map((l) => l.outcome), ['DONE', 'DONE']);
+  assert.deepEqual(all(back.sqlite, 'group_figures').map((r) => r.published_units), [0]);
   assert.deepEqual([all(back.sqlite, 'accounts').length, all(back.sqlite, 'ledger').map((r) => r.units)], [1, [8]]);
   back.given.open = true;
   back.clock.now += 15 * MINUTE;
@@ -236,7 +238,7 @@ test('the timer cleans up, goes on with a deletion that stopped, and runs a batc
 test('one part of the timer that fails does not stop the others, and no line holds more than fixed names', async () => {
   const s = start({ wrap: (db) => ({ ...db, batch: async (list) => { if (list[0][0].includes('sessions')) throw new Error('private words'); return db.batch(list); } }) });
   await s.tick();
-  assert.deepEqual(s.logs.map((l) => [l.event, l.outcome]), [['clean-up', 'STOPPED'], ['public-total', 'NOT_YET']]);
+  assert.deepEqual(s.logs.map((l) => [l.event, l.outcome]), [['clean-up', 'STOPPED'], ['group-totals', 'DONE'], ['public-total', 'NOT_YET']]);
   const t = start();
   const b = await inside(t);
   const account = await b.signIn();

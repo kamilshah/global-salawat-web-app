@@ -1,7 +1,8 @@
 // The private test site (#129): the whole app behind one code, with made-up people only. Never the public app: everybody who has the
 // code can sign in as any of its people.
 import { createDeletion } from '../deletion/steps.mjs';
-import { ABOUT, BATCH_SETTINGS, COUNT_SETTINGS, DELETE_CHUNK_ROWS, GROUP_SETTINGS, SIGN_IN_SETTINGS, SITE_PUB_INTERVAL, TOTAL_SETTINGS } from '../local/test-values.mjs';
+import { createGroupFigures } from '../groups/figures.mjs';
+import { ABOUT, BATCH_SETTINGS, COUNT_SETTINGS, DELETE_CHUNK_ROWS, GROUP_FIGURE_SETTINGS, GROUP_SETTINGS, SIGN_IN_SETTINGS, SITE_PUB_INTERVAL, TOTAL_SETTINGS } from '../local/test-values.mjs';
 import { HEADERS } from '../page-policy.mjs';
 import { createRoutes } from '../routes.mjs';
 import { createOpenId } from '../signin/openid.mjs';
@@ -25,6 +26,7 @@ const askForCode = (status, why = '') => html(status, `<h1>Global Salawat test s
  */
 export function createSite({ db, journal, files, code, open, groupKinds, limits = NO_LIMITS, log, clock = Date.now }) {
   const gate = createGate({ code, clock });
+  const figures = createGroupFigures({ db, clock, log, settings: { ...GROUP_FIGURE_SETTINGS, PUB_INTERVAL: SITE_PUB_INTERVAL } });
   const deletion = createDeletion({ db, journal, clock, log, rows: DELETE_CHUNK_ROWS });
   const refuse = (name) => respond('site', log, async () => { throw new SubmissionError(name); });
   const wantsPage = (request) => request.method === 'GET' && (request.headers.get('accept') ?? '').includes('text/html');
@@ -72,9 +74,10 @@ export function createSite({ db, journal, files, code, open, groupKinds, limits 
     async tick() {
       const step = (event, work) => work().catch(() => log({ event, outcome: 'STOPPED' }));
       // After a restore: the journal knows who was deleted since. Nothing else may run before that has ended.
-      if (!open) return step('delete-again', async () => { await deletion.deleteAgain(); log({ event: 'delete-again', outcome: 'DONE' }); });
+      if (!open) return step('delete-again', async () => { await deletion.deleteAgain(); await figures.clear(); log({ event: 'delete-again', outcome: 'DONE' }); });
       await step('clean-up', createRoutes({ ...services, deletion, origin: '', google: null }).clean);
       await deletion.goOnAll();
+      await step('group-totals', () => figures.run());
       return step('public-total', () => createPublicTotal({ db, clock, log, settings: { ...BATCH_SETTINGS, PUB_INTERVAL: SITE_PUB_INTERVAL } }).run());
     },
   };
