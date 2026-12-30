@@ -275,6 +275,7 @@ test('Groups: the list, making one and joining', { skip: binary ? false : 'no Ch
       await p.again();
       await until(async () => !(await p.text()).includes('Sign in again'), 'signed in again');
       await p.evaluate("location.hash = '#create'");
+      await p.shows('Who can join'); // the screen has read what is switched on, while still signed in
       s.sqlite.exec('DELETE FROM sessions WHERE account_id = \'' + PERSON.id + '\'');
       await p.write('Group name', 'Morning Kite');
       await p.click('checkbox', /what members see/);

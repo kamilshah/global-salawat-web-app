@@ -20,8 +20,10 @@ function useChoice(person, totals, device, first) {
   const refused = device.view?.items.filter((i) => i.reason === 'GROUP_MEMBERSHIP_INVALID').length ?? 0;
   useEffect(() => { if (refused) refresh(); }, [refused, refresh]); // or the next one would be refused too
   const [chosen, choose] = useState(first || null);
-  const group = groups.data?.find((g) => g.id === chosen);
-  return { ...groups, chosen, choose, group, id: chosen === null ? null : group?.id };
+  const data = groups.data?.filter((g) => !g.closed); // nothing new is counted into one of a kind that is switched off (#159)
+  const group = data?.find((g) => g.id === chosen);
+  const closed = Boolean(groups.data?.some((g) => g.id === chosen && g.closed));
+  return { ...groups, data, closed, chosen, choose, group, id: chosen === null ? null : group?.id };
 }
 
 /**
@@ -42,8 +44,8 @@ function GroupChoice({ choice: { state, data, chosen, choose, id } }) {
   );
 }
 
-function GroupTrouble({ choice: { state, data, readAgain, chosen, id } }) {
-  if (id === undefined && data) return <Problem>You’re not in the group you chose any more. Please choose again.</Problem>;
+function GroupTrouble({ choice: { state, data, closed, readAgain, chosen, id } }) {
+  if (id === undefined && data) return <Problem>{closed ? 'The group you chose isn’t taking counts just now.' : 'You’re not in the group you chose any more.'} Please choose again.</Problem>;
   if (data || state !== 'failed') return null;
   if (chosen === null) return <p className="muted">Your groups can’t be loaded just now, so what you submit is for your own total only.</p>;
   return <><Problem>Your groups can’t be loaded, so nothing can be submitted for this one yet. Your count is kept.</Problem><Button onClick={() => { focusHeading(); readAgain(); }}>Load them again</Button></>;

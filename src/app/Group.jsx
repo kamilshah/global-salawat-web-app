@@ -8,6 +8,7 @@ import { Owners, Published } from './PublicGroups.jsx';
 import { useFresh } from './useGroups.mjs';
 
 const AGAIN = 'The app couldn’t be reached. Please try again.';
+const CLOSED_TO_ALL = 'Nobody can join this group just now.';
 const NOT_OWNER = 'You are not an owner any more, so nothing was changed.';
 /** A word of the app itself, which must not look like a name. */
 const Tag = ({ children }) => <> <span className="tag">{children}</span></>;
@@ -66,7 +67,7 @@ export function Group({ person, totals, id }) {
       {group.public
         ? <p className="note">Owners see each member’s display name and what they contribute to this group (number and date). Other members see only the owners’ names and their own contributions.{limited && ' If an owner makes you an owner, your name is shown to everybody signed in.'} <Draft /></p>
         : <p className="note">Members see each other’s display names and contributions to this group (number and date). They don’t see lifetime totals or other groups. Nothing about one person is public. <Draft /></p>}
-      <a className="button primary wide" href={`#count.${id}`}>Count for this group</a>
+      {group.closed ? <p className="note">This group isn’t taking counts just now.</p> : <a className="button primary wide" href={`#count.${id}`}>Count for this group</a>}
       <section className="card">
         <h2>{limited ? 'Your contributions this month' : 'This month’s contributions'}</h2>
         <p className="muted">{monthName(`${group.month}-01`)}, newest first</p>
@@ -136,11 +137,17 @@ export function ManageGroup({ person, totals, id }) {
       {told.problem && <Problem>{told.problem}</Problem>}
       <div role="status">{told.note && <p className="note">{told.note}</p>}</div>
       {group.public && !group.owner && <p>Only owners can manage a public group.</p>}
-      {group.public ? <p>Anyone signed in can join from the list of public groups.</p>
+      {group.closed ? (
+        <>
+          <p>Nobody can join this group just now.</p>
+          {!group.public && group.owner && <div className="row"><Button once onClick={() => setAsking({ about: 'links' })}>Withdraw all links</Button></div>}
+        </>
+      )
+        : group.public ? <p>Anyone signed in can join from the list of public groups.</p>
         : group.mayInvite ? <Invite person={person} id={id} link={link} onLink={setLink} refresh={refresh} onWithdraw={group.owner ? () => setAsking({ about: 'links' }) : null} /> : <p>Only owners, and members they allow, can invite.</p>}
       {group.owner && (
         <>
-          <EditAbout person={person} id={id} about={group.about} open={group.public} refresh={refresh} onRefused={() => setTold({ problem: NOT_OWNER })} />
+          {!group.closed && <EditAbout person={person} id={id} about={group.about} open={group.public} refresh={refresh} onRefused={() => setTold({ problem: NOT_OWNER })} />}
           <section className="card">
             <h2>Members</h2>
             <ul className="list">
@@ -154,7 +161,7 @@ export function ManageGroup({ person, totals, id }) {
         </>
       )}
       {asking?.about === 'links' && (
-        <Ask title="Withdraw all links?" yes="Withdraw them" no="Keep them" onYes={() => change('withdraw', {}, 'No link works any more. You can make a new one.')} onNo={() => setAsking(null)}>
+        <Ask title="Withdraw all links?" yes="Withdraw them" no="Keep them" onYes={() => change('withdraw', {}, group.closed ? 'No link works any more.' : 'No link works any more. You can make a new one.')} onNo={() => setAsking(null)}>
           <p>Nobody can join with the links that were given out, by you or anybody else. Members stay in the group.</p>
         </Ask>
       )}
@@ -162,7 +169,7 @@ export function ManageGroup({ person, totals, id }) {
         <Ask key="member" title={name} no="Cancel" onNo={() => setAsking(null)}
           {...(member.owner ? { yes: 'Stop them being an owner', onYes: set(false, false, group.public ? 'is not an owner any more.' : 'is not an owner and can’t invite any more.') } : { yes: 'Make an owner', onYes: set(true, null, 'is an owner now.') })}
           more={{
-            ...(!group.public && !member.owner && (member.mayInvite ? { 'Stop them inviting': set(null, false, (m) => (m?.owner ? 'is an owner now, so they can still invite.' : 'can’t invite any more.')) } : { 'Let them invite': set(null, true, 'can invite now.') })),
+            ...(!group.public && !member.owner && (member.mayInvite ? { 'Stop them inviting': set(null, false, (m) => (m?.owner ? 'is an owner now, so they can still invite.' : 'can’t invite any more.')) } : !group.closed && { 'Let them invite': set(null, true, 'can invite now.') })),
             'Remove from the group': () => setAsking({ about: 'remove', member }),
           }}>
           <p>An owner can do all that you can: also remove you, stop you being an owner, and delete the group.</p>
@@ -171,8 +178,8 @@ export function ManageGroup({ person, totals, id }) {
         </Ask>
       )}
       {asking?.about === 'remove' && (
-        <Ask key="remove" title={<>Remove {name}?</>} yes="Remove" no="Keep them in" onYes={() => change('remove', { member: member.ref }, <>{name} is not in the group any more. {group.public ? 'They can join again from the list.' : 'All invitation links have ended.'}</>)} onNo={() => setAsking(null)}>
-          <p>What they counted stays in the group’s total, listed under “Former member”. {group.public ? 'They can join again from the list.' : 'All invitation links end, so that they can’t come straight back. A new link would let them in again.'}</p>
+        <Ask key="remove" title={<>Remove {name}?</>} yes="Remove" no="Keep them in" onYes={() => change('remove', { member: member.ref }, <>{name} is not in the group any more. {group.closed ? CLOSED_TO_ALL : group.public ? 'They can join again from the list.' : 'All invitation links have ended.'}</>)} onNo={() => setAsking(null)}>
+          <p>What they counted stays in the group’s total, listed under “Former member”. {group.closed ? CLOSED_TO_ALL : group.public ? 'They can join again from the list.' : 'All invitation links end, so that they can’t come straight back. A new link would let them in again.'}</p>
         </Ask>
       )}
     </>

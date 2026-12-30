@@ -15,12 +15,16 @@ async function within(limiter, key) {
   }
 }
 
+/** The switches for groups (#159): a kind is open only if its setting is exactly "on". */
+export const groupKindsOf = (env) => ({ private: env.PRIVATE_GROUPS === 'on', public: env.PUBLIC_GROUPS === 'on' });
+
 const site = (env) => createSite({
   db: d1Database(env.DB),
   journal: d1Database(env.JOURNAL),
   files: (request) => env.ASSETS.fetch(request),
   code: env.SITE_CODE,
   open: env.OPEN === 'yes',
+  groupKinds: groupKindsOf(env),
   limits: {
     account: (id) => within(env.ACCOUNT_LIMIT, id),
     // The address is used here for this moment, and is neither stored nor logged by the app.

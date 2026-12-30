@@ -18,8 +18,8 @@
     { "name": "SIGN_IN_LIMIT", "namespace_id": "1292", "simple": { "limit": 30, "period": 60 } }
   ],
   "triggers": { "crons": ["*/15 * * * *"] },
-  // "yes" and nothing else opens the site.
-  "vars": { "OPEN": "yes" },
+  // "yes" and nothing else opens the site. A kind of group is open only where its setting is "on" (#159); made-up data only here.
+  "vars": { "OPEN": "yes", "PRIVATE_GROUPS": "on", "PUBLIC_GROUPS": "on" },
   // The app's own lines only. The line that Cloudflare writes for each request holds its address, and so a sign-in code.
   "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false }, "traces": { "enabled": false } },
   "send_metrics": false
