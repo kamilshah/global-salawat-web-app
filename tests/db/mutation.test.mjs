@@ -251,7 +251,21 @@ const PUBLIC = [
   ...['group_invitations_private', 'group_invitations_stay_private', 'group_members_public', 'group_members_stay_public'].map((name) => [`CREATE TRIGGER ${name} `, null, 'a public group takes no link']),
 ];
 
-const [tables, triggers, opaque, corrections, , , , , groups, deleteGroup, about, publicGroups] = MIGRATIONS.map((m) => m.sql);
+// Of 0013: the daily limit of a public group.
+const LIMITED = 'who is not an owner adds at most';
+const DAILY = [
+  ["WHEN NEW.kind = 'ADD' AND", 'WHEN', LIMITED],
+  [" AND g.visibility = 'PUBLIC'", '', LIMITED],
+  [' AND m.account_id = NEW.account_id', '', LIMITED],
+  [" AND m.role <> 'OWNER'", '', LIMITED],
+  ['WHERE group_id = NEW.group_id AND', 'WHERE', LIMITED],
+  [' AND attributed_local_date = NEW.attributed_local_date', '', LIMITED],
+  [' AND account_id = NEW.account_id) > 10000', ') > 10000', LIMITED],
+  ['> 10000', '> 10001', LIMITED],
+  ['> 10000', '>= 10000', LIMITED],
+];
+
+const [tables, triggers, opaque, corrections, , , , , groups, deleteGroup, about, publicGroups, dailyLimit] = MIGRATIONS.map((m) => m.sql);
 const mutants = [
   ...CONSTRAINTS.map(([table, text, expected]) => [`${table}: ${text.trim()}`, './schema.test.mjs', 0, expected,
     () => change(tables, `CREATE TABLE ${table} (`, ' STRICT;', (sql) => cut(sql, text))]),
@@ -273,6 +287,8 @@ const mutants = [
     () => cut(about, text, replacement)]),
   ...PUBLIC.map(([text, replacement, expected]) => [`public groups ${text}`, './public.test.mjs', 11, expected,
     () => (replacement === null ? change(publicGroups, text.trim(), '\nEND;', () => '') : cut(publicGroups, text, replacement))]),
+  ...DAILY.map(([text, replacement, expected]) => [`daily limit ${text}`, './public.test.mjs', 12, expected,
+    () => cut(dailyLimit, text, replacement)]),
 ];
 
 test('each protection has a test that fails without it', { concurrency: 4 }, async (t) => {

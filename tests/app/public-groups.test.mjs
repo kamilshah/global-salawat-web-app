@@ -86,6 +86,7 @@ test('Public groups on the screens', { skip: binary ? false : 'no Chrome or Chro
       await p.click('link', /Open Harbour/);
       await p.shows('Owners see your display name and what you contribute');
       await p.shows('If an owner later makes you an owner, your name is shown to everybody signed in.');
+      await p.shows('You can add at most 10,000 a day to a public group, unless you are one of its owners.');
       await p.click('button', 'Join group');
       await p.shows('Tick the box if you want to join.');
       await p.click('checkbox', /who sees what/);

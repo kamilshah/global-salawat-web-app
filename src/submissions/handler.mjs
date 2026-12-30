@@ -33,7 +33,7 @@ export function createSubmissionHandler({ db, clock, principal, settings, log, i
       await save(db, { accountId, op, now, config, publicId },
         [INSERT_LEDGER, publicId, accountId, op.opId, units, source, groupId, now, when.effectiveAt, when.occurredLocalDate, when.attributedLocalDate, when.attributedMonth, Number(when.lateAttribution)]);
     } catch (error) {
-      const [refused] = /LEDGER_LIVE_DUPLICATE|GROUP_MEMBERSHIP_INVALID/.exec(error.message) ?? [];
+      const [refused] = /LEDGER_LIVE_DUPLICATE|GROUP_MEMBERSHIP_INVALID|GROUP_DAILY_LIMIT/.exec(error.message) ?? [];
       if (!refused) throw error;
       // Another request can have saved this op first. It was refused against `now`, so it is looked up at the same time.
       const winner = replay(await findKey(db, accountId, op.opId), op.payloadHash, now);

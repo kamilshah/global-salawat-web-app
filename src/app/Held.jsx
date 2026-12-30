@@ -19,6 +19,7 @@ function words({ state, reason, units, localDate, groupId }, month) {
   if (state === 'unknown' && localDate.slice(0, 7) === month) return [`${from} may already be counted.`, 'Look in History before you enter it again.'];
   if (state === 'unknown') return [`${from} may already be counted.`, `${month ? 'This month’s list can’t show it. ' : ''}Please don’t enter it again unless you are sure it is missing.`];
   if (reason === 'GROUP_MEMBERSHIP_INVALID') return [`${from} not counted.`, 'You’re not in that group any more, or it has gone.'];
+  if (reason === 'GROUP_DAILY_LIMIT') return [`${from} not counted.`, 'It would go over the daily limit of 10,000 for that public group.'];
   if (reason === 'OP_INVALID_TIME') return [`${from} not counted.`, `Check the date and time of your device.${alone}`];
   return [`${from} not counted.`, 'It couldn’t be saved and won’t be tried again.'];
 }
@@ -44,7 +45,7 @@ export function Held({ device, today }) {
               <p><strong>{what}</strong> {why}</p>
               {item.canRemove && (
                 <div className="row">
-                  {item.canAddAgain && <Button once onClick={() => done((c) => c.addAgain(item.opId))}>Add {number(item.units)} to {item.reason === 'GROUP_MEMBERSHIP_INVALID' ? 'my own total' : 'today'}</Button>}
+                  {item.canAddAgain && <Button once onClick={() => done((c) => c.addAgain(item.opId))}>Add {number(item.units)} to {item.reason?.startsWith('GROUP_') ? 'my own total' : 'today'}</Button>}
                   <Button once onClick={() => setRemoving(item)}>Remove {number(item.units)}</Button>
                 </div>
               )}
