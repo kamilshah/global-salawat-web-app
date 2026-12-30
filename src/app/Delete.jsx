@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { UNREADABLE, inWords } from './Account.jsx';
-import { readGroups } from './api.mjs';
-import { Button, focusHeading } from './controls.jsx';
+import { changeGroup, readGroups } from './api.mjs';
+import { Ask, Button, focusHeading } from './controls.jsx';
 import { Name } from './Groups.jsx';
 import { useFresh } from './useGroups.mjs';
 
@@ -14,6 +14,18 @@ export function DeleteAccount({ person, totals, device, corrections, onDelete })
   const held = device.notSaved || corrections.notSaved ? [UNREADABLE] : device.view && corrections.items ? inWords(device.view, corrections.items) : [];
   const groups = useFresh(useCallback(() => readGroups(person.account), [person.account]), totals.read);
   const owned = groups.data?.filter((g) => g.onlyOwner) ?? []; // not known: the server refuses it too
+  const [asking, setAsking] = useState(null); // the group that is asked about
+  const [kept, setKept] = useState(''); // why a group is still there
+  /** A group goes first, as the account can't while it would leave one without an owner. */
+  const deleteGroup = async (group) => {
+    setKept('');
+    const answer = await changeGroup(person.account, 'delete', { group: group.id, agreed: true }).catch(() => null);
+    setAsking(null);
+    if (!answer?.done) setKept('The group has not been deleted, as far as the app can tell. Please try again.');
+    totals.read(); // it tells whether the person is signed out
+    groups.readAgain();
+    focusHeading();
+  };
   const go = async () => {
     if (!sure) return setWrong('Tick the box if you want to delete your account.');
     setBusy(true);
@@ -32,9 +44,15 @@ export function DeleteAccount({ person, totals, device, corrections, onDelete })
       {owned.length > 0 && (
         <div className="note warn">
           <strong>You are the only owner of {owned.length > 1 ? 'these groups' : 'a group'}:</strong>
-          <ul>{owned.map((g) => <li key={g.id}><a href={`#manage.${g.id}`}><Name>{g.name}</Name></a></li>)}</ul>
+          <ul>{owned.map((g) => <li key={g.id}><a href={`#manage.${g.id}`}><Name>{g.name}</Name></a> <Button className="danger" once onClick={() => setAsking(g)}>Delete the group <Name>{g.name}</Name></Button></li>)}</ul>
           <p>Before you can delete your account, make another member an owner, or delete the group.</p>
+          {kept && <p className="error" role="alert">{kept}</p>}
         </div>
+      )}
+      {asking && (
+        <Ask key={asking.id} title={<>Delete <Name>{asking.name}</Name>?</>} yes="Delete group" no="Keep it" onYes={() => deleteGroup(asking)} onNo={() => setAsking(null)}>
+          <p>The group, its total and its list go for everybody. Members keep their own totals, and the shared total doesn’t change. This can’t be undone.</p>
+        </Ask>
       )}
       <label className="check"><input type="checkbox" checked={sure} onChange={(event) => setSure(event.target.checked)} {...(wrong && !sure && { 'aria-invalid': true, 'aria-describedby': 'delete-wrong' })} /><span>I understand that this can’t be undone.</span></label>
       {wrong && <p id="delete-wrong" className="error" role="alert">{wrong}</p>}
