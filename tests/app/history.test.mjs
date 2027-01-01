@@ -310,9 +310,12 @@ test('History', { skip: binary ? false : 'no Chrome or Chromium on this machine 
       await p.click('link', 'See why');
       await p.shows('3 not taken off an entry of 31 January 2027. That month can no longer be changed.');
       assert.doesNotMatch(await p.text(), /A correction was not saved/);
+      await p.evaluate("globalThis.flash = false; new MutationObserver(() => { if (document.querySelector('h1').textContent === 'Home' && document.body.textContent.includes('A correction was not saved')) globalThis.flash = true; }).observe(document.body, { childList: true, subtree: true, characterData: true })");
       await p.click('link', 'Home');
       await p.shows('Your lifetime total');
       assert.doesNotMatch(await p.text(), /A correction was not saved/);
+      await p.find('heading', 'Home');
+      assert.equal(await p.evaluate('globalThis.flash'), false, 'FLASH');
     }),
 
     page('one correction takes off no more than the limit for one', async (p) => {

@@ -106,12 +106,13 @@ const GROUPS = [
       ['the day it was saved', "day === date ? '' : ", "true ? '' : ", 'an entry saved on a later day'],
     ]],
     ['history', 'src/app/Correct.jsx', [
+      ['what was read is gone before the next screen is drawn', 'useLayoutEffect(() => clear', 'useEffect(() => clear', 'a refusal is told on Home'],
       ['no more than the limit', 'Math.min(entry.units, most)', 'entry.units', 'one correction takes off no more'],
       ['no more than is left', 'typed <= limit', 'true', 'only a whole number from 1'],
       ['a double press does not confirm', 'className="primary" once', 'className="primary"', 'a double press or a held key makes one correction'],
       ['what was not started is said', 'if (Object.hasOwn(NOT_STARTED, outcome)) setError(NOT_STARTED[outcome]);', '', 'if the device can’t keep it'],
       ['the focus after it has gone', 'if (mine.contains(document.activeElement)) focusHeading();', '', LOST],
-      ['answers go with the screen', 'useEffect(() => clear, [clear]);', '', 'a correction is asked twice'],
+      ['answers go with the screen', 'useLayoutEffect(() => clear, [clear]);', '', 'a correction is asked twice'],
     ]],
     ['history', 'src/app/useCorrections.mjs', [
       ['totals are read after an answer', 'if (answers.length) onAnswer();', '', 'a correction is asked twice'],
@@ -428,6 +429,25 @@ GROUPS.push(
   ]],
 );
 
+// A person's own Khatam (#187).
+if (findBrowser()) GROUPS.push(
+  ['khatam', 'src/app/Khatam.jsx', [
+    ['only an ayah that the surah has', "if (!isPlace(next)) { setTold({ wrong: 'ayah' }); return; }", '', 'an ayah that the surah does not have'],
+    ['only a place is shown', 'isPlace(held?.place) ? held.place : null', 'held?.place ?? null', 'what the device holds that is no place'],
+    ['each account its own', 'store.update(account, (items)', "store.update('somebody-else', (items)", 'another account on the device'],
+    ['another tab is not written over', '(how) => keep(account, how)', '(how) => keep(account, () => how(khatam))', 'two tabs add to each other'],
+    ['a place marks nothing off', '({ ...now, place })', '({ place, done: [...now.done, ...partsUpTo(place)] })', 'saving a place marks nothing off'],
+    ['a part is not the whole', "count ? 'part' : ''", "count ? 'done' : ''", 'a surah over more than one juz'],
+    ['the chart shows which', "className={state === 'done' ? 'done' : undefined}", "className={i < count(juzs) ? 'done' : undefined}", 'a juz is marked off with the surahs in it'],
+    ['not marked is said', '{failed && <Problem>Not marked.', '{false && <Problem>Not marked.', 'a device that can’t save'],
+    ['not saved is said', "{ saved: true } : { failed: true }", '{ saved: true } : { saved: true }', 'a device that can’t save'],
+    ['a failed read is not an empty one', "() => setKhatam('failed')", '() => setKhatam(EMPTY)', 'a device that can’t save'],
+    ['starting again asks first', "setProblem(''); setAsking(true);", 'clear();', 'it is complete when all'],
+    ['nothing is sent', '(how) => keep(account, how)', "(how) => fetch('/v1/khatam', { method: 'POST' }).catch(() => {}) && keep(account, how)", 'nothing is sent'],
+  ]],
+  ['khatam', 'src/app/device.mjs', [['deleting the account clears it', ', khatamStore()]', ']', 'deleting the account here']]],
+);
+
 // Public groups on the screens (#151).
 const PUB_MADE = 'a public group is made';
 const PUB_RETRY = 'choosing private after a lost public try';
@@ -509,5 +529,5 @@ test('each protection of the app and the local server has a test that fails with
 
 test('the unchanged copy passes, so a failure above means the removal was noticed', async (t) => {
   assert.deepEqual(await failingTests(t, 'server', 'src/app/app.css', (source) => source), []);
-  if (findBrowser()) for (const file of ['home', 'count', 'history', 'access', 'signin', 'leaving', 'everybody', 'deleting', 'total', 'name', 'groups', 'about']) assert.deepEqual(await failingTests(t, file, 'src/app/app.css', (source) => source), []);
+  if (findBrowser()) for (const file of ['home', 'count', 'history', 'access', 'signin', 'leaving', 'everybody', 'deleting', 'total', 'name', 'groups', 'about', 'khatam']) assert.deepEqual(await failingTests(t, file, 'src/app/app.css', (source) => source), []);
 });

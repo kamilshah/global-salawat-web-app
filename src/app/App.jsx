@@ -15,6 +15,7 @@ import { Group, ManageGroup } from './Group.jsx';
 import { Agree, CreateGroup, Draft, Groups, JoinGroup, useAsk } from './Groups.jsx';
 import { FindGroups, PublicGroup } from './PublicGroups.jsx';
 import { dropInvitation, dropOldInvitation, invitationWaited } from './invitation.mjs';
+import { Khatam } from './Khatam.jsx';
 import { useCorrections } from './useCorrections.mjs';
 import { useCounter } from './useCounter.mjs';
 import { useScreen } from './useScreen.mjs';
@@ -26,6 +27,7 @@ const SCREENS = {
   groups: { title: 'Groups', Screen: Groups },
   history: { title: 'History', Screen: History },
   account: { title: 'Account', Screen: Account },
+  khatam: { title: 'My Khatam', Screen: Khatam, under: 'home' },
   create: { title: 'Create a group', Screen: CreateGroup, under: 'groups' },
   join: { title: 'Join a group', Screen: JoinGroup, under: 'groups' },
   find: { title: 'Public groups', Screen: FindGroups, under: 'groups' },

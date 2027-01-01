@@ -54,6 +54,11 @@ textarea{min-height:6rem;resize:vertical}
 input,select,textarea{font:inherit;width:100%;min-height:48px;padding:.6rem .75rem;border-radius:12px;border:1px solid var(--edge);background:var(--card);color:var(--ink)}
 label.check{display:flex;gap:.75rem;align-items:flex-start;font-weight:400;min-height:48px}
 label.check input{width:1.75rem;min-height:1.75rem;height:1.75rem;margin:0;flex:none;accent-color:var(--accent)}
+/* One box for each juz of a Khatam. In forced colours the filled ones keep their edge and colour. */
+.bar{display:grid;grid-template-columns:repeat(30,1fr);gap:2px;margin:.5rem 0}
+.bar span{height:1.5rem;border:1px solid var(--edge);border-radius:2px}
+.bar .done{background:var(--accent);border-color:var(--accent);forced-color-adjust:none}
+.ticks{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(9rem,100%),1fr));gap:0 1rem;margin-top:.75rem}
 .tag{display:inline-block;border:1px solid currentColor;border-radius:6px;padding:0 .35rem;font-size:.8rem}
 .placeholder{border:2px dashed var(--edge);border-radius:12px;padding:1rem;text-align:center;color:var(--muted);margin:.75rem 0}
 dialog{border:1px solid var(--edge);border-radius:16px;background:var(--card);color:var(--ink);width:min(30rem,94vw);max-height:88vh;padding:1.25rem min(1.25rem,6vw)}
