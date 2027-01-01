@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import mark from '../../design/prototype/salawat-mark.jpg';
 import { Account } from './Account.jsx';
-import { EndedError, agreeConsent, deleteAccount, onLocked, onUnagreed, readSession } from './api.mjs';
+import { EndedError, agreeConsent, deleteAccount, onLocked, onRefused, readSession } from './api.mjs';
 import { Count } from './Count.jsx';
 import { Button, Problem, focusHeading, takeAway } from './controls.jsx';
 import { DeleteAccount, Ended } from './Delete.jsx';
@@ -13,6 +13,7 @@ import { clearDevice, keepLast, lastAccount } from './device.mjs';
 import { NameForm } from './Name.jsx';
 import { Group, ManageGroup } from './Group.jsx';
 import { Agree, CreateGroup, Draft, Groups, JoinGroup, useAsk } from './Groups.jsx';
+import { Suspended } from './Notices.jsx';
 import { Operator } from './Operator.jsx';
 import { Report } from './Report.jsx';
 import { FindGroups, PublicGroup } from './PublicGroups.jsx';
@@ -98,7 +99,7 @@ export function App() {
   const change = (more) => setSession((now) => (now.state === 'ready' ? { ...now, person: { ...now.person, ...more } } : now));
   const onNamed = (name) => change({ name });
   const onAgreed = () => change({ consented: true });
-  useEffect(() => onUnagreed(() => change({ consented: false })), []);
+  useEffect(() => onRefused((code) => change(code === 'CONSENT_MISSING' ? { consented: false } : { suspended: true })), []);
 
   /** Gives why the account is still there, or nothing once another screen is shown. */
   const onDelete = async () => {
@@ -194,7 +195,8 @@ function SignedIn({ person, note, onSignOut, onDelete, onNamed, onAgreed, onEnde
         {signedOut && <Problem><strong>You are signed out here.</strong> What you count is kept on this device until you sign in again. <a href="/v1/sign-in">Sign in again</a></Problem>}
         {note && name === 'home' && <p className="note warn" role="status">{note}</p>}
         {name !== 'history' && corrections.answers.some((a) => a.outcome === 'refused') && <p className="note bad" role="alert"><strong>A correction was not saved.</strong> <a href="#history">See why</a></p>}
-        {person.consented === false && name !== 'delete' && <Consent person={person} totals={totals} onAgreed={() => { onAgreed(); sync(); }} />}
+        {person.suspended && <Suspended />}
+        {!person.suspended && person.consented === false && name !== 'delete' && <Consent person={person} totals={totals} onAgreed={() => { onAgreed(); sync(); }} />}
         <Screen key={date ?? why} date={date} id={why} person={person} totals={totals} device={device} corrections={corrections} onSignOut={onSignOut} onDelete={onDelete} onNamed={onNamed} />
       </main>
     </div>

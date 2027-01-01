@@ -216,7 +216,7 @@ const GROUPS = [
     ['consent', 'src/app/App.jsx', [
       ['asked of who never agreed', 'person.consented === false && name', 'false && name', 'somebody who signed up'],
       ['not above deleting', "&& name !== 'delete' && <Consent", '&& <Consent', 'the question does not stand'],
-      ['asked once something is refused for it', 'useEffect(() => onUnagreed(() => change({ consented: false })), []);', '', 'a page that was open already'],
+      ['asked once something is refused for it', "useEffect(() => onRefused((code) => change(code === 'CONSENT_MISSING' ? { consented: false } : { suspended: true })), []);", '', 'a page that was open already'],
       ['no agreeing without the tick', 'if (!agreed) return setTold({ wrong: AGREE_FIRST });', '', 'somebody who signed up'],
     ]],
     ['name', 'src/app/SignedOut.jsx', [['the app looks first', 'name: !cleanName(name) && NAME_WRONG', 'name: false', 'sign-up asks for']]],
@@ -502,6 +502,25 @@ if (findBrowser()) GROUPS.push(['operator', 'src/app/Operator.jsx', [
   ['that the group has gone', '<p>The group has been deleted.</p>', 'null', 'what was deleted'],
   ['nothing for who is not listed', "if (data.code === 'NOT_FOUND')", 'if (false)', 'whoever isn’t listed'],
 ]]);
+
+// What people are told of what an operator has done (#165 part 6).
+const DONE_TO = 'the Groups screen says what was done';
+const HIDES = 'a hidden group is listed';
+const WAITS = 'a suspended person is told';
+if (findBrowser()) GROUPS.push(['notices', 'src/app/Notices.jsx', [
+  ['that it is lifted', 'const over = n.liftedDay && lifted;', 'const over = false;', DONE_TO],
+  ['where to object', '<Contact person={person}>If you think this is wrong, write to</Contact>', '', DONE_TO],
+  ['a lost reason', '<p>The reason was not kept.</p>', 'null', 'a reason that was lost'],
+  ['why it is hidden', '{data && <Notices person={person} groups={data} only={id} />}', '', HIDES],
+  ['its only owner deletes it', "group.onlyOwner ? 'delete' : 'leave'", "'leave'", 'its only owner'],
+]], ['notices', 'src/app/Groups.jsx', [
+  ['no buttons that would be refused', '!none && !person.suspended && (', '!none && (', WAITS],
+]], ['notices', 'src/app/App.jsx', [
+  ['told on every screen', '{person.suspended && <Suspended />}', '', WAITS],
+  ['told once it is refused', ' : { suspended: true }', ' : {}', 'a page that was open already'],
+]], ['notices', 'src/app/Name.jsx', [['a held name', "kept instanceof HeldError ?", 'false ?', 'a name or words']]],
+['notices', 'src/app/About.jsx', [['held words', "answer?.code === 'MEASURE_IN_FORCE'", 'false', 'a name or words']]],
+['notices', 'src/app/Group.jsx', [['the way out of a hidden group', 'const other = hidden ?', 'const other = false ?', HIDES]]]);
 
 function failingTests(t, file, target, edit, only = {}, more = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'app-mutant-'));

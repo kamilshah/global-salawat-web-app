@@ -4,6 +4,7 @@ import { changeGroup, readGroup } from './api.mjs';
 import { Ask, Button, Problem, focusHeading, number, takeAway } from './controls.jsx';
 import { dateIn, dayName, monthName, timeIn } from './days.mjs';
 import { Draft, Name, useAsk, AGREE_ABOVE } from './Groups.jsx';
+import { HiddenGroup } from './Notices.jsx';
 import { Owners, Published } from './PublicGroups.jsx';
 import { useFresh } from './useGroups.mjs';
 
@@ -23,9 +24,10 @@ const SeeGroups = () => <a className="button primary" href="#groups">See your gr
 export function useGroup(person, id, totals, keep = false) {
   const read = useFresh(useCallback(() => readGroup(person.account, id ?? ''), [person.account, id]), totals.read);
   const again = () => { focusHeading(); read.readAgain(); };
-  const kept = keep && read.data;
+  const hidden = read.data?.hidden;
+  const kept = keep && !hidden && read.data;
   const stale = kept && read.state === 'failed' ? <div className="note warn" role="alert"><p>This group couldn’t be read again, so what is shown may be out of date. Nothing has been lost.</p><Button onClick={again}>Try again</Button></div> : null;
-  const other = kept ? null : read.state === 'loading' ? <p>Loading this group…</p>
+  const other = hidden ? <HiddenGroup person={person} totals={totals} id={id} /> : kept ? null : read.state === 'loading' ? <p>Loading this group…</p>
     : read.state === 'failed' ? <><p role="alert">This group can’t be loaded. Nothing has been lost.</p><Button onClick={again}>Try again</Button></>
       : !read.data ? <><p role="status">You’re not in this group, or it has gone.</p><SeeGroups /></> : null;
   return { group: read.data, other, stale, refresh: read.refresh };
