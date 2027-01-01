@@ -5,7 +5,7 @@ import { KINDS, isOfGroup } from './measures.mjs';
 import { hashToken, readCookie, setCookie } from '../signin/cookies.mjs';
 import { open, seal } from '../site/seal.mjs';
 import { respond, signedIn } from '../submissions/accept.mjs';
-import { SubmissionError } from '../submissions/errors.mjs';
+import { ERRORS, SubmissionError } from '../submissions/errors.mjs';
 import { readText } from '../submissions/request.mjs';
 
 const HOUR = 3_600_000;
@@ -27,18 +27,24 @@ const MEASURES = `SELECT s.id AS measure, s.kind, coalesce(g.name, a.display_nam
 /** The group of a report, and the person: of that group by their reference, or else whom the report is about. */
 const TARGET = `SELECT p.group_id, CASE WHEN ? = '' THEN p.reported_id ELSE (SELECT account_id FROM group_members WHERE group_id = p.group_id AND ref = ?) END AS account_id FROM reports p WHERE p.id = ?`;
 
+/** The groups that have no other owner than this account. */
+const OWNED = `SELECT g.id AS "group", g.name FROM groups g JOIN group_members m ON m.group_id = g.id WHERE m.account_id = ? AND m.role = 'OWNER' AND g.state = 'ACTIVE'
+  AND NOT EXISTS (SELECT 1 FROM group_members o WHERE o.group_id = g.id AND o.role = 'OWNER' AND o.account_id <> m.account_id) ORDER BY g.id`;
+const HIDDEN = "SELECT 1 FROM measures WHERE group_id = ? AND kind = 'GROUP_HIDDEN' AND lifted_day IS NULL";
+
 const need = (ok, code = 'VALIDATION_FAILED') => { if (!ok) throw new SubmissionError(code); };
 const withReason = (why) => { const reason = cleanReport(why); need(reason); return reason; };
 const utcDay = (ms) => new Date(ms).toISOString().slice(0, 10);
 
-/** measures: from createDeletion. db, clock, log, principal, changer: as for createGroups. operator: { accounts: the references that the app is told of them, code }, both secret. Gives { reads, changes, clean }. */
-export function createOperator({ db, measures, clock, log, principal, changer, operator = {} }) {
+/** deletion: from createDeletion. db, clock, log, principal, changer: as for createGroups. operator: { accounts: the references that the app is told of them, code }, both secret. Gives { reads, changes, clean }. */
+export function createOperator({ db, deletion, clock, log, principal, changer, operator = {} }) {
+  const { measures } = deletion ?? {};
   /** Whoever isn't listed is told that there is nothing here. */
   async function listed(who, request) {
     const { id } = await signedIn(db, who, request);
-    const [{ ref }] = await db.all('SELECT ref FROM accounts WHERE id = ?', id);
+    const [{ ref, suspended }] = await db.all("SELECT ref, EXISTS (SELECT 1 FROM measures WHERE account_id = accounts.id AND kind = 'ACCOUNT_SUSPENDED' AND lifted_day IS NULL) AS suspended FROM accounts WHERE id = ?", id);
     const works = typeof operator.code === 'string' && operator.code.length >= SHORTEST;
-    need(works && operator.accounts?.includes(ref), 'NOT_FOUND');
+    need(works && operator.accounts?.includes(ref) && !suspended, 'NOT_FOUND');
     return id;
   }
   /** A visit belongs to one sign-in, so that it ends with it. */
@@ -92,17 +98,45 @@ export function createOperator({ db, measures, clock, log, principal, changer, o
     return { status: 200, outcome: 'DEALT', body: {} };
   });
 
-  // Only about a group that was reported, and who is in it or was reported in it.
+  /** The person that a report and a reference stand for: who was reported, or who is in the reported group. */
+  const personOf = async (report, member) => (await db.all(TARGET, member, member, report))[0];
+  /** The reported group, or another one of which that person is the only owner, as it has to go before they can be suspended. */
+  async function groupOf({ report, member, group }) {
+    need(group || !member);
+    const found = await personOf(report, member);
+    const right = group ? found?.account_id && (await db.all(OWNED, found.account_id)).some((g) => g.group === group) : found?.group_id;
+    need(right, 'NOT_FOUND');
+    return group || found.group_id;
+  }
+
   const act = respond('operator-act', log, async (request) => {
-    await inside(changer, request);
-    const { report, kind, member, why } = await readBody(request, ['report', 'kind', 'member', 'why']);
+    const own = await inside(changer, request);
+    const { kind, why, ...about } = await readBody(request, ['report', 'kind', 'member', 'group', 'why']);
     const reason = withReason(why);
-    need(Object.hasOwn(KINDS, kind) && !(isOfGroup(kind) && member));
-    const [found] = await db.all(TARGET, member, member, report);
-    const target = isOfGroup(kind) ? found?.group_id : found?.account_id;
+    need(Object.hasOwn(KINDS, kind) && (isOfGroup(kind) || !about.group));
+    const target = isOfGroup(kind) ? await groupOf(about) : (await personOf(about.report, about.member))?.account_id;
     need(target, 'NOT_FOUND');
+    if (kind === 'ACCOUNT_SUSPENDED') {
+      need(target !== own);
+      const groups = await db.all(OWNED, target);
+      const { status, retryable, message } = ERRORS.GROUP_NEEDS_OWNER;
+      if (groups.length) return { status, outcome: 'GROUP_NEEDS_OWNER', body: { code: 'GROUP_NEEDS_OWNER', retryable, message, groups } };
+    }
     await measures.take({ kind, target, why: reason });
     return { status: 200, outcome: 'DONE', body: {} };
+  });
+
+  // The same steps as when an owner does it. Hidden first, so that nothing is deleted with one press.
+  const deleteGroup = respond('operator-delete-group', log, async (request) => {
+    await inside(changer, request);
+    const { why, ...about } = await readBody(request, ['report', 'member', 'group', 'why']);
+    const reason = withReason(why);
+    const group = await groupOf(about);
+    need((await db.all(HIDDEN, group)).length, 'GROUP_NOT_HIDDEN');
+    await deletion.beginGroup(group, null, undefined, [measures.ofDeleted(group, reason)]);
+    const outcome = await deletion.tryToGoOnGroup(group);
+    await measures.tryToNoteAll();
+    return { status: 200, outcome, body: {} };
   });
 
   const lift = respond('operator-lift', log, async (request) => {
@@ -114,7 +148,7 @@ export function createOperator({ db, measures, clock, log, principal, changer, o
 
   return {
     reads: { 'GET /v1/operator/reports': read },
-    changes: { enter, deal, act, lift },
+    changes: { enter, deal, act, 'delete-group': deleteGroup, lift },
     clean: async () => {
       await db.batch([['DELETE FROM reports WHERE dealt_day <= ?', utcDay(clock() - KEPT_DAYS * DAY)]]);
       await measures?.clean();

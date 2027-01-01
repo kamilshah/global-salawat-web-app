@@ -34,6 +34,12 @@ const SECRET = 'a hidden group tells nobody';
 const NOBODY = 'nobody joins, counts';
 const ITSELF = 'the database itself refuses a new member';
 const LEAVE = 'members can still leave';
+const OUT = 'a suspended person is out';
+const ONLY = 'the only owner of a group is not';
+const ELSEWHERE = 'a group that was not reported';
+const EVERYBODY = 'everybody who was in';
+const SELF = 'operators can’t suspend';
+const NEITHER = 'a restore undoes neither';
 const RESTORE = 'a restore undoes nothing';
 
 // [file, what is protected, text (exactly one), replacement, start of the test that must fail]
@@ -42,7 +48,7 @@ const LIST = [
   [HANDLER, 'a code that is long enough', 'operator.code.length >= SHORTEST', 'true', SETTING],
   [HANDLER, 'reading needs the code', 'await inside(principal, request);', 'await listed(principal, request);', LISTED],
   [HANDLER, 'dealing needs the code', "await inside(changer, request);\n    const { report, why }", "await listed(changer, request);\n    const { report, why }", LISTED],
-  [HANDLER, 'acting needs the code', "await inside(changer, request);\n    const { report, kind", "await listed(changer, request);\n    const { report, kind", LISTED],
+  [HANDLER, 'acting needs the code', 'const own = await inside(changer, request);', 'const own = await listed(changer, request);', LISTED],
   [HANDLER, 'lifting needs the code', "await inside(changer, request);\n    const { measure", "await listed(changer, request);\n    const { measure", LISTED],
   [HANDLER, 'the right code', "need(await hashToken(code.trim()) === await hashToken(operator.code), 'OPERATOR_CODE');", '', LISTED],
   [HANDLER, 'the end of a visit', 'until !== null && clock() < Number(until)', 'until !== null', VISIT],
@@ -64,7 +70,7 @@ const LIST = [
   [TABLES, 'not lost while it waits', "WHEN OLD.dealt_day IS NULL BEGIN\n  SELECT RAISE(ABORT, 'REPORT_WAITS');", "WHEN OLD.dealt_day IS NULL BEGIN\n  SELECT 1;", KEPT],
   [TABLES, 'the tries go with the account', 'DELETE FROM operator_tries WHERE account_id = NEW.id;', 'SELECT 1;', LOGGED],
   [HANDLER, 'a known kind', 'Object.hasOwn(KINDS, kind) && ', '', NEEDS],
-  [HANDLER, 'no person for a group', ' && !(isOfGroup(kind) && member)', '', NEEDS],
+  [HANDLER, 'no person for a group', '    need(group || !member);\n', '', NEEDS],
   [HANDLER, 'only who is in the reported group', 'WHERE group_id = p.group_id AND ref = ?)', 'WHERE ref = ?)', NEEDS],
   [HANDLER, 'the clear-out of what was done', '      await measures?.clean();\n', '', WHILE],
   [MEASURES, 'the first reason stays', "need((await find(`kind = ? AND ${column(kind)} = ? AND lifted_day IS NULL`, kind, target))?.why === why, 'MEASURE_TAKEN');", '', AGAIN],
@@ -86,7 +92,7 @@ const LIST = [
   [DONE, 'a name can’t come back', "AND NEW.display_name <> 'Renamed person'", 'AND 0', NAME],
   [DONE, 'until that is lifted', "kind = 'ACCOUNT_NAME' AND lifted_day IS NULL", "kind = 'ACCOUNT_NAME'", NAME],
   [DONE, 'never another reason', 'OR NEW.why IS NOT OLD.why', '', WHILE],
-  [DONE, 'not lost while in force', "state = 'ACTIVE')) BEGIN\n  SELECT RAISE(ABORT, 'MEASURE_FIXED');", "state = 'ACTIVE')) BEGIN\n  SELECT 1;", WHILE],
+  ['migrations/0021_suspend.sql', 'not lost while in force', "RAISE(ABORT, 'MEASURE_FIXED')", '1', WHILE],
   [DONE, 'it goes with the group', 'DELETE FROM measures WHERE group_id = NEW.id;', 'SELECT 1;', GOES],
   ['src/groups/handler.mjs', 'its name and total', 'g.hidden ? {', 'false ? {', SECRET],
   ['src/groups/handler.mjs', 'its page', "    need(!mine.hidden, 'GROUP_HIDDEN');\n", '', SECRET],
@@ -102,6 +108,26 @@ const LIST = [
   ['migrations/0020_hide_group.sql', 'no new link', "BEFORE INSERT ON group_invitations\nWHEN", 'BEFORE INSERT ON group_invitations\nWHEN 0 AND', ITSELF],
   ['migrations/0020_hide_group.sql', 'no new count', "WHEN NEW.kind = 'ADD' AND", 'WHEN 0 AND', ITSELF],
   ['migrations/0020_hide_group.sql', 'a correction goes on', "WHEN NEW.kind = 'ADD' AND", 'WHEN', NOBODY],
+  [HANDLER, 'deleting needs the code', "await inside(changer, request);\n    const { why, ...about", "await listed(changer, request);\n    const { why, ...about", LISTED],
+  [HANDLER, 'not themselves', 'need(target !== own);', '', SELF],
+  [HANDLER, 'nor in once suspended', ' && !suspended', '', SELF],
+  [HANDLER, 'told which groups', 'if (groups.length) return', 'if (false) return', ONLY],
+  [HANDLER, 'hidden first', "need((await db.all(HIDDEN, group)).length, 'GROUP_NOT_HIDDEN');", '', ONLY],
+  [HANDLER, 'only as the only owner', "WHERE o.group_id = g.id AND o.role = 'OWNER' AND o.account_id <> m.account_id) ORDER", 'WHERE 0) ORDER', ELSEWHERE],
+  [HANDLER, 'of the person in the report', '.some((g) => g.group === group)', '', ELSEWHERE],
+  [HANDLER, 'no group for a person', '(isOfGroup(kind) || !about.group)', 'true', ELSEWHERE],
+  [HANDLER, 'everybody is told', '[measures.ofDeleted(group, reason)]', '[]', EVERYBODY],
+  [MEASURES, 'handed on after a restore', "if (kind === 'ACCOUNT_SUSPENDED') await handOver(target);", '', NEITHER],
+  ['src/routes.mjs', 'nothing is changed', 'changer: unlessSuspended(changer)', 'changer', OUT],
+  ['src/routes.mjs', 'no group is looked for', 'finder: unlessSuspended(principal)', 'finder: principal', OUT],
+  ['src/signin/handler.mjs', 'no new name', '    await needNotSuspended(id);\n    const body', '    const body', OUT],
+  ['src/signin/handler.mjs', 'no consent', '    await needNotSuspended(id);\n    const said', '    const said', OUT],
+  ['src/signin/handler.mjs', 'the app is told', '...(await suspended(session.id) && { suspended: true })', '', OUT],
+  ['migrations/0021_suspend.sql', 'out of their groups', 'DELETE FROM group_members WHERE account_id = NEW.account_id;', 'SELECT 1;', OUT],
+  ['migrations/0021_suspend.sql', 'no new count', 'BEFORE INSERT ON ledger\nWHEN', 'BEFORE INSERT ON ledger\nWHEN 0 AND', OUT],
+  ['migrations/0021_suspend.sql', 'until it is lifted', "BEFORE INSERT ON ledger\nWHEN EXISTS (SELECT 1 FROM measures WHERE account_id = NEW.account_id AND kind = 'ACCOUNT_SUSPENDED' AND lifted_day IS NULL)", "BEFORE INSERT ON ledger\nWHEN EXISTS (SELECT 1 FROM measures WHERE account_id = NEW.account_id AND kind = 'ACCOUNT_SUSPENDED')", 'lifted, a person'],
+  ['migrations/0021_suspend.sql', 'in no group', 'BEFORE INSERT ON group_members\nWHEN', 'BEFORE INSERT ON group_members\nWHEN 0 AND', 'a count that was stored'],
+  ['migrations/0021_suspend.sql', 'each time', " AND kind <> 'ACCOUNT_GROUP_DELETED'", '', EVERYBODY],
   [DONE, 'it goes with the account', 'DELETE FROM measures WHERE account_id = NEW.id;', 'SELECT 1;', GOES],
 ];
 
@@ -113,7 +139,7 @@ function failingTests(t, target, edit) {
   writeFileSync(join(dir, target), edit(readFileSync(join(dir, target), 'utf8')));
   const { NODE_TEST_CONTEXT, ...env } = process.env;
   return new Promise((resolve) => {
-    execFile(process.execPath, ['--no-warnings', '--test', '--test-reporter=tap', 'tests/operator/operator.test.mjs', 'tests/operator/measures.test.mjs', 'tests/operator/hide.test.mjs'], { cwd: dir, env, timeout: 60_000 }, (_error, stdout) => {
+    execFile(process.execPath, ['--no-warnings', '--test', '--test-reporter=tap', 'tests/operator/operator.test.mjs', 'tests/operator/measures.test.mjs', 'tests/operator/hide.test.mjs', 'tests/operator/suspend.test.mjs'], { cwd: dir, env, timeout: 60_000 }, (_error, stdout) => {
       resolve([...stdout.matchAll(/^\s*not ok \d+ - (.*)$/gm)].map((m) => m[1]));
     });
   });

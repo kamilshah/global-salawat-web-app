@@ -19,7 +19,9 @@ export async function desk(t, { code = CODE, listed = true } = {}) {
   const enter = (p = one, given = CODE) => ask(p, 'POST', 'enter', { code: given });
   const read = async () => (await ask(one, 'GET', 'reports')).body.reports;
   const deal = (id, why = 'Made-up reason') => ask(one, 'POST', 'deal', { report: id, why });
-  const act = async (kind, { member: who = '', why = 'Made-up reason', report: id } = {}) => ask(one, 'POST', 'act', { report: id ?? (await read())[0].report, kind, member: who, why });
+  const about = async ({ member: who = '', group: which = '', why = 'Made-up reason', report: id } = {}) => ({ report: id ?? (await read())[0].report, member: who, group: which, why });
+  const act = async (kind, more) => ask(one, 'POST', 'act', { kind, ...await about(more) });
+  const deleteGroup = async (more) => ask(one, 'POST', 'delete-group', await about(more));
   const lift = (measure, why = 'Made-up change of mind') => ask(one, 'POST', 'lift', { measure, why });
-  return { ...s, logs, operator, one, two, three, group, member, report, ask, enter, read, deal, act, lift };
+  return { ...s, logs, operator, one, two, three, group, member, report, ask, enter, read, deal, act, lift, deleteGroup };
 }

@@ -42,8 +42,8 @@ function knownZone(zone) {
 /**
  * db, clock, log: as for createSubmissionHandler. google: from createGoogle, or null. origin: the app's own address, such as
  * https://example.com. about: what the app is told next to the account and its zone.
- * limits: { account(id), signIn(request) }, each true while within the limit. deletion: from createDeletion. Gives { routes, principal, changer, clean }.
- * changer: principal, for a request that changes something. clean(): removes what has ended. principal(request): { accountId }; it refuses if nobody is signed in or the app names another account.
+ * limits: { account(id), signIn(request) }, each true while within the limit. deletion: from createDeletion. Gives { routes, principal, changer, needNotSuspended, clean }.
+ * changer: principal, for a request that changes something. needNotSuspended(id): refuses for an account that an operator has suspended. clean(): removes what has ended. principal(request): { accountId }; it refuses if nobody is signed in or the app names another account.
  */
 export function createSignIn({ db, clock, google, deletion, origin, settings, log, about = {}, limits = NO_LIMITS, newId = () => crypto.randomUUID() }) {
   const { SIGN_IN_LASTS, SIGN_UP_LASTS, TERMS_VERSION, CONSENT_VERSION, MAX_BODY_BYTES } = check(settings);
@@ -201,10 +201,15 @@ export function createSignIn({ db, clock, google, deletion, origin, settings, lo
   /** Whether this account has agreed to the words that are asked now (#165). */
   const consented = async (accountId) => (await db.all('SELECT 1 FROM consents WHERE account_id = ? AND words_version = ?', accountId, CONSENT_VERSION)).length === 1;
 
+  /** By an operator (#165 part 6). */
+  const suspended = async (accountId) => (await db.all("SELECT 1 FROM measures WHERE account_id = ? AND kind = 'ACCOUNT_SUSPENDED' AND lifted_day IS NULL", accountId)).length > 0;
+  const needNotSuspended = async (accountId) => need(!await suspended(accountId), 'ACCOUNT_SUSPENDED');
+
   // For who signed up before consent was asked for, or agreed to older words.
   const agree = change('consent', async (request) => {
     const { id } = await namedSession(request) ?? await refuseSignedOut(request);
     need(await limits.account(id), 'TOO_MANY');
+    await needNotSuspended(id);
     const said = await readBody(request);
     need(said.agreed === true && Object.keys(said).length === 1);
     await db.batch([[`INSERT INTO consents (account_id, agreed_at, words_version) SELECT id, ?, ? FROM accounts WHERE id = ? AND state = 'ACTIVE'
@@ -220,12 +225,13 @@ export function createSignIn({ db, clock, google, deletion, origin, settings, lo
     const [today, , ends] = daysFrom(now);
     const renew = session.renewed_day < today;
     if (renew) await db.batch([['UPDATE sessions SET renewed_day = ?, ends_day = ? WHERE token_hash = ?', today, ends, session.hash]]);
-    return { status: 200, outcome: renew ? 'RENEWED' : 'SIGNED_IN', body: { ...about, account: session.ref, zone: session.zone, name: session.display_name, consented: await consented(session.id) }, cookies: renew ? [sessionCookie(session.token)] : [] };
+    return { status: 200, outcome: renew ? 'RENEWED' : 'SIGNED_IN', body: { ...about, account: session.ref, zone: session.zone, name: session.display_name, consented: await consented(session.id), ...(await suspended(session.id) && { suspended: true }) }, cookies: renew ? [sessionCookie(session.token)] : [] };
   });
 
   const rename = change('name', async (request) => {
     const { id } = await namedSession(request) ?? await refuseSignedOut(request);
     need(await limits.account(id), 'TOO_MANY');
+    await needNotSuspended(id);
     const body = await readBody(request);
     const name = cleanName(body.name);
     need(name && Object.keys(body).length === 1);
@@ -264,6 +270,7 @@ export function createSignIn({ db, clock, google, deletion, origin, settings, lo
   return {
     principal,
     consented,
+    needNotSuspended,
     async changer(request) {
       const who = await principal(request);
       need(await limits.account(who.accountId), 'TOO_MANY');

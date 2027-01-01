@@ -3,7 +3,7 @@
 import { SubmissionError } from '../submissions/errors.mjs';
 
 /** What can be done, and whether it lasts until it is lifted. */
-export const KINDS = { GROUP_ABOUT: { lasts: true }, GROUP_NAME: { lasts: false }, GROUP_HIDDEN: { lasts: true }, ACCOUNT_NAME: { lasts: true } };
+export const KINDS = { GROUP_ABOUT: { lasts: true }, GROUP_NAME: { lasts: false }, GROUP_HIDDEN: { lasts: true }, ACCOUNT_SUSPENDED: { lasts: true }, ACCOUNT_NAME: { lasts: true } };
 export const isOfGroup = (kind) => kind.startsWith('GROUP_');
 const KEPT = 90 * 86_400_000; // after it has ended; a test value, as for reports (G-094)
 const LASTING = Object.keys(KINDS).filter((kind) => KINDS[kind].lasts).map((kind) => `'${kind}'`).join(', ');
@@ -13,11 +13,11 @@ const utcDay = (ms) => new Date(ms).toISOString().slice(0, 10);
 const need = (ok, code) => { if (!ok) throw new SubmissionError(code); };
 
 /**
- * db, journal: the two databases. stopped(error): logs that the journal can't be written now.
+ * db, journal: the two databases. handOver(id): so that an account is the only owner of no group. stopped(error): logs that the journal can't be written now.
  * take({ kind, target, why }): target is the id of a group or an account. lift({ id, why }). tryToNoteAll(): writes what the journal doesn't hold yet; it never throws.
- * again(): once after a restore, before anybody can use the app. clean(): what is no longer needed.
+ * ofDeleted(group, why): the statement that tells everybody in a group why it is deleted. again(): once after a restore, before anybody can use the app. clean(): what is no longer needed.
  */
-export function createMeasures({ db, journal, clock, stopped }) {
+export function createMeasures({ db, journal, clock, handOver, stopped }) {
   const find = async (where, ...values) => (await db.all(`SELECT * FROM measures WHERE ${where}`, ...values))[0];
 
   async function noteAll() {
@@ -46,6 +46,9 @@ export function createMeasures({ db, journal, clock, stopped }) {
     await tryToNoteAll();
   }
 
+  const ofDeleted = (group, why) => [`INSERT INTO measures (id, kind, account_id, day, why)
+    SELECT lower(hex(randomblob(16))), 'ACCOUNT_GROUP_DELETED', account_id, ?, ? FROM group_members WHERE group_id = ?`, utcDay(clock()), why, group];
+
   /** The last month of which the app may no longer hold what ended in it. */
   const goneBy = () => utcDay(clock() - KEPT).slice(0, 7);
 
@@ -57,6 +60,7 @@ export function createMeasures({ db, journal, clock, stopped }) {
       const end = lifted.get(id);
       const [there] = await db.all(`SELECT 1 FROM ${isOfGroup(kind) ? 'groups' : 'accounts'} WHERE id = ? AND state = 'ACTIVE'`, target);
       if (!there || (end <= goneBy() && !await find('id = ?', id))) continue;
+      if (kind === 'ACCOUNT_SUSPENDED') await handOver(target);
       await db.batch([
         [`INSERT INTO measures (id, kind, ${column(kind)}, day, noted) VALUES (?, ?, ?, ?, 1) ON CONFLICT DO NOTHING`, id, kind, target, `${month}-01`],
         ...(end ? [['UPDATE measures SET lifted_day = ? WHERE id = ? AND lifted_day IS NULL', `${end}-01`, id]] : []),
@@ -72,5 +76,5 @@ export function createMeasures({ db, journal, clock, stopped }) {
     for (const { id } of old.filter((e) => !held.has(e.id))) await journal.batch([['DELETE FROM measure_entries WHERE measure_id = ?', id]]);
   }
 
-  return { take, lift, tryToNoteAll, again, clean };
+  return { take, lift, ofDeleted, tryToNoteAll, again, clean };
 }

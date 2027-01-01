@@ -109,7 +109,7 @@ const GROUPS = [
     ['who has left is last', '(place.get(a.member) ?? Infinity) - (place.get(b.member) ?? Infinity)', '(place.get(a.member) ?? -1) - (place.get(b.member) ?? -1)', LINES],
   ]],
   ['joining', 'src/routes.mjs', [['only from the app', 'change(`group-${name}`, handle)', 'handle', NOTHING]]],
-  ['joining', 'src/submissions/accept.mjs', [['the only owner is told why', "['ACCOUNT_DELETING', 'GROUP_NEEDS_OWNER', 'MEASURE_IN_FORCE', 'GROUP_HIDDEN'].includes(error?.message)", "error?.message === 'ACCOUNT_DELETING'", 'the only owner can’t leave']]],
+  ['joining', 'src/submissions/accept.mjs', [['the only owner is told why', "['ACCOUNT_DELETING', 'GROUP_NEEDS_OWNER', 'MEASURE_IN_FORCE', 'GROUP_HIDDEN', 'ACCOUNT_SUSPENDED'].includes(error?.message)", "error?.message === 'ACCOUNT_DELETING'", 'the only owner can’t leave']]],
 ];
 
 // Public groups (#151).

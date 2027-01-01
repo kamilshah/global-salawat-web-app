@@ -10,7 +10,7 @@ const CLOSED = [404, 'NOT_FOUND'];
 const ASKED = [403, 'OPERATOR_CODE'];
 const LOCKED = [429, 'OPERATOR_LOCKED'];
 const ROUTES = [['GET', 'reports'], ['POST', 'enter', { code: CODE }], ['POST', 'deal', { report: 'x', why: 'Made-up reason' }],
-  ['POST', 'act', { report: 'x', kind: 'GROUP_ABOUT', member: '', why: 'Made-up reason' }], ['POST', 'lift', { measure: 'x', why: 'Made-up reason' }]];
+  ['POST', 'act', { report: 'x', kind: 'GROUP_ABOUT', member: '', group: '', why: 'Made-up reason' }], ['POST', 'delete-group', { report: 'x', member: '', group: '', why: 'Made-up reason' }], ['POST', 'lift', { measure: 'x', why: 'Made-up reason' }]];
 
 const today = (s) => new Date(s.clock.now).toISOString().slice(0, 10);
 

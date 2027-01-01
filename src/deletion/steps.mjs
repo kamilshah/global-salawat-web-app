@@ -16,7 +16,7 @@ const ONLY_OWNER_OF = `SELECT m.group_id AS id FROM group_members m JOIN groups 
  * begin(id): the account takes nothing more and is signed out everywhere. goOn(id): the rest, from wherever it stopped; gives 'DELETED',
  * or 'ACTIVE' if nobody asked for it. tryToGoOn(id): the same, but it never throws and gives 'STOPPED' if it can't be finished now.
  * goOnAll(): that for every deletion that is waiting. standing(ref): how it is with the account of a reference: 'DELETED', 'STOPPED', or
- * null if it isn't being deleted. beginGroup(id, owner): the group is gone for everybody, if that account is its owner; goOnGroup and
+ * null if it isn't being deleted. beginGroup(id, owner, month, first): the group is gone for everybody, if that account is its owner, after the statements of first; goOnGroup and
  * tryToGoOnGroup are as for an account. deleteAgain(): once after a restore, before anybody can use the app; gives how many it deleted.
  * measures: what an operator has done (see operator/measures.mjs), which the journal keeps through a restore too.
  */
@@ -61,7 +61,7 @@ export function createDeletion({ db, journal, clock, log, rows }) {
   }
 
   // Nobody sees the group from here on: the database takes its members and links away in the same statement.
-  const beginGroup = (id, owner = null, month = thisMonth()) => db.batch([[`UPDATE groups SET state = 'DELETING', deletion_month = ? WHERE id = ? AND state = 'ACTIVE'
+  const beginGroup = (id, owner = null, month = thisMonth(), first = []) => db.batch([...first, [`UPDATE groups SET state = 'DELETING', deletion_month = ? WHERE id = ? AND state = 'ACTIVE'
     AND (? IS NULL OR EXISTS (SELECT 1 FROM group_members WHERE group_id = groups.id AND account_id = ? AND role = 'OWNER'))`, month, id, owner, owner]]);
 
   async function goOnGroup(id) {
@@ -84,7 +84,7 @@ export function createDeletion({ db, journal, clock, log, rows }) {
   const orStopped = (work) => (id) => work(id).then((outcome) => { log({ event: 'deletion-waiting', outcome }); return outcome; }, stopped);
   const [tryToGoOn, tryToGoOnGroup] = [orStopped(goOn), orStopped(goOnGroup)];
 
-  const measures = createMeasures({ db, journal, clock, stopped: stoppedAt('measures-waiting') });
+  const measures = createMeasures({ db, journal, clock, handOver, stopped: stoppedAt('measures-waiting') });
 
   async function goOnAll() {
     const waiting = await db.all(WAITING).catch((error) => { stopped(error); return null; });

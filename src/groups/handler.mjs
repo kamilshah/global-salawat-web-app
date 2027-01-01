@@ -69,8 +69,8 @@ function check(settings = {}) {
   return settings;
 }
 
-/** db, clock, log: as for createSubmissionHandler. deletion: from createDeletion. principal: for reading; changer: for a change, within the limit. Gives { reads, changes, clean }. */
-export function createGroups({ db, deletion, clock, log, principal, changer, consented = async () => true, settings, kinds = {} }) {
+/** db, clock, log: as for createSubmissionHandler. deletion: from createDeletion. principal: for reading; finder: for looking for a group; changer: for a change, within the limit. Gives { reads, changes, clean }. */
+export function createGroups({ db, deletion, clock, log, principal, finder = principal, changer, consented = async () => true, settings, kinds = {} }) {
   // Which kinds are switched on (#159). Closed: none is made, invited to, joined, found or newly counted into. Those who are in one
   // already still see it, can leave it, and as owners can manage and delete it, so that nobody is stuck.
   const open = { get private() { return kinds.private === true; }, get public() { return kinds.public === true; } };
@@ -361,7 +361,7 @@ export function createGroups({ db, deletion, clock, log, principal, changer, con
 
   // For anybody signed in: names and words are all that is told of a group before joining, and who runs it.
   const listPublic = respond('groups-public', log, async (request) => {
-    const { id } = await signedIn(db, principal, request);
+    const { id } = await signedIn(db, finder, request);
     const found = new Map();
     for (const g of open.public ? await db.all(LISTED, id, id) : []) {
       if (!found.has(g.id)) found.set(g.id, { group: g.id, name: g.name, ...words(g), ...shown(g), owners: [], member: Boolean(g.member) });

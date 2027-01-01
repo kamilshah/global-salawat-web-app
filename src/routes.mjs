@@ -14,14 +14,16 @@ import { createPublicTotalHandler } from './total/read.mjs';
 /** groupKinds: which kinds of group are open, { private, public }. Only exactly true opens one (#159). countSettings: see submissions/config.mjs. totalSettings: see total/read.mjs. groupSettings: see groups/handler.mjs. operator: see operator/handler.mjs; without it nobody gets in. The rest is as for createSignIn. Gives { routes, principal, clean }, routes as { 'GET /path': handler }. */
 export function createRoutes({ countSettings, totalSettings, groupSettings, groupKinds, operator, ...signIn }) {
   const { db, deletion, clock, log, origin } = signIn;
-  const { routes, principal, changer, consented, clean } = createSignIn(signIn);
+  const { routes, principal, changer, needNotSuspended, consented, clean } = createSignIn(signIn);
+  /** Who is suspended only reads and deletes (#165 part 6). A count or a correction is refused by the database instead, as one that is stored already is still answered as such. */
+  const unlessSuspended = (who) => async (request) => { const found = await who(request); await needNotSuspended(found.accountId); return found; };
   const services = { db, clock, log, principal, settings: countSettings };
   const change = (event, handle) => {
     const refuse = respond(event, log, async () => { throw new SubmissionError('NOT_FROM_THE_APP'); });
     return async (request) => (isFromTheApp(request, origin) ? handle(request) : refuse(request));
   };
-  const groups = createGroups({ db, deletion, clock, log, principal, changer, consented, settings: groupSettings, kinds: groupKinds });
-  const desk = createOperator({ db, measures: deletion?.measures, clock, log, principal, changer, operator });
+  const groups = createGroups({ db, deletion, clock, log, principal, finder: unlessSuspended(principal), changer: unlessSuspended(changer), consented, settings: groupSettings, kinds: groupKinds });
+  const desk = createOperator({ db, deletion, clock, log, principal, changer, operator });
   return {
     principal,
     clean: async () => { await clean(); await groups.clean(); await desk.clean(); },
