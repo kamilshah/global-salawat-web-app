@@ -1,4 +1,4 @@
--- Suspending an account, and telling people that their group was deleted (#165 part 6), as measures of 0019.
+-- Suspending an account, and telling people that their group was deleted (#165 part 6), as measures of 0020.
 -- A suspended person is in no group and nothing is stored for them; they can still read their own counts and delete their account.
 CREATE TRIGGER measures_suspend AFTER INSERT ON measures WHEN NEW.kind = 'ACCOUNT_SUSPENDED' BEGIN
   DELETE FROM group_members WHERE account_id = NEW.account_id;   -- refused while they are the only owner of one (0009)
