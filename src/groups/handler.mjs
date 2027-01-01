@@ -63,7 +63,7 @@ function check(settings = {}) {
 }
 
 /** db, clock, log: as for createSubmissionHandler. deletion: from createDeletion. principal: for reading; changer: for a change, within the limit. Gives { reads, changes, clean }. */
-export function createGroups({ db, deletion, clock, log, principal, changer, settings, kinds = {} }) {
+export function createGroups({ db, deletion, clock, log, principal, changer, consented = async () => true, settings, kinds = {} }) {
   // Which kinds are switched on (#159). Closed: none is made, invited to, joined, found or newly counted into. Those who are in one
   // already still see it, can leave it, and as owners can manage and delete it, so that nobody is stuck.
   const open = { get private() { return kinds.private === true; }, get public() { return kinds.public === true; } };
@@ -101,10 +101,14 @@ export function createGroups({ db, deletion, clock, log, principal, changer, set
   /** Nobody is in a group without a name, which the database also refuses. */
   const needName = async (id) => need((await db.all('SELECT 1 FROM accounts WHERE id = ? AND display_name IS NOT NULL', id)).length);
 
+  /** Nothing is made, joined, invited to or described, and nobody is let invite, without it. Keeping people safe, handing over, leaving and deleting go on (#165). */
+  const needConsent = async (id) => need(await consented(id), 'CONSENT_MISSING');
+
   // A group that is there from an earlier try keeps what it has: the answer says what that is.
   const create = change('group-create', { key: (key) => isText(key) && KEY.test(key), name: cleanName, agreed: ticked }, async (id, { key, name, about = '', public: isPublic = false }) => {
     const visibility = isPublic ? 'PUBLIC' : 'PRIVATE';
     need(isOpen(visibility), 'NOT_ALLOWED');
+    await needConsent(id);
     await needName(id);
     const group = await idOf(id, key);
     const today = utcDay(clock());
@@ -133,6 +137,7 @@ export function createGroups({ db, deletion, clock, log, principal, changer, set
     need(open.private && member.visibility !== 'PUBLIC' && (member.role === 'OWNER' || member.may_invite), 'NOT_ALLOWED');
   };
   const invite = inGroup('group-invite', { days: (days) => LINK_DAYS.includes(days) }, async (id, { group, days }, member) => {
+    await needConsent(id);
     needRight(member);
     const now = clock();
     const [token, ends] = [newToken(), now + days * DAY];
@@ -160,6 +165,7 @@ export function createGroups({ db, deletion, clock, log, principal, changer, set
   });
 
   const join = change('group-join', { token: isText, agreed: ticked }, async (id, { token }) => {
+    await needConsent(id);
     const { id: group, name, member } = await byLink(id, token);
     if (!member) {
       await needName(id);
@@ -178,6 +184,7 @@ export function createGroups({ db, deletion, clock, log, principal, changer, set
   const joinPublic = change('group-join-public', { group: isText, agreed: ticked }, async (id, { group }) => {
     const listed = "SELECT name FROM groups WHERE id = ? AND visibility = 'PUBLIC' AND state = 'ACTIVE'";
     need(open.public, 'GROUP_NOT_FOUND');
+    await needConsent(id);
     const [found] = await db.all(listed, group);
     const blocked = async () => (await db.all('SELECT 1 FROM group_blocks WHERE group_id = ? AND account_id = ?', group, id)).length > 0;
     need(found, 'GROUP_NOT_FOUND');
@@ -233,6 +240,7 @@ export function createGroups({ db, deletion, clock, log, principal, changer, set
 
   // from: the words that the owner started from, so that what another owner has written since is not overwritten unseen.
   const setAbout = byOwner('group-about', { about: isAbout, from: isText }, async (id, { group, about, from }) => {
+    await needConsent(id);
     need(isOpen((await membership(group, id))?.visibility), 'NOT_ALLOWED');
     const { text } = cleanAbout(about);
     await db.batch([[`UPDATE groups SET about = ? WHERE id = ? AND state = 'ACTIVE' AND about IS ? AND ${BY_AN_OWNER}`, text, group, from || null, group, id]]);
@@ -246,6 +254,7 @@ export function createGroups({ db, deletion, clock, log, principal, changer, set
   const asNumber = (flag) => (flag === null ? null : Number(flag));
   // null leaves it as it is by now: another owner may have changed it since the person looked.
   const setMember = byOwner('group-member', { member: isText, owner: isFlag, may_invite: isFlag }, async (id, { group, member: ref, owner, may_invite: asked }) => {
+    if (asked) await needConsent(id);
     const open = (await membership(group, id))?.visibility === 'PUBLIC';
     need(!(open && asked), 'NOT_ALLOWED'); // there is no inviting in a public group
     need(!(asked && !kinds.private), 'NOT_ALLOWED'); // nor a new right to invite while private groups are closed (#159)

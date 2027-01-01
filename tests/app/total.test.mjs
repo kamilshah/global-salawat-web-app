@@ -29,6 +29,7 @@ test('The shared total', { skip: binary ? false : 'no Chrome or Chromium on this
       await p.click('link', 'Sign in with Google');
       await p.click('link', name);
       await p.click('checkbox', /18 or over/);
+      await p.click('checkbox', /I agree/);
       await p.click('button', 'Continue');
       await p.find('heading', 'Home');
       p.count = async (n, saved) => {
