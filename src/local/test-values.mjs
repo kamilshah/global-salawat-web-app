@@ -14,6 +14,6 @@ export const BATCH_SETTINGS = { PUB_INTERVAL: 1000, PUB_STEP: 10, PUB_MIN_DELTA:
 export const TOTAL_SETTINGS = { TOTAL_MAX_AGE: 60 };
 /** The published total of a public group: rounded to STEP, from MIN_PEOPLE (#151). */
 export const GROUP_FIGURE_SETTINGS = { STEP: 100, MIN_PEOPLE: 5 };
-export const GROUP_SETTINGS = { MAX_GROUPS: 10, MAX_MEMBERS: 20, MAX_LINKS: 5, MAX_PUBLIC_GROUPS: 50, WORDS_VERSION: 'draft-2', MAX_BODY_BYTES: 1000, MAX_TEXT_BODY_BYTES: 5000 };
+export const GROUP_SETTINGS = { MAX_GROUPS: 10, MAX_MEMBERS: 20, MAX_LINKS: 5, MAX_PUBLIC_GROUPS: 50, WORDS_VERSION: 'draft-3', MAX_BODY_BYTES: 1000, MAX_TEXT_BODY_BYTES: 5000 };
 /** What the app is told next to the account and its zone. */
 export const ABOUT = { test: true, settings: { MAX_OP_AGE, MAX_UNITS_PER_OP, REMIND_AFTER: 12 * HOUR, FIRST_WAIT: 2000, LONGEST_WAIT: MINUTE } };

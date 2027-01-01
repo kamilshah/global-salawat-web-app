@@ -13,13 +13,13 @@ import { createPublicTotalHandler } from './total/read.mjs';
 /** groupKinds: which kinds of group are open, { private, public }. Only exactly true opens one (#159). countSettings: see submissions/config.mjs. totalSettings: see total/read.mjs. groupSettings: see groups/handler.mjs. The rest is as for createSignIn. Gives { routes, principal, clean }, routes as { 'GET /path': handler }. */
 export function createRoutes({ countSettings, totalSettings, groupSettings, groupKinds, ...signIn }) {
   const { db, deletion, clock, log, origin } = signIn;
-  const { routes, principal, changer, consented, clean } = createSignIn(signIn);
+  const { routes, principal, changer, consented, consentVersion, clean } = createSignIn(signIn);
   const services = { db, clock, log, principal, settings: countSettings };
   const change = (event, handle) => {
     const refuse = respond(event, log, async () => { throw new SubmissionError('NOT_FROM_THE_APP'); });
     return async (request) => (isFromTheApp(request, origin) ? handle(request) : refuse(request));
   };
-  const groups = createGroups({ db, deletion, clock, log, principal, changer, consented, settings: groupSettings, kinds: groupKinds });
+  const groups = createGroups({ db, deletion, clock, log, principal, changer, consented, consentVersion, settings: groupSettings, kinds: groupKinds });
   return {
     principal,
     clean: async () => { await clean(); await groups.clean(); },

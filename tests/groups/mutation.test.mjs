@@ -14,6 +14,7 @@ const RULES = 'src/groups/about.mjs';
 
 const WHOLE = 'a person makes a group';
 const RIGHT = 'without the tick';
+const UNSHOWN = 'without current consent a member';
 const UNAGREED = 'without consent nothing new';
 const KEPT = 'the database keeps each agreement';
 const AGAIN = 'a create that is sent again';
@@ -46,6 +47,10 @@ const GROUPS = [
     ['nobody joins a public group without it', 'await needConsent(id);\n    const [found]', 'const [found]', UNAGREED],
     ['no words are written without it', "about, from }) => {\n    await needConsent(id);", 'about, from }) => {', 'without consent an owner'],
     ['nobody is let invite without it', '    if (asked) await needConsent(id);\n', '', 'without consent an owner'],
+    ['no figure without it', '(m.agreed || m.ref === own)', 'true', UNSHOWN],
+    ['one’s own stays for oneself', '(m.agreed || m.ref === own)', 'm.agreed', UNSHOWN],
+    ['not with older words', 'account_id = m.account_id AND words_version = ?', 'account_id = m.account_id AND ? IS NOT NULL', UNSHOWN],
+    ['not once it is taken back', 'words_version = ? AND withdrawn_at IS NULL) AS agreed', 'words_version = ?) AS agreed', UNSHOWN],
     ['safety and handing over go on without it', 'if (asked) await needConsent(id);', 'await needConsent(id);', 'without consent an owner'],
   ]],
   ['consent', 'migrations/0016_consents.sql', [
@@ -89,7 +94,7 @@ const GROUPS = [
   ]],
   ['owners', HANDLER, [
     ['only to its members', "need(mine, 'GROUP_NOT_FOUND');", '', 'a group is shown only'],
-    ['no account is told', '{ member: m.ref, units: figures.get(m.ref) ?? 0 }), name', '{ member: m.account_id, units: 0 }), name', NAMES],
+    ['no account is told', '{ member: m.ref, ...(', '{ member: m.account_id, ...(', NAMES],
     ['A to Z', '.sort((a, b) => order.compare(a.name, b.name))', '', NAMES],
     ['links end with a removal', '      [`DELETE FROM group_invitations WHERE group_id = ? AND EXISTS (SELECT 1 FROM group_members WHERE group_id = ? AND ref = ?) AND ${BY_AN_OWNER}`, group, group, ref, group, id],\n', '', REMOVES],
     ['but not by a repeat', ' AND EXISTS (SELECT 1 FROM group_members WHERE group_id = ? AND ref = ?) AND ${BY_AN_OWNER}`, group, group, ref, group, id]', ' AND ${BY_AN_OWNER}`, group, group, id]', REMOVES],
@@ -207,7 +212,7 @@ GROUPS.push(['public', HANDLER, [
   ['no right to invite there', "need(!(open && asked), 'NOT_ALLOWED');", '', NOINVITE],
   ['no total for who is no owner', '...(seesAll(g) ? { total_units: g.total_units } : shown(g))', 'total_units: g.total_units', SEEN],
   ['only owners and oneself', "sorted.filter((m) => m.role === 'OWNER' || m.account_id === id)", 'sorted', SEEN],
-  ['no reference of others', '((seesAll(mine) || m.ref === own) && { member: m.ref, units: figures.get(m.ref) ?? 0 })', '{ member: m.ref, units: figures.get(m.ref) ?? 0 }', SEEN],
+  ['no reference of others', '((seesAll(mine) || m.ref === own) && {', '(true && {', SEEN],
   ['nobody is told they may invite', "may_invite: !noInviting && (", 'may_invite: (', NOINVITE],
   ['the words of a public group are noted', "? || iif(visibility = 'PUBLIC', '-public', '')", '?', JOINS],
   ['whose limit it is', "visibility === 'PUBLIC' && own < MAX_GROUPS ? 'PUBLIC_GROUPS_FULL' : 'GROUP_LIMIT'", "'GROUP_LIMIT'", MANY],

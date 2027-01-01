@@ -15,7 +15,7 @@ const TOO_MANY = 'You are in as many groups as you can be. Leave one first.';
 export const AGREE_ABOVE = 'Agree above first, then try again.';
 export const Draft = () => <span className="tag">Draft wording</span>;
 /** After saying who sees the total of each member for the month: the same on every screen, so that none says more or less (#184). */
-export const Daily = () => <>Those totals are updated once a day. Somebody who leaves or is removed isn’t listed any more, but the group’s total keeps what they counted, so others may be able to work it out.</>;
+export const Daily = () => <>Those totals are updated once a day. Somebody who leaves or is removed isn’t listed any more, but the group’s total keeps what they counted, so others may be able to work it out. The same goes for a member who hasn’t agreed to the current consent wording: they are listed, but without a total.</>;
 /** What people wrote themselves, in its own writing direction, so that it can't disturb the words around it. */
 export const Name = ({ children }) => <bdi>{children}</bdi>;
 

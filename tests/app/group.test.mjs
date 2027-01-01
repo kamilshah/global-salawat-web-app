@@ -69,6 +69,13 @@ test('One group: its page, links and owner tools', { skip: binary ? false : 'no 
       },
     }),
 
+    page('a member without current consent is listed without a total', async (p) => {
+      await p.shows(/Group total\s+9\s/);
+      assert.deepEqual(await p.lines('Members'), ['Amber Kite Not shown', 'Blue Lantern you owner 0', 'Quiet River 9 0']);
+      await p.shows('a member who hasn’t agreed to the current consent wording: they are listed, but without a total.');
+      await p.fits('not shown');
+    }, { early: true, before: async (s) => { await s.third.count(9, s.group); s.clock.now += 2 * DAY; s.sqlite.prepare('DELETE FROM consents WHERE account_id = ?').run(s.third.id); } }),
+
     page('it is reached from the list, and what others counted is there on the next day', async (p, s) => {
       await p.click('link', 'Groups');
       await p.click('link', /Harbour Walk/);

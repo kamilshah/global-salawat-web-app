@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { NOW } from '../signin/lib/service.mjs';
-import { people, said } from './lib/people.mjs';
+import { DAY, people, said } from './lib/people.mjs';
 
 const MISSING = [403, 'CONSENT_MISSING'];
 /** As somebody who signed up before consent was asked for. */
@@ -48,6 +48,33 @@ test('without consent a person can still read, correct, leave and delete', async
   assert.equal((await two.get('/v1/group', { 'x-group': group })).status, 200);
   assert.equal((await two.post('leave', { group })).status, 200);
   assert.equal((await two.remove()).status, 200);
+});
+
+test('without current consent a member has no figure for others, and the group’s total keeps their number', async (t) => {
+  const s = await people(t, 3);
+  const day = new Date(s.clock.now);
+  s.clock.now = Date.UTC(day.getUTCFullYear(), day.getUTCMonth() + 1, 10, 12); // the next day is in the same month
+  const [p, q, r] = s.everybody;
+  const group = await p.create();
+  const token = await p.link(group);
+  for (const x of [q, r]) await x.join(token);
+  for (const [x, units] of [[p, 1], [q, 7], [r, 20]]) await x.count(units, group);
+  s.clock.now += DAY;
+  /** What somebody is told: the group's total, and of each member the figure, 'none' without one, by who it is. */
+  const ids = s.all('SELECT ref, account_id FROM group_members');
+  const told = async (who) => {
+    const page = await who.page(group);
+    const of = (x) => { const m = page.members.find((one) => ids.find((i) => i.ref === one.member).account_id === x.id); return 'units' in m ? m.units : 'none'; };
+    return [page.total_units, of(p), of(q), of(r)];
+  };
+  assert.deepEqual(await told(p), [28, 1, 7, 20]);
+  forget(s, q);
+  s.sqlite.prepare('UPDATE consents SET withdrawn_at = ? WHERE account_id = ?').run(s.clock.now, r.id);
+  assert.deepEqual([await told(p), await told(q)], [[28, 1, 'none', 'none'], [28, 1, 7, 'none']]); // one's own stays for oneself
+  s.sqlite.prepare("INSERT INTO consents (account_id, agreed_at, words_version) VALUES (?, ?, 'older words')").run(q.id, s.clock.now);
+  assert.deepEqual(await told(p), [28, 1, 'none', 'none']);
+  for (const x of [q, r]) assert.equal((await agree(x)).status, 200);
+  assert.deepEqual(await told(p), [28, 1, 7, 20]);
 });
 
 test('without consent an owner can keep people safe, hand over and delete, and nothing else', async (t) => {

@@ -264,6 +264,7 @@ export function createSignIn({ db, clock, google, deletion, origin, settings, lo
   return {
     principal,
     consented,
+    consentVersion: CONSENT_VERSION, // for a question about many people at once
     async changer(request) {
       const who = await principal(request);
       need(await limits.account(who.accountId), 'TOO_MANY');

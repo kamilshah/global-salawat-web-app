@@ -25,7 +25,10 @@ const MINE = `SELECT g.id, g.name, g.about, g.visibility, m.role, m.may_invite, 
     NOT EXISTS (SELECT 1 FROM group_members o WHERE o.group_id = g.id AND o.role = 'OWNER' AND o.account_id <> m.account_id) AS alone
   FROM group_members m JOIN groups g ON g.id = m.group_id JOIN group_counters c ON c.group_id = g.id LEFT JOIN group_figures f ON f.group_id = g.id
   WHERE m.account_id = ? AND g.state = 'ACTIVE' ORDER BY g.id`;
-const MEMBERS = `SELECT m.account_id, m.ref, m.role, m.may_invite, a.display_name AS name FROM group_members m JOIN accounts a ON a.id = m.account_id
+/** agreed: to the words on consent that are asked now. Without that, nobody else is told what they counted (#184). */
+const MEMBERS = `SELECT m.account_id, m.ref, m.role, m.may_invite, a.display_name AS name,
+    EXISTS (SELECT 1 FROM consents WHERE account_id = m.account_id AND words_version = ? AND withdrawn_at IS NULL) AS agreed
+  FROM group_members m JOIN accounts a ON a.id = m.account_id
   WHERE m.group_id = ? ORDER BY m.ref`;
 /** What members counted for a group in a month, without what somebody who came back had counted before the day they did. A correction goes with its submission. */
 const COUNTED = `FROM ledger l JOIN group_members m ON m.group_id = l.group_id AND m.account_id = l.account_id LEFT JOIN ledger o ON o.id = l.corrected_submission_id
@@ -73,7 +76,7 @@ function check(settings = {}) {
 }
 
 /** db, clock, log: as for createSubmissionHandler. deletion: from createDeletion. principal: for reading; changer: for a change, within the limit. Gives { reads, changes, clean }. */
-export function createGroups({ db, deletion, clock, log, principal, changer, consented = async () => true, settings, kinds = {} }) {
+export function createGroups({ db, deletion, clock, log, principal, changer, consented = async () => true, consentVersion, settings, kinds = {} }) {
   // Which kinds are switched on (#159). Closed: none is made, invited to, joined, found or newly counted into. Those who are in one
   // already still see it, can leave it, and as owners can manage and delete it, so that nobody is stuck.
   const open = { get private() { return kinds.private === true; }, get public() { return kinds.public === true; } };
@@ -302,7 +305,7 @@ export function createGroups({ db, deletion, clock, log, principal, changer, con
     const figures = new Map((await db.all(FIGURES, group, month, id, dayStart(now))).map((f) => [f.member, f.units]));
     const days = await db.all(OWN_DAYS, group, month, id);
     // Whether they are in it is asked last, so that nobody is shown what came after they left.
-    const [members, mine] = [await db.all(MEMBERS, group), (await db.all(MINE, dayStart(now), id)).find((g) => g.id === group)];
+    const [members, mine] = [await db.all(MEMBERS, consentVersion, group), (await db.all(MINE, dayStart(now), id)).find((g) => g.id === group)];
     need(mine, 'GROUP_NOT_FOUND');
     const order = new Intl.Collator('en', { sensitivity: 'base' });
     const sorted = members.sort((a, b) => order.compare(a.name, b.name));
@@ -315,7 +318,7 @@ export function createGroups({ db, deletion, clock, log, principal, changer, con
       body: {
         ...told(mine),
         ...words(mine),
-        members: shown.map((m) => ({ ...((seesAll(mine) || m.ref === own) && { member: m.ref, units: figures.get(m.ref) ?? 0 }), name: m.name, you: m.account_id === id, ...rights(m, mine.visibility === 'PUBLIC') })),
+        members: shown.map((m) => ({ ...((seesAll(mine) || m.ref === own) && { member: m.ref, ...((m.agreed || m.ref === own) && { units: figures.get(m.ref) ?? 0 }) }), name: m.name, you: m.account_id === id, ...rights(m, mine.visibility === 'PUBLIC') })),
         month,
         contributions: days,
       },

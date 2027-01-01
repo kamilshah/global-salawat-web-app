@@ -309,6 +309,7 @@ const GROUPS = [
       ['a failure is told', ": read.state === 'failed' ?", ": read.state === 'never' ?", 'a group that can’t be read'],
       ['who isn’t in it is told so', ': !read.data ? <>', ': false ? <>', 'for who isn’t in it'],
       ['the figure of each member', '{number(m.units)}', '{number(0)}', 'members see the total'],
+      ['no figure is said to be none', 'm.units === undefined ?', 'false ?', 'a member without current consent'],
       ['the words about once a day', '<Daily /> They don’t', 'They don’t', 'members see the total'],
       ['the words of the app look different', '<> <span className="tag">{children}</span></>', '<> {children}</>', 'members see the total'],
       ['a question before leaving', 'onClick={() => setLeaving(true)}', 'onClick={leave}', 'a person leaves'],
