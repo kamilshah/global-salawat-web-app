@@ -2,7 +2,7 @@
 // (#120; #57 TD-10). What must never happen is refused by the database itself: migrations/0006_delete_account.sql,
 // and for groups (#134) migrations/0010_delete_group.sql.
 const WAITING = "SELECT id, 1 AS is_group FROM groups WHERE state = 'DELETING' UNION ALL SELECT id, 0 FROM accounts WHERE state = 'DELETING' ORDER BY 2 DESC, 1";
-const BY_ACCOUNT = ['operation_keys', 'sessions', 'adult_confirmations', 'timezone_history', 'account_counters'];
+const BY_ACCOUNT = ['operation_keys', 'sessions', 'adult_confirmations', 'consents', 'timezone_history', 'account_counters'];
 /** Where each kind is kept, and its entries in the journal. */
 const ACCOUNT = { table: 'accounts', entries: 'deletion_entries', key: 'account_id' };
 const GROUP = { table: 'groups', entries: 'group_deletion_entries', key: 'group_id' };
