@@ -106,6 +106,7 @@ const GROUPS = [
       ['the day it was saved', "day === date ? '' : ", "true ? '' : ", 'an entry saved on a later day'],
     ]],
     ['history', 'src/app/Correct.jsx', [
+      ['what was read is gone before the next screen is drawn', 'useLayoutEffect(() => clear', 'useEffect(() => clear', 'a refusal is told on Home'],
       ['no more than the limit', 'Math.min(entry.units, most)', 'entry.units', 'one correction takes off no more'],
       ['no more than is left', 'typed <= limit', 'true', 'only a whole number from 1'],
       ['a double press does not confirm', 'className="primary" once', 'className="primary"', 'a double press or a held key makes one correction'],

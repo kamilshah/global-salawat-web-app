@@ -77,7 +77,7 @@ export function Unanswered({ item, where = '', note = '', corrections: { trying,
 
 /** What became of corrections, until the person leaves the screen. */
 export function Answers({ corrections: { answers, notSaved, retry, clear } }) {
-  useEffect(() => clear, [clear]);
+  useLayoutEffect(() => clear, [clear]);
   return (
     <>
       <div role="status">

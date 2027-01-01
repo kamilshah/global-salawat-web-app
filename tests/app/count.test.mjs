@@ -206,7 +206,8 @@ test('Count', { skip: binary ? false : 'no Chrome or Chromium on this machine (s
     }),
 
     page('back online just as an attempt ends as offline: it is still sent', async (p, s) => {
-      await p.evaluate(`Object.defineProperty(navigator, 'onLine', { configurable: true, get() { queueMicrotask(() => { delete navigator.onLine; dispatchEvent(new Event('online')); }); return false; } })`);
+      // Only once the number is submitted, or the look at what is waiting on opening can take the one offline answer.
+      await p.evaluate(`addEventListener('submit', () => Object.defineProperty(navigator, 'onLine', { configurable: true, get() { queueMicrotask(() => { delete navigator.onLine; dispatchEvent(new Event('online')); }); return false; } }), { capture: true, once: true })`);
       await p.enter(7);
       await p.shows(savedToday(7));
       assert.deepEqual(s.ledger(), [[7, 'MANUAL']]);
