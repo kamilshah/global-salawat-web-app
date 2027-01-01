@@ -2,7 +2,7 @@
 
 The whole app on Cloudflare, so that it can be tried on a phone, **with made-up people and counts only** (#129; Owner decisions T-1 to T-3 on tracker #3). It is not the public app. Nobody signs in as themselves: a made-up Google offers ten made-up people, and everybody who tests can be any of them.
 
-One shared code keeps it private. Whoever has the code can pass it on, so change it when somebody should no longer get in.
+One shared code keeps it private. Whoever has the code can pass it on, so change it when somebody should no longer get in. A browser that gave the code stays let in for at least 10 weeks, the length of a pilot, and under 14. Everybody who enters within the same 4 weeks gets the same cookie, so that the cookie does not tell them apart.
 
 ## What the Owner sets up, once
 About 15 minutes. Never put the code or the key in a chat, an issue or a file.

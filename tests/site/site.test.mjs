@@ -94,13 +94,27 @@ test('the right code lets a browser in until its time ends, and a wrong one says
   }
   const { status, to, headers } = await b.enter(` ${CODE}\n`);
   assert.deepEqual([status, to], [303, '/']);
-  assert.match(headers.get('set-cookie'), /^__Host-gate=[^;]+; Path=\/; Secure; HttpOnly; SameSite=Lax; Max-Age=604800$/);
+  assert.match(headers.get('set-cookie'), /^__Host-gate=[^;]+; Path=\/; Secure; HttpOnly; SameSite=Lax; Max-Age=\d+$/);
   assert.ok(!headers.get('set-cookie').includes(CODE));
   assert.equal((await b.ask('/')).text, '<p>the app');
-  s.clock.now += 7 * DAY - 1000;
+  const end = Number(b.jar.get('__Host-gate').split('.')[0]);
+  assert.equal(Number(headers.get('set-cookie').split('Max-Age=')[1]), Math.floor((end - s.clock.now) / 1000));
+  assert.ok(end - s.clock.now >= 70 * DAY && end - s.clock.now < 98 * DAY, 'through a pilot of 10 weeks');
+  s.clock.now = end - 1000;
   assert.equal((await b.ask('/')).status, 200);
   s.clock.now += 1000;
   assert.deepEqual([(await b.ask('/')).status, (await b.ask('/v1/session')).body.code], [401, 'LOCKED']);
+});
+
+test('people who enter within the same 4 weeks get the same cookie, so that it does not tell them apart', async () => {
+  const s = start();
+  const block = 28 * DAY;
+  s.clock.now = Math.ceil((s.clock.now + 70 * DAY) / block) * block - 70 * DAY + 1; // just after one end is passed
+  const first = [...(await inside(s)).jar.values()];
+  s.clock.now += block - 1;
+  assert.deepEqual([...(await inside(s)).jar.values()], first);
+  s.clock.now += 1;
+  assert.notDeepEqual([...(await inside(s)).jar.values()], first);
 });
 
 test('nobody can lengthen their time, and a new code locks everybody out at once', async () => {

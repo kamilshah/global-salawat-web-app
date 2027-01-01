@@ -9,13 +9,15 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const COPIED = ['package.json', 'src', 'migrations', 'tests/db/lib', 'tests/site/site.test.mjs'];
-const [NOTHING, RIGHT, LONGER, SHORT, STRICT, USED, CLOSED, RESTORED, TIMER, PARTS, OVER, POLICY, FAULT] = [
+const [NOTHING, RIGHT, LONGER, SHORT, STRICT, USED, CLOSED, RESTORED, TIMER, PARTS, OVER, POLICY, FAULT, SAME] = [
   'without the code no address', 'the right code lets', 'nobody can lengthen', 'without a code that is long', 'its made-up Google is as strict', 'a code of the made-up Google works', 'closed: nothing of the app',
-  'restored from before', 'the timer cleans up', 'one part of the timer', 'over a limit', 'every answer carries', 'a fault nobody foresaw',
+  'restored from before', 'the timer cleans up', 'one part of the timer', 'over a limit', 'every answer carries', 'a fault nobody foresaw', 'people who enter within the same 4 weeks',
 ];
 const GROUPS = [
   ['src/site/gate.mjs', [
     ['the time ends', 'clock() < Number(until)', 'true', RIGHT],
+    ['the same cookie for those who enter together', 'Math.ceil((now + LASTS) / BLOCK) * BLOCK', 'now + LASTS', SAME],
+    ['through the pilot', 'const LASTS = 70 * DAY;', 'const LASTS = 7 * DAY;', RIGHT],
     ['the right code', 'await hashToken(given) !== await hashToken(code)', 'false', RIGHT],
     ['a code at all', "typeof code === 'string' && code.length >= SHORTEST", "typeof code === 'string'", SHORT],
   ]],
