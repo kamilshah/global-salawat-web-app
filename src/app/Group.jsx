@@ -122,7 +122,7 @@ export function ManageGroup({ person, totals, id }) {
     });
   };
   if (told.done) return <><p className="note" role="status"><strong><Name>{told.done}</Name></strong> is deleted. What was counted stays in everybody’s own total and in the shared one.</p><SeeGroups /></>;
-  if (other) return other;
+  if (other) return <>{told.note && <p className="note" role="status">{told.note}</p>}{other}</>; // who took their consent back is out once they hand it over
   const member = asking?.member;
   const name = member && <Name>{member.name}</Name>;
   // Inviting and becoming an owner send null for the other one, which another owner may have changed since. Who is stopped being an owner loses both.

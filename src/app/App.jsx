@@ -1,23 +1,24 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import mark from '../../design/prototype/salawat-mark.jpg';
 import { Account } from './Account.jsx';
-import { EndedError, agreeConsent, deleteAccount, onLocked, onUnagreed, readSession } from './api.mjs';
+import { EndedError, agreeConsent, deleteAccount, onLocked, onUnagreed, readGroups, readHistory, readSession, withdrawConsent } from './api.mjs';
 import { Count } from './Count.jsx';
-import { Button, Problem, focusHeading, takeAway } from './controls.jsx';
+import { Button, Problem, focusHeading, number, takeAway } from './controls.jsx';
 import { DeleteAccount, Ended } from './Delete.jsx';
 import { Day, History } from './History.jsx';
 import { Home } from './Home.jsx';
 import { AGREE_FIRST, CONSENT, SignedOut } from './SignedOut.jsx';
-import { dayName } from './days.mjs';
+import { dateIn, dayName } from './days.mjs';
 import { clearDevice, keepLast, lastAccount } from './device.mjs';
 import { NameForm } from './Name.jsx';
 import { Group, ManageGroup } from './Group.jsx';
-import { Agree, CreateGroup, Draft, Groups, JoinGroup, useAsk } from './Groups.jsx';
+import { Agree, CreateGroup, Draft, Groups, JoinGroup, Name, useAsk } from './Groups.jsx';
 import { Report } from './Report.jsx';
 import { FindGroups, PublicGroup } from './PublicGroups.jsx';
 import { dropInvitation, dropOldInvitation, invitationWaited } from './invitation.mjs';
 import { useCorrections } from './useCorrections.mjs';
 import { useCounter } from './useCounter.mjs';
+import { useFresh } from './useGroups.mjs';
 import { useScreen } from './useScreen.mjs';
 import { useTotals } from './useTotals.mjs';
 
@@ -95,8 +96,23 @@ export function App() {
 
   const change = (more) => setSession((now) => (now.state === 'ready' ? { ...now, person: { ...now.person, ...more } } : now));
   const onNamed = (name) => change({ name });
-  const onAgreed = () => change({ consented: true });
-  useEffect(() => onUnagreed(() => change({ consented: false })), []);
+  const onAgreed = () => change({ consented: true, can_withdraw: true, deleted_after: undefined });
+  /** How it is with the consent of the person who is shown, from the server: it can have been taken back elsewhere. Gives whether it is. */
+  const lookAtConsent = async (account) => {
+    const now = await readSession(account).catch(() => null);
+    if (now?.account !== account) return false;
+    change({ consented: now.consented, can_withdraw: now.can_withdraw, deleted_after: now.deleted_after });
+    return Boolean(now.deleted_after);
+  };
+  useEffect(() => onUnagreed(() => { change({ consented: false }); lookAtConsent(lastAccount()); }), []);
+  /** Gives whether it is surely taken back. After a lost answer the server is asked. */
+  const onWithdraw = async () => {
+    const { account } = session.person;
+    const until = await withdrawConsent(account).catch(() => null);
+    if (!until) return lookAtConsent(account);
+    change({ consented: false, can_withdraw: false, deleted_after: until });
+    return true;
+  };
 
   /** Gives why the account is still there, or nothing once another screen is shown. */
   const onDelete = async () => {
@@ -119,7 +135,7 @@ export function App() {
       {session.person?.test && <p className="test"><strong>Test version</strong> · made-up data · all limits are test values</p>}
       <header className="brand"><img src={mark} alt="" width="26" height="34" /><span>Global Salawat</span></header>
       {locked && <Problem><strong>This site has locked.</strong> What you count is kept on this device. <a href="/">Open the page again</a> and enter the code.</Problem>}
-      {session.state === 'ready' ? <SignedIn key={session.person.account} person={session.person} note={session.note} onSignOut={onSignOut} onDelete={onDelete} onNamed={onNamed} onAgreed={onAgreed} onEnded={end} />
+      {session.state === 'ready' ? <SignedIn key={session.person.account} person={session.person} note={session.note} onSignOut={onSignOut} onDelete={onDelete} onNamed={onNamed} onAgreed={onAgreed} onWithdraw={onWithdraw} onEnded={end} />
         : session.state === 'nobody' ? <SignedOut note={session.note} onSignedIn={onSignedIn} />
         : session.state === 'ended' ? <Ended deleted={session.deleted} cleared={session.cleared} onCheck={start} onLeave={() => { pressed.current = true; setSession({ state: 'nobody' }); }} /> : (
         <main>
@@ -140,8 +156,43 @@ const NameFirst = ({ person, totals, onNamed }) => (
   </>
 );
 
-/** For who has not agreed to the words asked now. The server counts nothing new until then, and the device keeps what is tapped. */
-function Consent({ person, totals, onAgreed }) {
+/** Every day, oldest first, as text that can be pasted anywhere. */
+const asText = ({ lifetime, days }) => [...days.map(({ date, units }) => `${dayName(date)}: ${number(units)}`), `Lifetime total: ${number(lifetime)}`].join('\n');
+
+/** The groups that they are still in, as nobody else owns them (G-095). */
+function StillIn({ person, totals }) {
+  const { data } = useFresh(useCallback(() => readGroups(person.account), [person.account]), totals.read);
+  if (!data?.length) return null;
+  return (
+    <>
+      <p><strong>You are still in {data.length > 1 ? 'these groups' : 'this group'}, as the only owner:</strong></p>
+      <ul>{data.map((g) => <li key={g.id}><a href={`#manage.${g.id}`}><Name>{g.name}</Name></a></li>)}</ul>
+      <p>Make another member an owner, and you leave it. Or delete it. Otherwise it is deleted with your account.</p>
+    </>
+  );
+}
+
+/** Once it is taken back: until when it can be changed, and what can still be done. */
+function TakenBack({ person, at, totals }) {
+  const [copied, setCopied] = useState('');
+  const copy = async () => {
+    const history = await readHistory(person.account).catch(() => { totals.read(); return null; });
+    if (!history) return setCopied('Your history can’t be loaded just now. Please try again.');
+    return Promise.resolve().then(() => navigator.clipboard.writeText(asText(history))).then(() => setCopied('Copied.'), () => setCopied('The app couldn’t copy it. You can still see this month under History.'));
+  };
+  return (
+    <>
+      <p><strong>You took back your consent.</strong> Nothing new is counted. Your account and your history will be deleted on or soon after {dayName(dateIn(person.zone)(Date.parse(person.deleted_after)))}. Until then you can copy your history and correct your counts. <Draft /></p>
+      {!['group', 'manage'].includes(at) && <StillIn person={person} totals={totals} />}
+      <div className="row"><Button once onClick={copy}>Copy my history</Button></div>
+      <p role="status">{copied}</p>
+      <p>To keep your account, agree again. You won’t be put back into groups that you have left.</p>
+    </>
+  );
+}
+
+/** For who has not agreed to the words asked now, or took it back. The server counts nothing new until then, and the device keeps what is tapped. */
+function Consent({ person, at, totals, onAgreed }) {
   const [agreed, setAgreed] = useState(false);
   const [told, run, setTold] = useAsk();
   const go = () => {
@@ -154,7 +205,7 @@ function Consent({ person, totals, onAgreed }) {
   };
   return (
     <form className="note warn" noValidate onSubmit={(event) => { event.preventDefault(); go(); }}>
-      <p><strong>Until you agree, nothing new is counted and you can’t make, join, invite to or describe a group.</strong> What you count waits on this device. You can still see and correct your counts, leave groups and delete your account. To take your agreement back later, delete your account.</p>
+      {person.deleted_after ? <TakenBack person={person} at={at} totals={totals} /> : <p><strong>Until you agree, nothing new is counted and you can’t make, join, invite to or describe a group.</strong> What you count waits on this device. You can still see and correct your counts, leave groups and delete your account. You can take your agreement back later under Account.</p>}
       <Agree agreed={agreed} onChange={setAgreed} wrong={told.wrong}>{CONSENT} <Draft /></Agree>
       {told.problem && <p className="error" role="alert">{told.problem}</p>}
       <div className="row"><Button type="submit" className="primary">Agree</Button></div>
@@ -162,7 +213,7 @@ function Consent({ person, totals, onAgreed }) {
   );
 }
 
-function SignedIn({ person, note, onSignOut, onDelete, onNamed, onAgreed, onEnded }) {
+function SignedIn({ person, note, onSignOut, onDelete, onNamed, onAgreed, onWithdraw, onEnded }) {
   const { screen, heading } = useScreen(SCREENS, titleOf);
   const { name, date, why } = screen;
   const totals = useTotals(person);
@@ -192,8 +243,8 @@ function SignedIn({ person, note, onSignOut, onDelete, onNamed, onAgreed, onEnde
         {signedOut && <Problem><strong>You are signed out here.</strong> What you count is kept on this device until you sign in again. <a href="/v1/sign-in">Sign in again</a></Problem>}
         {note && name === 'home' && <p className="note warn" role="status">{note}</p>}
         {name !== 'history' && corrections.answers.some((a) => a.outcome === 'refused') && <p className="note bad" role="alert"><strong>A correction was not saved.</strong> <a href="#history">See why</a></p>}
-        {person.consented === false && name !== 'delete' && <Consent person={person} totals={totals} onAgreed={() => { onAgreed(); sync(); }} />}
-        <Screen key={date ?? why} date={date} id={why} person={person} totals={totals} device={device} corrections={corrections} onSignOut={onSignOut} onDelete={onDelete} onNamed={onNamed} />
+        {person.consented === false && name !== 'delete' && <Consent person={person} at={name} totals={totals} onAgreed={() => { onAgreed(); sync(); }} />}
+        <Screen key={date ?? why} date={date} id={why} person={person} totals={totals} device={device} corrections={corrections} onSignOut={onSignOut} onDelete={onDelete} onNamed={onNamed} onWithdraw={onWithdraw} />
       </main>
     </div>
   );
