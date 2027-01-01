@@ -1,6 +1,7 @@
 // The operator's page (#165 part 6): reading reports and dealing with them. Only accounts on a secret list get in, and only with a second
 // code, asked at each visit. It tells no count, no account and nothing of a sign-in.
 import { cleanReport } from '../groups/report.mjs';
+import { KINDS, isOfGroup } from './measures.mjs';
 import { hashToken, readCookie, setCookie } from '../signin/cookies.mjs';
 import { open, seal } from '../site/seal.mjs';
 import { respond, signedIn } from '../submissions/accept.mjs';
@@ -21,11 +22,17 @@ const GROUPS = "SELECT id, name, about FROM groups WHERE state = 'ACTIVE' AND id
 const MEMBERS = `SELECT m.group_id, m.ref AS member, a.display_name AS name, m.role FROM group_members m JOIN accounts a ON a.id = m.account_id
   WHERE m.group_id IN (SELECT group_id FROM reports) ORDER BY m.role DESC, a.display_name, m.ref`;
 
+const MEASURES = `SELECT s.id AS measure, s.kind, coalesce(g.name, a.display_name) AS name, s.day, s.why, s.lifted_day, s.lifted_why
+  FROM measures s LEFT JOIN groups g ON g.id = s.group_id LEFT JOIN accounts a ON a.id = s.account_id ORDER BY s.lifted_day IS NOT NULL, s.day DESC, s.id`;
+/** The group of a report, and the person: of that group by their reference, or else whom the report is about. */
+const TARGET = `SELECT p.group_id, CASE WHEN ? = '' THEN p.reported_id ELSE (SELECT account_id FROM group_members WHERE group_id = p.group_id AND ref = ?) END AS account_id FROM reports p WHERE p.id = ?`;
+
 const need = (ok, code = 'VALIDATION_FAILED') => { if (!ok) throw new SubmissionError(code); };
+const withReason = (why) => { const reason = cleanReport(why); need(reason); return reason; };
 const utcDay = (ms) => new Date(ms).toISOString().slice(0, 10);
 
-/** db, clock, log, principal, changer: as for createGroups. operator: { accounts: the references that the app is told of them, code }, both secret. Gives { reads, changes, clean }. */
-export function createOperator({ db, clock, log, principal, changer, operator = {} }) {
+/** measures: from createDeletion. db, clock, log, principal, changer: as for createGroups. operator: { accounts: the references that the app is told of them, code }, both secret. Gives { reads, changes, clean }. */
+export function createOperator({ db, measures, clock, log, principal, changer, operator = {} }) {
   /** Whoever isn't listed is told that there is nothing here. */
   async function listed(who, request) {
     const { id } = await signedIn(db, who, request);
@@ -71,14 +78,13 @@ export function createOperator({ db, clock, log, principal, changer, operator = 
     const [groups, members, reports] = [await db.all(GROUPS), await db.all(MEMBERS), await db.all(REPORTS)];
     const now = new Map(groups.map(({ id, name, about }) => [id, { name, about, members: members.filter((m) => m.group_id === id).map(({ member, name: called, role }) => ({ member, name: called, owner: role === 'OWNER' })) }]));
     const told = reports.map(({ group_id: group, group_name: name, group_about: about, reported_name: reported, ...report }) => ({ ...report, then: { group: name, about, name: reported }, now: now.get(group) ?? null }));
-    return { status: 200, outcome: 'READ', body: { reports: told } };
+    return { status: 200, outcome: 'READ', body: { reports: told, measures: await db.all(MEASURES) } };
   });
 
   const deal = respond('operator-deal', log, async (request) => {
     await inside(changer, request);
     const { report, why } = await readBody(request, ['report', 'why']);
-    const reason = cleanReport(why);
-    need(reason);
+    const reason = withReason(why);
     await db.batch([['UPDATE reports SET dealt_day = ?, dealt_why = ? WHERE id = ? AND dealt_day IS NULL', utcDay(clock()), reason, report]]);
     const [now] = await db.all('SELECT dealt_why FROM reports WHERE id = ?', report);
     need(now, 'NOT_FOUND');
@@ -86,9 +92,32 @@ export function createOperator({ db, clock, log, principal, changer, operator = 
     return { status: 200, outcome: 'DEALT', body: {} };
   });
 
+  // Only about a group that was reported, and who is in it or was reported in it.
+  const act = respond('operator-act', log, async (request) => {
+    await inside(changer, request);
+    const { report, kind, member, why } = await readBody(request, ['report', 'kind', 'member', 'why']);
+    const reason = withReason(why);
+    need(Object.hasOwn(KINDS, kind) && !(isOfGroup(kind) && member));
+    const [found] = await db.all(TARGET, member, member, report);
+    const target = isOfGroup(kind) ? found?.group_id : found?.account_id;
+    need(target, 'NOT_FOUND');
+    await measures.take({ kind, target, why: reason });
+    return { status: 200, outcome: 'DONE', body: {} };
+  });
+
+  const lift = respond('operator-lift', log, async (request) => {
+    await inside(changer, request);
+    const { measure, why } = await readBody(request, ['measure', 'why']);
+    await measures.lift({ id: measure, why: withReason(why) });
+    return { status: 200, outcome: 'LIFTED', body: {} };
+  });
+
   return {
     reads: { 'GET /v1/operator/reports': read },
-    changes: { enter, deal },
-    clean: () => db.batch([['DELETE FROM reports WHERE dealt_day <= ?', utcDay(clock() - KEPT_DAYS * DAY)]]),
+    changes: { enter, deal, act, lift },
+    clean: async () => {
+      await db.batch([['DELETE FROM reports WHERE dealt_day <= ?', utcDay(clock() - KEPT_DAYS * DAY)]]);
+      await measures?.clean();
+    },
   };
 }

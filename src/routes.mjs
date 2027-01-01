@@ -21,7 +21,7 @@ export function createRoutes({ countSettings, totalSettings, groupSettings, grou
     return async (request) => (isFromTheApp(request, origin) ? handle(request) : refuse(request));
   };
   const groups = createGroups({ db, deletion, clock, log, principal, changer, consented, settings: groupSettings, kinds: groupKinds });
-  const desk = createOperator({ db, clock, log, principal, changer, operator });
+  const desk = createOperator({ db, measures: deletion?.measures, clock, log, principal, changer, operator });
   return {
     principal,
     clean: async () => { await clean(); await groups.clean(); await desk.clean(); },

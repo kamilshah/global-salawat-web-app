@@ -4,31 +4,14 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { DAY, MINUTE } from '../signin/lib/service.mjs';
 import { people, said } from '../groups/lib/people.mjs';
+import { CODE, desk } from './lib/desk.mjs';
 
-const CODE = 'made-up-operator-code-for-tests';
 const CLOSED = [404, 'NOT_FOUND'];
 const ASKED = [403, 'OPERATOR_CODE'];
 const LOCKED = [429, 'OPERATOR_LOCKED'];
-const ROUTES = [['GET', 'reports'], ['POST', 'enter', { code: CODE }], ['POST', 'deal', { report: 'x', why: 'Made-up reason' }]];
+const ROUTES = [['GET', 'reports'], ['POST', 'enter', { code: CODE }], ['POST', 'deal', { report: 'x', why: 'Made-up reason' }],
+  ['POST', 'act', { report: 'x', kind: 'GROUP_ABOUT', member: '', why: 'Made-up reason' }], ['POST', 'lift', { measure: 'x', why: 'Made-up reason' }]];
 
-/** One is the operator. Two owns "Blue Garden" with three in it, who has reported two. */
-async function desk(t, { code = CODE, listed = true } = {}) {
-  const operator = { accounts: [], code };
-  const logs = [];
-  const s = await people(t, 3, { operator, log: (line) => logs.push(line) });
-  const [one, two, three] = s.everybody;
-  if (listed) operator.accounts.push(one.account);
-  const { body: { group } } = await two.post('create', { key: crypto.randomUUID(), name: 'Blue Garden', about: 'Made-up purpose', agreed: true });
-  await three.join(await two.link(group));
-  const member = (await three.page(group)).members.find((m) => !m.you).member;
-  const report = (body = {}) => three.post('report', { group, key: crypto.randomUUID(), subject: 'MEMBER', member, reason: 'ABUSE', words: 'Secret made-up words', ...body });
-  await report();
-  const ask = (p, method, name, body, headers = {}) => p.ask(`${method} /v1/operator/${name}`, { headers: { 'x-account': p.account, ...headers }, body });
-  const enter = (p = one, given = CODE) => ask(p, 'POST', 'enter', { code: given });
-  const read = async () => (await ask(one, 'GET', 'reports')).body.reports;
-  const deal = (id, why = 'Made-up reason') => ask(one, 'POST', 'deal', { report: id, why });
-  return { ...s, logs, operator, one, two, three, group, member, report, ask, enter, read, deal };
-}
 const today = (s) => new Date(s.clock.now).toISOString().slice(0, 10);
 
 test('only a listed account gets in, and only with the code', async (t) => {

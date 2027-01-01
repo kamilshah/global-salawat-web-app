@@ -39,6 +39,10 @@ const ROOM_FOR_A_PUBLIC_ONE = "(? = 'PRIVATE' OR (SELECT count(*) FROM groups WH
 const BY_AN_OWNER = "EXISTS (SELECT 1 FROM group_members WHERE group_id = ? AND account_id = ? AND role = 'OWNER')";
 const ROOM_FOR_ONE_MORE = '(SELECT count(*) FROM group_members WHERE account_id = ?) < ?';
 
+/** What an operator has done to the person, or to a group that they own (#165 part 6). */
+const NOTICES = `SELECT kind, group_id AS "group", day, why, lifted_day, lifted_why FROM measures
+  WHERE account_id = ? OR group_id IN (SELECT group_id FROM group_members WHERE account_id = ? AND role = 'OWNER') ORDER BY day DESC, id`;
+
 const need = (ok, code = 'VALIDATION_FAILED') => { if (!ok) throw new SubmissionError(code); };
 const utcDay = (ms) => new Date(ms).toISOString().slice(0, 10);
 /** Another one for each group, so that nobody can be followed between groups. */
@@ -346,7 +350,8 @@ export function createGroups({ db, deletion, clock, log, principal, changer, con
 
   const list = respond('groups', log, async (request) => {
     const { id } = await signedIn(db, principal, request);
-    return { status: 200, outcome: 'READ', body: { groups: (await db.all(MINE, id)).map(told), ...(!(open.private && open.public) && { open: { private: open.private, public: open.public } }) } };
+    const notices = await db.all(NOTICES, id, id);
+    return { status: 200, outcome: 'READ', body: { groups: (await db.all(MINE, id)).map(told), ...(notices.length && { notices }), ...(!(open.private && open.public) && { open: { private: open.private, public: open.public } }) } };
   });
 
   // For anybody signed in: names and words are all that is told of a group before joining, and who runs it.

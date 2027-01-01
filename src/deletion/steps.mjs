@@ -1,6 +1,8 @@
 // Deleting an account or a group in steps, each of which is stored whole or not at all, so that it can stop anywhere and be gone on with
 // (#120; #57 TD-10). What must never happen is refused by the database itself: migrations/0006_delete_account.sql,
 // and for groups (#134) migrations/0010_delete_group.sql.
+import { createMeasures } from '../operator/measures.mjs';
+
 const WAITING = "SELECT id, 1 AS is_group FROM groups WHERE state = 'DELETING' UNION ALL SELECT id, 0 FROM accounts WHERE state = 'DELETING' ORDER BY 2 DESC, 1";
 const BY_ACCOUNT = ['operation_keys', 'sessions', 'adult_confirmations', 'consents', 'timezone_history', 'account_counters'];
 /** Where each kind is kept, and its entries in the journal. */
@@ -16,6 +18,7 @@ const ONLY_OWNER_OF = `SELECT m.group_id AS id FROM group_members m JOIN groups 
  * goOnAll(): that for every deletion that is waiting. standing(ref): how it is with the account of a reference: 'DELETED', 'STOPPED', or
  * null if it isn't being deleted. beginGroup(id, owner): the group is gone for everybody, if that account is its owner; goOnGroup and
  * tryToGoOnGroup are as for an account. deleteAgain(): once after a restore, before anybody can use the app; gives how many it deleted.
+ * measures: what an operator has done (see operator/measures.mjs), which the journal keeps through a restore too.
  */
 export function createDeletion({ db, journal, clock, log, rows }) {
   if (!Number.isSafeInteger(rows) || rows < 1) throw new Error('DELETE_CHUNK_ROWS is [TBD]');
@@ -73,16 +76,21 @@ export function createDeletion({ db, journal, clock, log, rows }) {
   }
 
   /** Only the fixed names of the database are logged, as any other text could hold details. */
-  const stopped = (error) => {
-    log({ event: 'deletion-waiting', outcome: 'STOPPED', ...(/^[A-Z_]+$/.test(error.message) && { reason: error.message }) });
+  const stoppedAt = (event) => (error) => {
+    log({ event, outcome: 'STOPPED', ...(/^[A-Z_]+$/.test(error.message) && { reason: error.message }) });
     return 'STOPPED';
   };
+  const stopped = stoppedAt('deletion-waiting');
   const orStopped = (work) => (id) => work(id).then((outcome) => { log({ event: 'deletion-waiting', outcome }); return outcome; }, stopped);
   const [tryToGoOn, tryToGoOnGroup] = [orStopped(goOn), orStopped(goOnGroup)];
 
+  const measures = createMeasures({ db, journal, clock, stopped: stoppedAt('measures-waiting') });
+
   async function goOnAll() {
-    const waiting = await db.all(WAITING).catch((error) => { stopped(error); return []; });
+    const waiting = await db.all(WAITING).catch((error) => { stopped(error); return null; });
+    if (!waiting) return;
     for (const { id, is_group: isGroup } of waiting) await (isGroup ? tryToGoOnGroup : tryToGoOn)(id);
+    await measures.tryToNoteAll();
   }
 
   async function standing(ref) {
@@ -127,8 +135,9 @@ export function createDeletion({ db, journal, clock, log, rows }) {
       await goOn(id);
       count += 1;
     }
+    await measures.again();
     return count;
   }
 
-  return { begin, goOn, tryToGoOn, goOnAll, standing, beginGroup, goOnGroup, tryToGoOnGroup, deleteAgain };
+  return { begin, goOn, tryToGoOn, goOnAll, standing, beginGroup, goOnGroup, tryToGoOnGroup, deleteAgain, measures };
 }

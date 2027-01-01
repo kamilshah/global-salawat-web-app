@@ -8,7 +8,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
-const COPIED = ['package.json', 'src', 'migrations', 'tests/db/lib', 'tests/submissions/lib', 'tests/signin/lib', 'tests/groups/lib', 'tests/operator/operator.test.mjs'];
+const COPIED = ['package.json', 'src', 'migrations', 'tests/db/lib', 'tests/submissions/lib', 'tests/signin/lib', 'tests/groups/lib', 'tests/operator'];
 const HANDLER = 'src/operator/handler.mjs';
 const TABLES = 'migrations/0018_operator.sql';
 const LISTED = 'only a listed account';
@@ -20,13 +20,26 @@ const GONE = 'what was deleted';
 const DEALT = 'dealing with a report';
 const KEPT = 'a report goes 90 days';
 const LOGGED = 'nothing of a report';
+const MEASURES = 'src/operator/measures.mjs';
+const DONE = 'migrations/0019_measures.sql';
+const WORDS = 'the words of a group';
+const NAME = 'the reported person, or another';
+const NEEDS = 'an action needs';
+const AGAIN = 'sent again after';
+const TELLS = 'the person, or the owners';
+const WHILE = 'what was done is kept';
+const GOES = 'it goes with the account';
+const JOURNAL = 'the journal holds an id';
+const RESTORE = 'a restore undoes nothing';
 
 // [file, what is protected, text (exactly one), replacement, start of the test that must fail]
 const LIST = [
   [HANDLER, 'only who is listed', 'works && operator.accounts?.includes(ref)', 'works', LISTED],
   [HANDLER, 'a code that is long enough', 'operator.code.length >= SHORTEST', 'true', SETTING],
   [HANDLER, 'reading needs the code', 'await inside(principal, request);', 'await listed(principal, request);', LISTED],
-  [HANDLER, 'dealing needs the code', 'await inside(changer, request);', 'await listed(changer, request);', LISTED],
+  [HANDLER, 'dealing needs the code', "await inside(changer, request);\n    const { report, why }", "await listed(changer, request);\n    const { report, why }", LISTED],
+  [HANDLER, 'acting needs the code', "await inside(changer, request);\n    const { report, kind", "await listed(changer, request);\n    const { report, kind", LISTED],
+  [HANDLER, 'lifting needs the code', "await inside(changer, request);\n    const { measure", "await listed(changer, request);\n    const { measure", LISTED],
   [HANDLER, 'the right code', "need(await hashToken(code.trim()) === await hashToken(operator.code), 'OPERATOR_CODE');", '', LISTED],
   [HANDLER, 'the end of a visit', 'until !== null && clock() < Number(until)', 'until !== null', VISIT],
   [HANDLER, 'one sign-in', "`operator.${await hashToken(readCookie(request, 'session'))}`", "'operator'", VISIT],
@@ -36,7 +49,7 @@ const LIST = [
   [HANDLER, 'no id of a group', '({ group_id: group, group_name: name,', '({ group_name: name,', TOLD],
   [HANDLER, 'the words as they were', 'then: { group: name, about, name: reported }', 'then: { group: name, name: reported }', TOLD],
   [HANDLER, 'a group that has gone', 'now.get(group) ?? null', 'now.get(group) ?? {}', GONE],
-  [HANDLER, 'a reason', '    need(reason);\n', '', DEALT],
+  [HANDLER, 'a reason', 'need(reason); return reason;', 'return reason ?? why;', DEALT],
   [HANDLER, 'once', "need(now.dealt_why === reason, 'REPORT_DEALT');", '', DEALT],
   [HANDLER, 'a report that is there', "need(now, 'NOT_FOUND');", 'if (!now) return { status: 200, outcome: \'DEALT\', body: {} };', DEALT],
   [HANDLER, 'those that wait come first', 'p.dealt_day IS NOT NULL, ', '', DEALT],
@@ -46,6 +59,32 @@ const LIST = [
   ['src/routes.mjs', 'the clear-out', ' await desk.clean();', '', KEPT],
   [TABLES, 'not lost while it waits', "WHEN OLD.dealt_day IS NULL BEGIN\n  SELECT RAISE(ABORT, 'REPORT_WAITS');", "WHEN OLD.dealt_day IS NULL BEGIN\n  SELECT 1;", KEPT],
   [TABLES, 'the tries go with the account', 'DELETE FROM operator_tries WHERE account_id = NEW.id;', 'SELECT 1;', LOGGED],
+  [HANDLER, 'a known kind', 'Object.hasOwn(KINDS, kind) && ', '', NEEDS],
+  [HANDLER, 'no person for a group', ' && !(isOfGroup(kind) && member)', '', NEEDS],
+  [HANDLER, 'only who is in the reported group', 'WHERE group_id = p.group_id AND ref = ?)', 'WHERE ref = ?)', NEEDS],
+  [HANDLER, 'the clear-out of what was done', '      await measures?.clean();\n', '', WHILE],
+  [MEASURES, 'the first reason stays', "need((await find(`kind = ? AND ${column(kind)} = ? AND lifted_day IS NULL`, kind, target))?.why === why, 'MEASURE_TAKEN');", '', AGAIN],
+  [MEASURES, 'lifted once', "need(now.lifted_why === why, 'MEASURE_TAKEN');", '', AGAIN],
+  [MEASURES, 'a name of a group isn’t lifted', " AND kind IN (${LASTING})`, utcDay(clock()), why, id", '`, utcDay(clock()), why, id', 'a group gets a neutral name'],
+  [MEASURES, 'lifting is noted too', 'lifted_why = ?, noted = 0', 'lifted_why = ?', JOURNAL],
+  [MEASURES, 'done without the journal', 'const tryToNoteAll = () => noteAll().catch(stopped);', 'const tryToNoteAll = noteAll;', JOURNAL],
+  [MEASURES, 'lifted again after a restore', '...(end ? [', '...(false ? [', RESTORE],
+  [MEASURES, 'not anew after its time', "(end <= goneBy() && !await find('id = ?', id))", 'false', RESTORE],
+  [MEASURES, 'not before its time', 'lifted_day <= ? OR', 'lifted_day IS NOT ? OR', WHILE],
+  [MEASURES, 'the journal is cleared', "await journal.batch([['DELETE FROM measure_entries WHERE measure_id = ?', id]]);", ';', WHILE],
+  [MEASURES, 'but not of what is in force', '!held.has(e.id)', 'true', WHILE],
+  ['src/deletion/steps.mjs', 'after a restore', '    await measures.again();\n', '', RESTORE],
+  ['src/deletion/steps.mjs', 'the timer', '    await measures.tryToNoteAll();\n', '', JOURNAL],
+  ['src/submissions/accept.mjs', 'said as what it is', ", 'MEASURE_IN_FORCE'", '', WORDS],
+  ['src/groups/handler.mjs', 'only owners are told of a group', "account_id = ? AND role = 'OWNER') ORDER", 'account_id = ?) ORDER', TELLS],
+  [DONE, 'words can’t come back', "WHEN NEW.about IS NOT NULL AND EXISTS", 'WHEN 0 AND EXISTS', WORDS],
+  [DONE, 'until it is lifted', "kind = 'GROUP_ABOUT' AND lifted_day IS NULL", "kind = 'GROUP_ABOUT'", WORDS],
+  [DONE, 'a name can’t come back', "AND NEW.display_name <> 'Renamed person'", 'AND 0', NAME],
+  [DONE, 'until that is lifted', "kind = 'ACCOUNT_NAME' AND lifted_day IS NULL", "kind = 'ACCOUNT_NAME'", NAME],
+  [DONE, 'never another reason', 'OR NEW.why IS NOT OLD.why', '', WHILE],
+  [DONE, 'not lost while in force', "state = 'ACTIVE')) BEGIN\n  SELECT RAISE(ABORT, 'MEASURE_FIXED');", "state = 'ACTIVE')) BEGIN\n  SELECT 1;", WHILE],
+  [DONE, 'it goes with the group', 'DELETE FROM measures WHERE group_id = NEW.id;', 'SELECT 1;', GOES],
+  [DONE, 'it goes with the account', 'DELETE FROM measures WHERE account_id = NEW.id;', 'SELECT 1;', GOES],
 ];
 
 function failingTests(t, target, edit) {
@@ -56,7 +95,7 @@ function failingTests(t, target, edit) {
   writeFileSync(join(dir, target), edit(readFileSync(join(dir, target), 'utf8')));
   const { NODE_TEST_CONTEXT, ...env } = process.env;
   return new Promise((resolve) => {
-    execFile(process.execPath, ['--no-warnings', '--test', '--test-reporter=tap', 'tests/operator/operator.test.mjs'], { cwd: dir, env, timeout: 60_000 }, (_error, stdout) => {
+    execFile(process.execPath, ['--no-warnings', '--test', '--test-reporter=tap', 'tests/operator/operator.test.mjs', 'tests/operator/measures.test.mjs'], { cwd: dir, env, timeout: 60_000 }, (_error, stdout) => {
       resolve([...stdout.matchAll(/^\s*not ok \d+ - (.*)$/gm)].map((m) => m[1]));
     });
   });

@@ -77,7 +77,7 @@ const GROUPS = [
     ['a started sign-up', "      ['DELETE FROM started_sign_ups WHERE sub IN (SELECT sub FROM sign_in_identities WHERE account_id = ?)', id],\n", '', EVERYTHING],
     ['one does not hold up another', 'return outcome; }, stopped);', 'return outcome; });', 'one deletion that can’t go on'],
     ['only fixed names in the log', '/^[A-Z_]+$/.test(error.message) && ', '', 'without the journal'],
-    ['a broken database is told', '.catch((error) => { stopped(error); return []; })', '', 'a database that can’t be read'],
+    ['a broken database is told', '.catch((error) => { stopped(error); return null; })', '', 'a database that can’t be read'],
     ['a number of rows', "if (!Number.isSafeInteger(rows) || rows < 1) throw", 'if (false) throw', 'it does not start without'],
   ]],
   [SERVER, 'src/deletion/steps.mjs', [
@@ -131,7 +131,7 @@ const GROUPS = [
     ['who asks who is signed in', 'const session = await findSession(request, now) ?? await refuseSignedOut(request);', "const session = await findSession(request, now); need(session, 'UNAUTHENTICATED');", 'the other devices'],
   ]],
   [SERVER, 'src/submissions/accept.mjs', [
-    ['refused, and not a fault', "['ACCOUNT_DELETING', 'GROUP_NEEDS_OWNER'].includes(error?.message) ? error.message : ", '', 'a count or correction'],
+    ['refused, and not a fault', "['ACCOUNT_DELETING', 'GROUP_NEEDS_OWNER', 'MEASURE_IN_FORCE'].includes(error?.message) ? error.message : ", '', 'a count or correction'],
     ['no reading', "  if (account.state !== 'ACTIVE') throw new SubmissionError('ACCOUNT_DELETING'); // since the request was let in\n", '', 'nothing is read'],
   ]],
 ];
