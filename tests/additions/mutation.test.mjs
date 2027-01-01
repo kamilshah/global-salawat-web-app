@@ -11,9 +11,10 @@ const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const COPIED = ['package.json', 'src', 'migrations', 'tests/db/lib', 'tests/additions', 'tests/submissions/lib', 'tests/synthetic/lib'];
 const RULES = 'tests/additions/additions.test.mjs';
 const SCHEMA = 'tests/additions/schema.test.mjs';
-const [HOURLY, SEPARATE, ONCE, KEPT, LOST, LATE, BACK, ENDED, BETWEEN, CEILING, CLEAR, STRANGE, VALUES, STORED, SENSE, CHANGE, MISSING, ONE] = [
+const [HOURLY, SEPARATE, ONCE, KEPT, LOST, LATE, BACK, ENDED, BETWEEN, CEILING, CLEAR, STRANGE, VALUES, STORED, SENSE, CHANGE, MISSING, ONE, FULL, GONE, PLAN] = [
   'when a code ends is rounded', 'of the separate additions', 'a number is added once', 'what is stored is', 'an answer that is lost', 'a retry is new up to', 'a number is taken back once', 'a code that is not known', 'another request saves',
   'all additions of 24 hours', 'ended codes go', 'a request with anything else', 'it doesn’t start', 'a code is stored once', 'only what makes sense', 'of a stored one only', 'without one of its counters', 'there is one number',
+  'another request saves the same code in between and the ceiling', 'the code was there', 'the order of the additions',
 ];
 
 // [test file, changed file, [[what, text, replacement, start of the test that must fail]]]
@@ -32,10 +33,14 @@ const GROUPS = [
     ['the ceiling', '+ ? <= ?`', '+ ? <= ? + 1e9`', CEILING],
     ['of 24 hours', 'now + CODE_KEPT - DAY', 'now', CEILING],
     ['to the millisecond', 'FROM additions WHERE expires_at > ?)', 'FROM additions WHERE expires_at >= ?)', CEILING],
-    ['told that it is not counted', "if (!(await db.all(FIND, code)).length) throw new SubmissionError('DAY_FULL');", '', CEILING],
+    ['told that it is not counted', "if (!row) throw new SubmissionError('DAY_FULL');", 'if (!row) return answer(201, \'ADDED\', { units });', CEILING],
+    ['other units also when the day is full', "      if (row.units !== units) throw new SubmissionError('OP_CONFLICT');\n", '', FULL],
+    ['what is stored is the answer', "answer(201, 'ADDED', row)", "answer(201, 'ADDED', { units })", FULL],
+    ['to be tried again', "        throw new SubmissionError('STORAGE_TRANSIENT');\n", '', GONE],
+    ['the minute that is lost', 'if (settings.CODE_SLACK < 5 * MINUTE)', 'if (false)', VALUES],
     ['small steps', 'LIMIT ?)', 'LIMIT ? * 100)', CLEAR],
     ['a few steps at a time', 'step < CLEAR_STEPS', 'true', CLEAR],
-    ['only ended ones', "FROM additions WHERE expires_at <= ? ORDER", "FROM additions WHERE expires_at <= ? + 1e9 ORDER", CLEAR],
+    ['only ended ones', 'WHERE expires_at <= ? LIMIT ?)', 'WHERE expires_at <= ? + 1e9 LIMIT ?)', CLEAR],
     ['nothing else in it', '  need(Object.keys(body).length === count);\n', '', STRANGE],
     ['a random code', 'CODE.test(body.code)', 'body.code', STRANGE],
     ['a whole number', 'Number.isInteger(units) && ', '', STRANGE],
@@ -48,7 +53,7 @@ const GROUPS = [
     ['a code outlives its retries', 'Math.max(settings.RETRY_FOR + settings.CODE_SLACK, DAY)', 'DAY', VALUES],
     ['a code lasts for the ceiling', 'Math.max(settings.RETRY_FOR + settings.CODE_SLACK, DAY)', 'settings.RETRY_FOR + settings.CODE_SLACK', VALUES],
   ]],
-  [RULES, 'migrations/0017_additions.sql', [
+  [RULES, 'migrations/0018_additions.sql', [
     ['units in the pool', 'pool_units = pool_units + NEW.units', 'pool_units = pool_units', ONCE],
     ['counted as separate', '  UPDATE addition_cohort SET n = n + 1;\n', '', ONCE],
     ['taken back from everything', 'UPDATE global_counter SET corrected_units = corrected_units + NEW.units;', '', BACK],
@@ -56,11 +61,13 @@ const GROUPS = [
     ['what was taken back is not counted as separate', 'n = n - 1', 'n = n', SEPARATE],
     ['only of this period', ' WHERE NEW.period = (SELECT period_id FROM period_cohort)', '', SEPARATE],
   ]],
-  [SCHEMA, 'migrations/0017_additions.sql', [
+  [SCHEMA, 'migrations/0018_additions.sql', [
     ['once', "  SELECT RAISE(ABORT, 'ADDITION_KNOWN') WHERE EXISTS (SELECT 1 FROM additions WHERE code = NEW.code);\n", '', STORED],
     ['not taken back from the start', "  SELECT RAISE(ABORT, 'ADDITION_FIXED') WHERE NEW.undone = 1;\n", '', SENSE],
     ['a hash and no code', " CHECK (length(code) = 64 AND code NOT GLOB '*[^0-9a-f]*')", '', SENSE],
     ['a number', ' CHECK (units >= 1)', '', SENSE],
+    ['no order', ', WITHOUT ROWID', '', PLAN],
+    ['the index is enough', '(expires_at, units)', '(expires_at)', PLAN],
     ['a real month', " CHECK (month IS strftime('%Y-%m', month || '-01'))", '', SENSE],
     ['a real period', ' CHECK (period >= 1)', '', SENSE],
     ['the period stays', ' AND NEW.period = OLD.period', '', CHANGE],
