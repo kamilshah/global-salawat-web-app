@@ -428,6 +428,22 @@ GROUPS.push(
   ]],
 );
 
+// Today's prayer times (#188). These need no browser.
+GROUPS.push(
+  ['prayer-times', 'src/app/prayer-times.mjs', [
+    ['the approved method', 'CalculationMethod.MoonsightingCommittee()', 'CalculationMethod.MuslimWorldLeague()', 'the times through the year'],
+    ['the choice for Asr is used', '  method.madhab = MADHAB[asr];\n', '', 'the times through the year'],
+    ['UK clock time', "const clock = timeIn(UK);", "const clock = timeIn('UTC');", 'the times through the year'],
+    ['the date is read where it was made', 'new Date(year, month - 1, day)', 'new Date(date)', 'the times are UK clock times'],
+    ['today is the date in the UK', 'todayInUk = dateIn(UK)', "todayInUk = dateIn('UTC')", 'today is the date in the UK'],
+    ['a known way to work out Asr', '!ASR.includes(asr) || ', '', 'without a town'],
+    ['a real position', '!Number.isFinite(town?.[2]) || !Number.isFinite(town[3])', '!town', 'without a town'],
+    ['a real date', ' || !isDate(date)', '', 'without a town'],
+    ['no times that can’t be worked out', '  if (NAMES.some(([, key]) => Number.isNaN(times[key].getTime()))) return null;\n', '', 'without a town'],
+  ]],
+  ['prayer-times', 'src/app/towns.mjs', [['a town just below 55 degrees stays below it', '54.99859', '55', 'the rule for the north']]],
+);
+
 // Public groups on the screens (#151).
 const PUB_MADE = 'a public group is made';
 const PUB_RETRY = 'choosing private after a lost public try';
