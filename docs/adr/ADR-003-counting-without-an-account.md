@@ -88,7 +88,7 @@ One setting turns this on, and only the value `on` does. Where it is off, the ap
 - History, corrections by day and the display name are not shown to somebody who only counts.
 - The app has two ways of counting until groups change too.
 - Not anonymous by claim: an internet address still reaches the server with each request. The assessment in #170 decides how that is treated.
-- The migration takes the next free number when it is merged. 0016 is taken since #167 was merged, and the pull requests that build on it hold 0017 to 0021 today, so whichever is merged later is renumbered.
+- The migration takes the next free number when it is merged. 0016 and 0017 are taken since #167 and #194 were merged, so it is 0018 now.
 
 ## How it is tested
 Each rule above gets a test that fails without it: a repeat, a lost answer, a number refused for a limit for longer than the retry time, a repeat at, before and after the time limit, a second undo, an undo in the next month, an undo after midnight, an undo of an unknown code, a late copy of an add that arrives after its undo, a shared total with both kinds of counts, two requests at once, two tabs of which one is refused and one gets no answer, the ceiling, the clear-out with unchanged totals, and a request in which anything personal is refused. Invariants I3 and I6 are checked after each of them. D1 runs the same tests as local SQLite.
