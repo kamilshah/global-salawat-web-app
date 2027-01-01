@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const COPIED = ['package.json', 'src', 'migrations', 'tests/db/lib', 'tests/submissions/lib', 'tests/signin/lib', 'tests/groups/lib', 'tests/operator'];
 const HANDLER = 'src/operator/handler.mjs';
-const TABLES = 'migrations/0019_operator.sql';
+const TABLES = 'migrations/0020_operator.sql';
 const LISTED = 'only a listed account';
 const SETTING = 'without a setting';
 const VISIT = 'a visit ends';
@@ -21,7 +21,7 @@ const DEALT = 'dealing with a report';
 const KEPT = 'a report goes 90 days';
 const LOGGED = 'nothing of a report';
 const MEASURES = 'src/operator/measures.mjs';
-const DONE = 'migrations/0020_measures.sql';
+const DONE = 'migrations/0021_measures.sql';
 const WORDS = 'the words of a group';
 const NAME = 'the reported person, or another';
 const NEEDS = 'an action needs';
@@ -92,7 +92,7 @@ const LIST = [
   [DONE, 'a name can’t come back', "AND NEW.display_name <> 'Renamed person'", 'AND 0', NAME],
   [DONE, 'until that is lifted', "kind = 'ACCOUNT_NAME' AND lifted_day IS NULL", "kind = 'ACCOUNT_NAME'", NAME],
   [DONE, 'never another reason', 'OR NEW.why IS NOT OLD.why', '', WHILE],
-  ['migrations/0022_suspend.sql', 'not lost while in force', "RAISE(ABORT, 'MEASURE_FIXED')", '1', WHILE],
+  ['migrations/0023_suspend.sql', 'not lost while in force', "RAISE(ABORT, 'MEASURE_FIXED')", '1', WHILE],
   [DONE, 'it goes with the group', 'DELETE FROM measures WHERE group_id = NEW.id;', 'SELECT 1;', GOES],
   ['src/groups/handler.mjs', 'its name and total', 'g.hidden ? {', 'false ? {', SECRET],
   ['src/groups/handler.mjs', 'its page', "    need(!mine.hidden, 'GROUP_HIDDEN');\n", '', SECRET],
@@ -103,11 +103,11 @@ const LIST = [
   ['src/groups/handler.mjs', 'joining a public one', "state = 'ACTIVE' AND NOT ${HIDDEN}`;", "state = 'ACTIVE'`;", NOBODY],
   ['src/groups/handler.mjs', 'nobody is stuck in it', "['group-leave', 'group-delete']", "['group-delete']", LEAVE],
   ['src/groups/handler.mjs', 'nor its owner', "['group-leave', 'group-delete']", "['group-leave']", LEAVE],
-  ['migrations/0021_hide_group.sql', 'links end', 'DELETE FROM group_invitations WHERE group_id = NEW.group_id;', 'SELECT 1;', 'shown again'],
-  ['migrations/0021_hide_group.sql', 'no new member', "BEFORE INSERT ON group_members\nWHEN", 'BEFORE INSERT ON group_members\nWHEN 0 AND', ITSELF],
-  ['migrations/0021_hide_group.sql', 'no new link', "BEFORE INSERT ON group_invitations\nWHEN", 'BEFORE INSERT ON group_invitations\nWHEN 0 AND', ITSELF],
-  ['migrations/0021_hide_group.sql', 'no new count', "WHEN NEW.kind = 'ADD' AND", 'WHEN 0 AND', ITSELF],
-  ['migrations/0021_hide_group.sql', 'a correction goes on', "WHEN NEW.kind = 'ADD' AND", 'WHEN', NOBODY],
+  ['migrations/0022_hide_group.sql', 'links end', 'DELETE FROM group_invitations WHERE group_id = NEW.group_id;', 'SELECT 1;', 'shown again'],
+  ['migrations/0022_hide_group.sql', 'no new member', "BEFORE INSERT ON group_members\nWHEN", 'BEFORE INSERT ON group_members\nWHEN 0 AND', ITSELF],
+  ['migrations/0022_hide_group.sql', 'no new link', "BEFORE INSERT ON group_invitations\nWHEN", 'BEFORE INSERT ON group_invitations\nWHEN 0 AND', ITSELF],
+  ['migrations/0022_hide_group.sql', 'no new count', "WHEN NEW.kind = 'ADD' AND", 'WHEN 0 AND', ITSELF],
+  ['migrations/0022_hide_group.sql', 'a correction goes on', "WHEN NEW.kind = 'ADD' AND", 'WHEN', NOBODY],
   [HANDLER, 'deleting needs the code', "await inside(changer, request);\n    const { why, ...about", "await listed(changer, request);\n    const { why, ...about", LISTED],
   [HANDLER, 'not themselves', 'need(target !== own);', '', SELF],
   [HANDLER, 'nor in once suspended', ' && !suspended', '', SELF],
@@ -123,11 +123,11 @@ const LIST = [
   ['src/signin/handler.mjs', 'no new name', '    await needNotSuspended(id);\n    const body', '    const body', OUT],
   ['src/signin/handler.mjs', 'no consent', '    await needNotSuspended(id);\n    const said', '    const said', OUT],
   ['src/signin/handler.mjs', 'the app is told', '...(await suspended(session.id) && { suspended: true })', '', OUT],
-  ['migrations/0022_suspend.sql', 'out of their groups', 'DELETE FROM group_members WHERE account_id = NEW.account_id;', 'SELECT 1;', OUT],
-  ['migrations/0022_suspend.sql', 'no new count', 'BEFORE INSERT ON ledger\nWHEN', 'BEFORE INSERT ON ledger\nWHEN 0 AND', OUT],
-  ['migrations/0022_suspend.sql', 'until it is lifted', "BEFORE INSERT ON ledger\nWHEN EXISTS (SELECT 1 FROM measures WHERE account_id = NEW.account_id AND kind = 'ACCOUNT_SUSPENDED' AND lifted_day IS NULL)", "BEFORE INSERT ON ledger\nWHEN EXISTS (SELECT 1 FROM measures WHERE account_id = NEW.account_id AND kind = 'ACCOUNT_SUSPENDED')", 'lifted, a person'],
-  ['migrations/0022_suspend.sql', 'in no group', 'BEFORE INSERT ON group_members\nWHEN', 'BEFORE INSERT ON group_members\nWHEN 0 AND', 'a count that was stored'],
-  ['migrations/0022_suspend.sql', 'each time', " AND kind <> 'ACCOUNT_GROUP_DELETED'", '', EVERYBODY],
+  ['migrations/0023_suspend.sql', 'out of their groups', 'DELETE FROM group_members WHERE account_id = NEW.account_id;', 'SELECT 1;', OUT],
+  ['migrations/0023_suspend.sql', 'no new count', 'BEFORE INSERT ON ledger\nWHEN', 'BEFORE INSERT ON ledger\nWHEN 0 AND', OUT],
+  ['migrations/0023_suspend.sql', 'until it is lifted', "BEFORE INSERT ON ledger\nWHEN EXISTS (SELECT 1 FROM measures WHERE account_id = NEW.account_id AND kind = 'ACCOUNT_SUSPENDED' AND lifted_day IS NULL)", "BEFORE INSERT ON ledger\nWHEN EXISTS (SELECT 1 FROM measures WHERE account_id = NEW.account_id AND kind = 'ACCOUNT_SUSPENDED')", 'lifted, a person'],
+  ['migrations/0023_suspend.sql', 'in no group', 'BEFORE INSERT ON group_members\nWHEN', 'BEFORE INSERT ON group_members\nWHEN 0 AND', 'a count that was stored'],
+  ['migrations/0023_suspend.sql', 'each time', " AND kind <> 'ACCOUNT_GROUP_DELETED'", '', EVERYBODY],
   [DONE, 'it goes with the account', 'DELETE FROM measures WHERE account_id = NEW.id;', 'SELECT 1;', GOES],
 ];
 
