@@ -416,6 +416,20 @@ GROUPS.push(
   ]],
 );
 
+// A person's own Khatam (#187).
+if (findBrowser()) GROUPS.push(
+  ['khatam', 'src/app/Khatam.jsx', [
+    ['only an ayah that the surah has', "if (!isPlace(next)) { setTold({ wrong: 'ayah' }); return; }", '', 'an ayah that the surah does not have'],
+    ['only a place is shown', '(isPlace(items[0]) ? items[0] : null)', '(items[0] ?? null)', 'what the device holds that is no place'],
+    ['each account its own', 'store.update(account, (items) => (isPlace', "store.update('somebody-else', (items) => (isPlace", 'another account on the device'],
+    ['not saved is said', "{ saved: true } : { failed: true }", '{ saved: true } : { saved: true }', 'a device that can’t save'],
+    ['a failed read is not an empty one', "() => setPlace('failed')", '() => setPlace(null)', 'a device that can’t save'],
+    ['starting again asks first', 'setFailed(false); setAsking(true);', 'clear();', 'the last ayah completes it'],
+    ['nothing is sent', 'const keep = (next) =>', "const keep = (next) => fetch('/v1/khatam', { method: 'POST' }).catch(() => {}) &&", 'nothing is sent'],
+  ]],
+  ['khatam', 'src/app/device.mjs', [['deleting the account clears it', ', khatamStore()]', ']', 'deleting the account here']]],
+);
+
 // Public groups on the screens (#151).
 const PUB_MADE = 'a public group is made';
 const PUB_RETRY = 'choosing private after a lost public try';
@@ -497,5 +511,5 @@ test('each protection of the app and the local server has a test that fails with
 
 test('the unchanged copy passes, so a failure above means the removal was noticed', async (t) => {
   assert.deepEqual(await failingTests(t, 'server', 'src/app/app.css', (source) => source), []);
-  if (findBrowser()) for (const file of ['home', 'count', 'history', 'access', 'signin', 'leaving', 'everybody', 'deleting', 'total', 'name', 'groups', 'about']) assert.deepEqual(await failingTests(t, file, 'src/app/app.css', (source) => source), []);
+  if (findBrowser()) for (const file of ['home', 'count', 'history', 'access', 'signin', 'leaving', 'everybody', 'deleting', 'total', 'name', 'groups', 'about', 'khatam']) assert.deepEqual(await failingTests(t, file, 'src/app/app.css', (source) => source), []);
 });

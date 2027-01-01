@@ -9,6 +9,9 @@ export const lastAccount = () => { try { return localStorage.getItem(LAST); } ca
 /** Null forgets it, such as when the person signs out here. */
 export const keepLast = (account) => { try { if (account) localStorage.setItem(LAST, account); else localStorage.removeItem(LAST); } catch { /* then it is not told */ } };
 
-/** Removes all counts and corrections of one account. Only once the server has said that it is deleted. Gives whether the device did it. */
-export const clearDevice = (account) => Promise.all([indexedDbStore(), indexedDbStore({ name: 'global-salawat-corrections' })]
+/** Where a person is in their own Khatam (#187). */
+export const khatamStore = () => indexedDbStore({ name: 'global-salawat-khatam' });
+
+/** Removes all counts and corrections of one account, and its place in the Khatam. Only once the server has said that it is deleted. Gives whether the device did it. */
+export const clearDevice = (account) => Promise.all([indexedDbStore(), indexedDbStore({ name: 'global-salawat-corrections' }), khatamStore()]
   .map((store) => store.update(account, (items) => { items.length = 0; }))).then(() => true, () => false);
