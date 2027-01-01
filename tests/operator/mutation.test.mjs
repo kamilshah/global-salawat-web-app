@@ -121,7 +121,6 @@ const LIST = [
   ['src/routes.mjs', 'nothing is changed', 'changer: unlessSuspended(changer)', 'changer', OUT],
   ['src/routes.mjs', 'no group is looked for', 'finder: unlessSuspended(principal)', 'finder: principal', OUT],
   ['src/signin/handler.mjs', 'no new name', '    await needNotSuspended(id);\n    const body', '    const body', OUT],
-  ['src/signin/handler.mjs', 'no consent', '    await needNotSuspended(id);\n    const said', '    const said', OUT],
   ['src/signin/handler.mjs', 'the app is told', '...(await suspended(session.id) && { suspended: true })', '', OUT],
   ['migrations/0023_suspend.sql', 'out of their groups', 'DELETE FROM group_members WHERE account_id = NEW.account_id;', 'SELECT 1;', OUT],
   ['migrations/0023_suspend.sql', 'no new count', 'BEFORE INSERT ON ledger\nWHEN', 'BEFORE INSERT ON ledger\nWHEN 0 AND', OUT],

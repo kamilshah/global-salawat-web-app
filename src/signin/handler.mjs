@@ -1,5 +1,6 @@
 // The routes for signing in, signing up and signing out, and who a request comes from (#112). No bot check yet, and limits only
 // if they are given, so without them no route may be exposed to a network.
+import { DAYS_TO_AGREE_AGAIN } from '../deletion/steps.mjs';
 import { respond } from '../submissions/accept.mjs';
 import { SubmissionError } from '../submissions/errors.mjs';
 import { readText } from '../submissions/request.mjs';
@@ -206,16 +207,37 @@ export function createSignIn({ db, clock, google, deletion, origin, settings, lo
   const needNotSuspended = async (accountId) => need(!await suspended(accountId), 'ACCOUNT_SUSPENDED');
 
   // For who signed up before consent was asked for, or agreed to older words. What was agreed to before stays beside it.
+  // Who is suspended can too: agreeing opens nothing for them, and is the only way to keep an account after taking consent back (#165).
   const agree = change('consent', async (request) => {
     const { id } = await namedSession(request) ?? await refuseSignedOut(request);
     need(await limits.account(id), 'TOO_MANY');
-    await needNotSuspended(id);
     const said = await readBody(request);
     need(said.agreed === true && Object.keys(said).length === 1);
     await db.batch([[`INSERT INTO consents (account_id, agreed_at, words_version) SELECT id, ?, ? FROM accounts WHERE id = ? AND state = 'ACTIVE'
       ON CONFLICT DO NOTHING`, clock(), CONSENT_VERSION, id]]);
     need(await consented(id), 'ACCOUNT_DELETING');
     return { status: 200, outcome: 'AGREED', body: {} };
+  });
+
+  /** For the app: whether there is anything to take back, and once it is taken back, when the account goes. */
+  async function standing(accountId) {
+    const [{ given, last }] = await db.all('SELECT count(*) - count(withdrawn_at) AS given, max(withdrawn_at) AS last FROM consents WHERE account_id = ?', accountId);
+    return { can_withdraw: given > 0, ...(!given && last !== null && { deleted_after: new Date(last + DAYS_TO_AGREE_AGAIN * DAY).toISOString() }) };
+  }
+
+  // As easy as agreeing (#165 Q1, G-095). They leave every group at once, except one that would have no owner: they hand that one over or delete it.
+  const takeBack = change('consent-withdraw', async (request) => {
+    const { id } = await namedSession(request) ?? await refuseSignedOut(request);
+    need(await limits.account(id), 'TOO_MANY');
+    need(Object.keys(await readBody(request)).length === 0);
+    await db.batch([
+      ['UPDATE consents SET withdrawn_at = max(agreed_at, ?) WHERE account_id = ? AND withdrawn_at IS NULL', clock(), id],
+      [`DELETE FROM group_members WHERE account_id = ? AND EXISTS (SELECT 1 FROM consents WHERE account_id = group_members.account_id)
+        AND EXISTS (SELECT 1 FROM group_members o WHERE o.group_id = group_members.group_id AND o.role = 'OWNER' AND o.account_id <> group_members.account_id)`, id],
+    ]);
+    const { deleted_after: until } = await standing(id);
+    need(until); // there was nothing to take back
+    return { status: 200, outcome: 'WITHDRAWN', body: { deleted_after: until } };
   });
 
   // The app asks this when it is opened, which renews the session.
@@ -225,7 +247,7 @@ export function createSignIn({ db, clock, google, deletion, origin, settings, lo
     const [today, , ends] = daysFrom(now);
     const renew = session.renewed_day < today;
     if (renew) await db.batch([['UPDATE sessions SET renewed_day = ?, ends_day = ? WHERE token_hash = ?', today, ends, session.hash]]);
-    return { status: 200, outcome: renew ? 'RENEWED' : 'SIGNED_IN', body: { ...about, account: session.ref, zone: session.zone, name: session.display_name, consented: await consented(session.id), ...(await suspended(session.id) && { suspended: true }) }, cookies: renew ? [sessionCookie(session.token)] : [] };
+    return { status: 200, outcome: renew ? 'RENEWED' : 'SIGNED_IN', body: { ...about, account: session.ref, zone: session.zone, name: session.display_name, consented: await consented(session.id), ...await standing(session.id), ...(await suspended(session.id) && { suspended: true }) }, cookies: renew ? [sessionCookie(session.token)] : [] };
   });
 
   const rename = change('name', async (request) => {
@@ -285,6 +307,7 @@ export function createSignIn({ db, clock, google, deletion, origin, settings, lo
       'GET /v1/session': whoAmI,
       'POST /v1/me/name': rename,
       'POST /v1/consent': agree,
+      'POST /v1/consent/withdraw': takeBack,
       'POST /v1/sign-out': signOut,
       'POST /v1/sign-out/everywhere': signOutEverywhere,
       'POST /v1/me/delete': deleteAccount,

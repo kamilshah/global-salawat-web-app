@@ -112,6 +112,17 @@ test('What an operator has done', { skip: binary ? false : 'no Chrome or Chromiu
       await p.shows('Your account is suspended');
     }, { at: 'count' }),
 
+    page('a suspended person who takes their consent back is told when the account goes, and keeps it by agreeing again', async (p) => {
+      await p.click('button', 'Take back my consent');
+      await p.shows('You took back your consent');
+      await p.shows('will be deleted on or soon after');
+      await p.click('checkbox', /I agree/);
+      await p.click('button', 'Agree');
+      await until(async () => !(await p.text()).includes('You took back your consent'), 'the word about it to go');
+      await p.shows('Your account is suspended');
+      await p.find('button', 'Take back my consent');
+    }, { at: 'account', before: async (s) => { await s.me.change('delete', { group: s.mine, agreed: true }); s.done('ACCOUNT_SUSPENDED', ME); } }),
+
     page('a name or words that are held say so when they are saved', async (p, s) => {
       await p.write('Display name', 'Calm River');
       await p.click('button', 'Save name');
