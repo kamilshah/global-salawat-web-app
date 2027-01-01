@@ -2,9 +2,10 @@
 
 **Status:** Proposed (draft for Owner review). **Not an Owner decision, not a Checker PASS, not Ready.** It does not approve the wider Epic 1 design, any implementation, infrastructure, spend, real data or deployment. Only the Owner's merge accepts it, and an independent Checker PASS on the exact head is evidence, not acceptance (O-4, O-6).
 **Date:** 27 December 2026
+**Replaced in part:** for counts outside groups made without an account, by [ADR-003](ADR-003-counting-without-an-account.md) (proposed, #202).
 **Work package:** WP1, issue #51, under plan #49. Interface sheet: [ADR-002-interface-sheet.md](ADR-002-interface-sheet.md) (version 0.1, draft).
 **Source:** the live counting specification, issue #57 (revision 1.1 text; TD-01…TD-04, TD-06…TD-09, TD-14, TD-15 and invariants I1–I9). It supersedes closed issue #25, which is history only. Owner decisions are cited by their #37 ids (O-n, R-n, Q-n) and by the draft DL-nn ids of #25 comment 8118826076. The decision-log rows are carried by WP0 (#50), not here.
-**Tags** (as #57 §D0): **OP** Owner policy it implements · **TP** technical proposal, reversible, not an Owner decision · **EV** design-time evidence only · **UN** unresolved · **EX** external assessment required. "Provisional, owned by WP2/WP3" marks a point where the core touches lifecycle or publication; the future ADR (ADR-003 for WP2, ADR-004 for WP3; numbers [TBD], re-verified at creation, O-7) decides it.
+**Tags** (as #57 §D0): **OP** Owner policy it implements · **TP** technical proposal, reversible, not an Owner decision · **EV** design-time evidence only · **UN** unresolved · **EX** external assessment required. "Provisional, owned by WP2/WP3" marks a point where the core touches lifecycle or publication; the future ADR (numbers [TBD], re-verified at creation, O-7; ADR-003 is now another subject) decides it.
 
 ## Context
 Global Salawat counts self-reported Salawat submissions by signed-in accounts and shows personal, group and Global totals. Counting reliability matters more than anything else (AGENTS.md rule 7).
