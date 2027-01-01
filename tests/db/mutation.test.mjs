@@ -292,7 +292,34 @@ const BLOCKING = [
   ['DELETE FROM group_blocks WHERE account_id = NEW.id;', 'SELECT 1;', KEPT_OUT],
 ];
 
+// Of the reports: what one holds, and what goes with a deletion.
+const HOLDS = 'a report holds only';
+const SAYS = 'a report never says something else';
+const TAKES = 'each deletion takes what is about it';
+const REPORTING = [
+  [' CHECK (length(id) = 32)', '', HOLDS],
+  [' CHECK (day IS date(day))', '', HOLDS],
+  [" CHECK (subject IN ('GROUP', 'MEMBER', 'SAFETY'))", '', HOLDS],
+  [' CHECK (length(reason) BETWEEN 1 AND 20)', '', HOLDS],
+  [" CHECK (reported_id IS NULL OR subject = 'MEMBER')", '', HOLDS],
+  [' CHECK (length(words) BETWEEN 1 AND 500)', '', HOLDS],
+  ...['id', 'day', 'subject', 'reason'].map((name) => [`NEW.${name} IS NOT OLD.${name}`, '0', SAYS]),
+  ...['reporter_id', 'group_id', 'reported_id', 'words', 'group_name', 'group_about', 'reported_name'].map((name) => [`(NEW.${name} IS NOT NULL AND NEW.${name} IS NOT OLD.${name})`, '0', SAYS]),
+  ['SET reporter_id = NULL, words = NULL WHERE', 'SET reporter_id = NULL WHERE', TAKES],
+  ['SET reporter_id = NULL, words', 'SET words', TAKES],
+  ['SET reported_id = NULL, reported_name = NULL, words = NULL', 'SET reported_id = NULL, reported_name = NULL', TAKES],
+  ['SET reported_id = NULL, reported_name = NULL', 'SET reported_id = NULL', TAKES],
+  ['SET reported_id = NULL, ', 'SET ', TAKES],
+  ['WHERE reporter_id = NEW.id', '', TAKES],
+  ['WHERE reported_id = NEW.id', '', TAKES],
+  ['WHERE group_id = NEW.id', '', TAKES],
+  ...['group_id', 'group_name', 'group_about'].map((name) => [`${name} = NULL, `, '', TAKES]),
+  ['group_about = NULL, reported_name = NULL, words = NULL', 'group_about = NULL, words = NULL', TAKES],
+  ['group_about = NULL, reported_name = NULL, words = NULL', 'group_about = NULL, reported_name = NULL', TAKES],
+];
+
 const [tables, triggers, opaque, corrections, , , , , groups, deleteGroup, about, publicGroups, dailyLimit, figures, blocks] = MIGRATIONS.map((m) => m.sql);
+const REPORTS = MIGRATIONS.findIndex((m) => m.name.endsWith('_reports.sql'));
 const mutants = [
   ...CONSTRAINTS.map(([table, text, expected]) => [`${table}: ${text.trim()}`, './schema.test.mjs', 0, expected,
     () => change(tables, `CREATE TABLE ${table} (`, ' STRICT;', (sql) => cut(sql, text))]),
@@ -318,6 +345,8 @@ const mutants = [
     () => cut(figures, text, replacement)]),
   ...BLOCKING.map(([text, replacement, expected]) => [`blocking ${text}`, './public.test.mjs', 14, expected,
     () => cut(blocks, text, replacement)]),
+  ...REPORTING.map(([text, replacement, expected]) => [`reports ${text}`, './reports.test.mjs', REPORTS, expected,
+    () => cut(MIGRATIONS[REPORTS].sql, text, replacement)]),
   ...DAILY.map(([text, replacement, expected]) => [`daily limit ${text}`, './public.test.mjs', 12, expected,
     () => cut(dailyLimit, text, replacement)]),
 ];
@@ -330,5 +359,5 @@ test('each protection has a test that fails without it', { concurrency: 4 }, asy
 });
 
 test('the unchanged migrations pass every file, so a failure above means the removal was noticed', async (t) => {
-  for (const file of ['./schema.test.mjs', './triggers.test.mjs', './opaque-id.test.mjs', './corrections.test.mjs', './groups.test.mjs', './delete-group.test.mjs', './about.test.mjs', './public.test.mjs']) assert.deepEqual(await failingTests(t, file, 0, tables), []);
+  for (const file of ['./schema.test.mjs', './triggers.test.mjs', './opaque-id.test.mjs', './corrections.test.mjs', './groups.test.mjs', './delete-group.test.mjs', './about.test.mjs', './public.test.mjs', './reports.test.mjs']) assert.deepEqual(await failingTests(t, file, 0, tables), []);
 });

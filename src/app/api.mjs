@@ -13,13 +13,14 @@ const naming = (account) => ({ 'x-account': account });
 let tellLocked = () => {};
 /** listen(locked): told with each answer whether the whole site, a test site behind a code, has locked this browser out. */
 export const onLocked = (listen) => { tellLocked = listen; };
-let tellUnagreed = () => {};
-/** listen(): told when the server refuses something because this person has not agreed to the words asked now (#165). */
-export const onUnagreed = (listen) => { tellUnagreed = listen; };
+let tellRefused = () => {};
+/** listen(code): told when the server refuses something because this person has not agreed to the words asked now (CONSENT_MISSING) or is suspended (ACCOUNT_SUSPENDED) (#165). */
+export const onRefused = (listen) => { tellRefused = listen; };
 async function ask(path, options) {
   const response = await fetch(path, options);
   tellLocked(isLocked(response.status, response.status === 401 && await response.clone().json().catch(() => null)));
-  if (response.status === 403 && (await response.clone().json().catch(() => null))?.code === 'CONSENT_MISSING') tellUnagreed();
+  const code = response.status === 403 && (await response.clone().json().catch(() => null))?.code;
+  if (['CONSENT_MISSING', 'ACCOUNT_SUSPENDED'].includes(code)) tellRefused(code);
   return response;
 }
 const get = (path, headers = {}) => ask(path, { cache: 'no-store', headers, signal: AbortSignal.timeout(PATIENCE) });
@@ -60,35 +61,46 @@ export const signUp = (started, zone, name) => post('/v1/sign-up', { for: starte
 export async function agreeConsent(account) {
   if ((await post('/v1/consent', { agreed: true }, naming(account))).status !== 200) throw new Error('not saved');
 }
+/** Gives when the account goes, unless the person agrees again. Throws unless the server surely has it. */
+export async function withdrawConsent(account) {
+  const response = await post('/v1/consent/withdraw', {}, naming(account));
+  const { deleted_after: until } = await response.json();
+  if (response.status !== 200 || Number.isNaN(Date.parse(until))) throw new Error('not taken back');
+  return until;
+}
 export const stopSignUp = (name) => post('/v1/sign-up/under-18', { for: name }).then(sent);
 /** 'DONE', or 'UNAUTHENTICATED' if this account is not signed in here any more. */
 export const signOut = (account, everywhere) => post(everywhere ? '/v1/sign-out/everywhere' : '/v1/sign-out', {}, naming(account)).then(sent);
 
-/** Gives the name as the server keeps it. Anything else throws: a SignedOutError if this account is not signed in here any more. */
+/** An operator has replaced the name, and holds it (#165 part 6). */
+export class HeldError extends Error {}
+
+/** Gives the name as the server keeps it. Anything else throws: a SignedOutError if this account is not signed in here any more, a HeldError if it can't be changed now. */
 export async function changeName(account, name) {
   const response = await post('/v1/me/name', { name }, naming(account));
   const body = await response.json();
   if (response.status === 401 && body.code === 'UNAUTHENTICATED') throw new SignedOutError();
+  if (response.status === 403 && body.code === 'MEASURE_IN_FORCE') throw new HeldError();
   if (response.status !== 200 || typeof body.name !== 'string') throw new Error('not saved');
   return body.name;
 }
 
-/** In a public group only an owner is told the total. */
-const hasTotal = (g) => isCount(g.total_units) || (g.public === true && g.owner !== true && g.total_units === undefined);
+/** In a public group only an owner is told the total, and of a hidden one nobody is. */
+const hasTotal = (g) => g.hidden === true || isCount(g.total_units) || (g.public === true && g.owner !== true && g.total_units === undefined);
 
-/** open: which kinds are switched on (#159). closed: this one's kind is not. The groups that the person is in, A to Z: [{ id, name, public, owner, onlyOwner, mayInvite, total }]. total: none if they may not be told it. */
+/** open: which kinds are switched on (#159). closed: this one's kind is not. The groups that the person is in, A to Z: [{ id, name, public, owner, onlyOwner, mayInvite, total, hidden }]. total: none if they may not be told it. notices: what an operator has done that concerns them: [{ kind, group, day, why, liftedDay, liftedWhy }]. */
 export async function readGroups(account) {
   const response = await get('/v1/groups', naming(account));
-  const { groups, open = { private: true, public: true } } = await response.json();
-  const right = response.ok && groups.every((g) => typeof g.group === 'string' && typeof g.name === 'string' && hasTotal(g));
+  const { groups, notices = [], open = { private: true, public: true } } = await response.json();
+  const right = response.ok && groups.every((g) => typeof g.group === 'string' && typeof g.name === 'string' && hasTotal(g)) && notices.every((n) => DATE.test(n.day));
   if (!right) throw new Error('not groups');
   const order = new Intl.Collator('en', { sensitivity: 'base' });
-  const list = groups.map((g) => ({ id: g.group, name: g.name, public: g.public === true, owner: g.owner === true, onlyOwner: g.only_owner === true, mayInvite: g.may_invite === true, total: g.total_units, shown: g.shown_units, closed: g.closed === true })).sort((a, b) => order.compare(a.name, b.name));
-  return Object.assign(list, { open });
+  const list = groups.map((g) => ({ id: g.group, name: g.name, public: g.public === true, owner: g.owner === true, onlyOwner: g.only_owner === true, mayInvite: g.may_invite === true, total: g.total_units, shown: g.shown_units, closed: g.closed === true, hidden: g.hidden === true })).sort((a, b) => order.compare(a.name, b.name));
+  return Object.assign(list, { open, notices: notices.map((n) => ({ kind: n.kind, group: n.group, day: n.day, why: n.why, liftedDay: n.lifted_day, liftedWhy: n.lifted_why })) });
 }
 
 /**
- * One group, as its members see it, or null if the person is not in it or it has gone: { name, owner, onlyOwner, mayInvite, total, members,
+ * One group, as its members see it, null if the person is not in it or it has gone, or { hidden: true } if an operator has hidden it: { name, owner, onlyOwner, mayInvite, total, members,
  * month, lines }. In a public group, who is not an owner gets no total, and only the owners and themselves as members.
  * members, A to Z: [{ ref, name, you, owner, mayInvite, units }], units for the month, if the person may be told; lines, newest first: [{ date, units }], only one's own.
  */
@@ -96,6 +108,7 @@ export async function readGroup(account, id) {
   const response = await get('/v1/group', { ...naming(account), 'x-group': id });
   const g = await response.json();
   if (response.status === 404 && g.code === 'GROUP_NOT_FOUND') return null;
+  if (response.status === 403 && g.code === 'GROUP_HIDDEN') return { hidden: true };
   const right = response.ok && typeof g.name === 'string' && hasTotal(g) && DATE.test(`${g.month}-01`)
     && g.members.every((m) => ((typeof m.member === 'string' && isCount(m.units)) || (g.public === true && m.you !== true)) && typeof m.name === 'string') && g.contributions.every((l) => DATE.test(l.date) && isCount(l.units));
   if (!right) throw new Error('not a group');
@@ -125,6 +138,27 @@ export async function changeGroup(account, what, body) {
   return { code: answer.code };
 }
 
+/**
+ * For operators only (src/operator/handler.mjs): every report, those that wait first, or { code } if the server refused: 'NOT_FOUND' for whoever is
+ * not listed, 'OPERATOR_CODE' when the code is to be entered. Anything else throws.
+ */
+export async function readReports(account) {
+  const response = await get('/v1/operator/reports', naming(account));
+  const { reports, code } = await response.json();
+  if (['NOT_FOUND', 'OPERATOR_CODE'].includes(code)) return { code };
+  const right = response.ok && reports.every((r) => typeof r.report === 'string' && DATE.test(r.day) && typeof r.reason === 'string' && (r.now === null || Array.isArray(r.now.members)));
+  if (!right) throw new Error('not reports');
+  return { reports };
+}
+/** what: 'enter' or 'deal'. Gives { done: true }, or { code } if the server refused for good. Anything else throws. */
+export async function operate(account, what, body) {
+  const response = await post(`/v1/operator/${what}`, body, naming(account));
+  const answer = await response.json();
+  if (response.ok) return { done: true };
+  if (typeof answer?.code !== 'string' || answer.retryable !== false) throw new Error('not an answer');
+  return { code: answer.code };
+}
+
 /** Whether a group would be left without an owner. Nothing else in the answer is used: what the server says of the account afterwards is. */
 export const deleteAccount = async (account) => (await (await post('/v1/me/delete', {}, naming(account))).json()).code === 'GROUP_NEEDS_OWNER';
 
@@ -141,6 +175,14 @@ export async function readTotals(account) {
   const right = response.ok && DATE.test(today) && !Number.isNaN(Date.parse(now)) && isCount(lifetime) && days.every((d) => DATE.test(d.local_date) && isCount(d.units));
   if (!right) throw new Error('not totals');
   return { today, now: Date.parse(now), lifetime, days: days.map((d) => ({ date: d.local_date, units: d.units })) };
+}
+
+/** All that the person ever counted: { lifetime, days: [{ date, units }] }. */
+export async function readHistory(account) {
+  const response = await get('/v1/me/history', naming(account));
+  const { lifetime_units: lifetime, days } = await response.json();
+  if (!response.ok || !isCount(lifetime) || !days.every((d) => DATE.test(d.local_date) && isCount(d.units))) throw new Error('not a history');
+  return { lifetime, days: days.map((d) => ({ date: d.local_date, units: d.units })) };
 }
 
 /** The number that everybody sees, or null if there is none yet. It names nobody, and the server looks at no cookie for it. */

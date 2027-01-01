@@ -7,7 +7,7 @@ import test from 'node:test';
 import { localDatabase } from '../../src/db/local.mjs';
 import { migrate } from '../../src/db/migrate.mjs';
 import { createSite } from '../../src/site/site.mjs';
-import worker, { groupKindsOf } from '../../src/site/worker.mjs';
+import worker, { groupKindsOf, operatorOf } from '../../src/site/worker.mjs';
 import { JOURNAL_MIGRATIONS, MIGRATIONS } from '../db/lib/database.mjs';
 
 const ORIGIN = 'https://site.example.com';
@@ -328,4 +328,9 @@ test('the site opens a kind of group only where it is switched on', async () => 
     const made = await b.ask('/v1/groups/create', { method: 'POST', body: JSON.stringify({ key: crypto.randomUUID(), name: 'Test group', agreed: true }) });
     assert.equal(made.status, status);
   }
+});
+
+test('the operators and their code come from two secrets, and without them there are none', () => {
+  assert.deepEqual(operatorOf({}), { accounts: [], code: undefined });
+  assert.deepEqual(operatorOf({ OPERATORS: ' one, two,', OPERATOR_CODE: 'made-up' }), { accounts: ['one', 'two'], code: 'made-up' });
 });
