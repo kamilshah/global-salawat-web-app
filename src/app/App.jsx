@@ -13,6 +13,7 @@ import { clearDevice, keepLast, lastAccount } from './device.mjs';
 import { NameForm } from './Name.jsx';
 import { Group, ManageGroup } from './Group.jsx';
 import { Agree, CreateGroup, Draft, Groups, JoinGroup, useAsk } from './Groups.jsx';
+import { Report } from './Report.jsx';
 import { FindGroups, PublicGroup } from './PublicGroups.jsx';
 import { dropInvitation, dropOldInvitation, invitationWaited } from './invitation.mjs';
 import { useCorrections } from './useCorrections.mjs';
@@ -33,6 +34,7 @@ const SCREENS = {
   group: { title: 'Group', Screen: Group, under: 'groups' }, // #group.<id>; its name is in no title, which the browser keeps in its history
   manage: { title: 'Manage group', Screen: ManageGroup, under: 'groups' },
   invite: { title: 'Invite', Screen: ManageGroup, under: 'groups' },
+  report: { title: 'Report a problem', Screen: Report, under: 'groups' },
   delete: { title: 'Delete account', Screen: DeleteAccount, under: 'account' }, // under: no place of its own in the navigation
 };
 /** The days are under History: they have a date in their address and no place of their own in the navigation. */

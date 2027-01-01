@@ -476,6 +476,21 @@ GROUPS.push(
   ]],
 );
 
+// Reporting a problem (#165 part 5).
+const SENDS = 'a member reports somebody';
+const TWICE = 'after a lost answer it is sent once';
+const LEFT = 'who is not in the group any more';
+if (findBrowser()) GROUPS.push(['report', 'src/app/Report.jsx', [
+  ['said first that nobody reads it at once', '<strong>Nobody reads this at once.</strong>', '', SENDS],
+  ['who it is about', "...(subject === 'MEMBER' && !member && { member: 'Choose who it is about.' }),", '', SENDS],
+  ['the same report on a second try', 'key: key.current', 'key: crypto.randomUUID()', TWICE],
+  ['another report for other words', 'key.current = crypto.randomUUID(); setGiven', 'setGiven', TWICE],
+  ['the limit is told', "if (answer?.code === 'REPORT_LIMIT') return { limit: true };", '', 'at the limit'],
+  ['who has left is told', "if (answer?.code === 'NOT_FOUND')", 'if (false)', 'who is reported and has just left'],
+  ['the address for who is not in it', '{group === null && <Contact', '{false && <Contact', LEFT],
+]], ['report', 'src/app/Groups.jsx', [['the address under Groups', '<Contact person={person}>A problem in a group that you have left? Write to</Contact>', 'null', LEFT]]],
+['report', 'src/app/Group.jsx', [['a way to it when managing', '      <div className="row"><ReportLink id={id} /></div>\n', '', 'an owner finds it']]]);
+
 function failingTests(t, file, target, edit, only = {}, more = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'app-mutant-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -505,5 +520,5 @@ test('each protection of the app and the local server has a test that fails with
 
 test('the unchanged copy passes, so a failure above means the removal was noticed', async (t) => {
   assert.deepEqual(await failingTests(t, 'server', 'src/app/app.css', (source) => source), []);
-  if (findBrowser()) for (const file of ['home', 'count', 'history', 'access', 'signin', 'leaving', 'everybody', 'deleting', 'total', 'name', 'groups', 'about']) assert.deepEqual(await failingTests(t, file, 'src/app/app.css', (source) => source), []);
+  if (findBrowser()) for (const file of ['home', 'count', 'history', 'access', 'signin', 'leaving', 'everybody', 'deleting', 'total', 'name', 'groups', 'about', 'report']) assert.deepEqual(await failingTests(t, file, 'src/app/app.css', (source) => source), []);
 });
