@@ -8,7 +8,7 @@ import { respond } from './submissions/accept.mjs';
 import { createCorrectionHandler } from './submissions/correct.mjs';
 import { SubmissionError } from './submissions/errors.mjs';
 import { createSubmissionHandler } from './submissions/handler.mjs';
-import { createEntriesHandler, createTotalsHandler } from './submissions/read.mjs';
+import { createEntriesHandler, createHistoryHandler, createTotalsHandler } from './submissions/read.mjs';
 import { createPublicTotalHandler } from './total/read.mjs';
 
 /** groupKinds: which kinds of group are open, { private, public }. Only exactly true opens one (#159). countSettings: see submissions/config.mjs. totalSettings: see total/read.mjs. groupSettings: see groups/handler.mjs. operator: see operator/handler.mjs; without it nobody gets in. The rest is as for createSignIn. Gives { routes, principal, clean }, routes as { 'GET /path': handler }. */
@@ -37,6 +37,7 @@ export function createRoutes({ countSettings, totalSettings, groupSettings, grou
       ...Object.fromEntries(Object.entries(desk.changes).map(([name, handle]) => [`POST /v1/operator/${name}`, change(`operator-${name}`, handle)])),
       'GET /v1/total': createPublicTotalHandler({ db, log, settings: totalSettings }),
       'GET /v1/me/totals': createTotalsHandler(services),
+      'GET /v1/me/history': createHistoryHandler(services),
       'GET /v1/me/entries': createEntriesHandler(services),
     },
   };
