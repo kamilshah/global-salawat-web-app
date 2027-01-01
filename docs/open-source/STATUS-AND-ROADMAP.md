@@ -41,7 +41,7 @@ No date below is a promise. Sequencing, scope and any launch need explicit Owner
 2. **Reconcile decisions.** Merge or supersede the recorded-but-unmerged decisions one at a time; settle the age model and first-release scope.
 3. **Evidence for the platform choice.** The ADR-001 follow-up tasks: provider limits, capacity, a synthetic-data proof of concept, count-write integrity, privacy and security, cost and alternatives.
 4. **A tightly scoped first release** (proposal for Ramadan 2027): minimal sign-in, personal salawat counting and totals, a global total, reliable and correctable saves, essential privacy and security work. Groups, other recitations, shared library and Dua requests are proposed for later unless the Owner decides otherwise. The proposal itself warns that one engineer is unlikely to finish this safely by the proposed internal target.
-5. **Before any real user:** privacy notice, lawful basis and special-category assessment, account deletion and data-subject handling, a data-protection impact assessment decision, retention enforced in code, and a legal review. None is done.
+5. **Before any real user:** privacy notice, lawful basis and special-category assessment, account deletion and data-subject handling, a data-protection impact assessment decision, retention enforced in code, and the trustees' signed assessments in place of an outside legal review (G-093). None is done.
 
 ## Known gaps (Findings)
 
