@@ -49,9 +49,10 @@ export function Groups({ person, totals }) {
   );
 }
 
-/** Runs one request at a time and keeps what to tell: wrong for the fields, problem for the rest. */
-export function useAsk() {
+/** Runs one request at a time and keeps what to tell: wrong for the fields, problem for the rest. consented: of the person, where a request can be refused for it. */
+export function useAsk(consented) {
   const [told, setTold] = useState({});
+  useEffect(() => { if (consented) setTold((now) => (now.problem === AGREE_ABOVE ? {} : now)); }, [consented]); // the question above has gone
   const busy = useRef(false);
   const run = async (work) => {
     if (busy.current) return;
@@ -87,7 +88,7 @@ export function CreateGroup({ person, totals }) {
   const agreed = agreedTo === open; // a tick for one kind is no tick for the other, however the kind came to change
   const setAgreed = (ticked) => setAgreedTo(ticked ? open : null);
   const key = useRef(crypto.randomUUID()); // the same one until it is made, so that a second try after a lost answer makes no second group
-  const [told, run, setTold] = useAsk();
+  const [told, run, setTold] = useAsk(person.consented);
   const go = () => {
     const words = cleanAbout(about);
     const wrong = { ...(!cleanName(name) && { name: NAME_WRONG }), ...(words.wrong && { about: ABOUT_WRONG[words.wrong] }), ...(!agreed && { agreed: 'Tick the box if you have read what members see.' }) };
@@ -162,13 +163,13 @@ const NoLink = () => <p>Open the invitation link that you were sent, in this bro
 
 export function JoinGroup({ person, totals }) {
   const token = useInvitation();
-  return token ? <Invitation key={token} token={token} account={person.account} onFail={totals.read} /> : <NoLink />;
+  return token ? <Invitation key={token} token={token} account={person.account} consented={person.consented} onFail={totals.read} /> : <NoLink />;
 }
 
-function Invitation({ token, account, onFail }) {
+function Invitation({ token, account, consented, onFail }) {
   const [found, setFound] = useState({ state: 'loading' });
   const [agreed, setAgreed] = useState(false);
-  const [told, run, setTold] = useAsk();
+  const [told, run, setTold] = useAsk(consented);
   const look = useCallback(() => {
     setFound({ state: 'loading' });
     return changeGroup(account, 'look', { token }).then((answer) => {
