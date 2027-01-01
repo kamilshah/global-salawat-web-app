@@ -60,6 +60,13 @@ export const signUp = (started, zone, name) => post('/v1/sign-up', { for: starte
 export async function agreeConsent(account) {
   if ((await post('/v1/consent', { agreed: true }, naming(account))).status !== 200) throw new Error('not saved');
 }
+/** Gives when the account goes, unless the person agrees again. Throws unless the server surely has it. */
+export async function withdrawConsent(account) {
+  const response = await post('/v1/consent/withdraw', {}, naming(account));
+  const { deleted_after: until } = await response.json();
+  if (response.status !== 200 || Number.isNaN(Date.parse(until))) throw new Error('not taken back');
+  return until;
+}
 export const stopSignUp = (name) => post('/v1/sign-up/under-18', { for: name }).then(sent);
 /** 'DONE', or 'UNAUTHENTICATED' if this account is not signed in here any more. */
 export const signOut = (account, everywhere) => post(everywhere ? '/v1/sign-out/everywhere' : '/v1/sign-out', {}, naming(account)).then(sent);
@@ -140,6 +147,14 @@ export async function readTotals(account) {
   const right = response.ok && DATE.test(today) && !Number.isNaN(Date.parse(now)) && isCount(lifetime) && days.every((d) => DATE.test(d.local_date) && isCount(d.units));
   if (!right) throw new Error('not totals');
   return { today, now: Date.parse(now), lifetime, days: days.map((d) => ({ date: d.local_date, units: d.units })) };
+}
+
+/** All that the person ever counted: { lifetime, days: [{ date, units }] }. */
+export async function readHistory(account) {
+  const response = await get('/v1/me/history', naming(account));
+  const { lifetime_units: lifetime, days } = await response.json();
+  if (!response.ok || !isCount(lifetime) || !days.every((d) => DATE.test(d.local_date) && isCount(d.units))) throw new Error('not a history');
+  return { lifetime, days: days.map((d) => ({ date: d.local_date, units: d.units })) };
 }
 
 /** The number that everybody sees, or null if there is none yet. It names nobody, and the server looks at no cookie for it. */

@@ -211,6 +211,11 @@ const GROUPS = [
       ['the words for a made-up one', '<strong>Use a made-up name. Don’t enter a real one.</strong>', "''", 'sign-up asks for'],
       ['filled in', "MADE_UP ? madeUpName() : ''", "''", 'sign-up asks for'],
     ]],
+    ['withdrawal', 'src/app/App.jsx', [
+      ['after a lost answer the server is asked', 'if (!until) return lookAtConsent(account);', 'if (!until) return false;', 'a lost answer is looked up'],
+      ['taken back elsewhere is told', 'if (last) lookAtConsent(last);', '', 'a page that was open'],
+    ]],
+    ['withdrawal', 'src/app/Group.jsx', [['what was done is told although the group has gone', "{told.note && <p className=\"note\" role=\"status\">{told.note}</p>}{other}", '{other}', 'an only owner is told']]],
     ['consent', 'src/app/SignedOut.jsx', [['the second box must be ticked', 'consent: !consent && AGREE_FIRST', 'consent: false', 'sign-up makes no account']]],
     ['consent', 'src/app/api.mjs', [['a refusal for consent is an answer, not a lost connection', " && answer.code !== 'CONSENT_MISSING'", '', 'making, inviting, describing']]],
     ['consent', 'src/app/Groups.jsx', [['the word about it goes with the question', 'if (consented) setTold', 'if (false) setTold', 'making, inviting, describing']]],
