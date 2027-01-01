@@ -48,7 +48,7 @@ export function FindGroups({ person, totals }) {
 export function PublicGroup({ person, totals, id }) {
   const { groups, other } = usePublicGroups(person, totals);
   const [agreed, setAgreed] = useState(false);
-  const [told, run, setTold] = useAsk();
+  const [told, run, setTold] = useAsk(person.consented);
   const group = groups?.find((g) => g.id === id);
   const go = () => {
     if (!agreed) { setTold({ wrong: 'Tick the box if you want to join.' }); return undefined; }
