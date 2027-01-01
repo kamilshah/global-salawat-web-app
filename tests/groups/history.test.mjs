@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { TEST_VALUES } from '../submissions/lib/config.mjs';
 import { drift, snapshot } from '../submissions/lib/oracle.mjs';
-import { GROUP_SETTINGS, people } from './lib/people.mjs';
+import { DAY, GROUP_SETTINGS, people } from './lib/people.mjs';
 
 /** A small repeatable random source (mulberry32). */
 function random(seed) {
@@ -23,9 +23,11 @@ async function history(t, seed, steps, seen) {
   const pick = random(seed);
   const one = (list) => list[pick(list.length)];
   const s = await people(t, 4);
+  s.clock.now = Date.UTC(new Date(s.clock.now).getUTCFullYear(), new Date(s.clock.now).getUTCMonth() + 1, 2, 12); // all of it is in one month
+  let day = 0;
   const everybody = s.everybody.map((p, i) => ({ p, name: `person ${i + 1}`, n: i + 1 }));
-  const groups = []; // { id, members: Map of a person to whether they own it, total }
-  const entries = []; // { who, group, left, id }
+  const groups = []; // { id, members: Map of a person to whether they own it, since: Map of a person to the day they joined, total }
+  const entries = []; // { who, group, left, id, day, moves: [{ day, units }] }
   let gone = 0; // units of deleted accounts
   let prev = snapshot(s.sqlite);
   const sole = (g, who) => g.members.get(who) && [...g.members.values()].filter(Boolean).length === 1;
@@ -39,7 +41,7 @@ async function history(t, seed, steps, seen) {
       const { status, body } = await who.p.post('create', { key: crypto.randomUUID(), name: 'Test group', agreed: true });
       assert.equal(status, inHowMany(who) < GROUP_SETTINGS.MAX_GROUPS ? 201 : 422, body.code);
       if (status === 422) return status;
-      groups.push({ id: body.group, members: new Map([[who, true]]), total: 0 });
+      groups.push({ id: body.group, members: new Map([[who, true]]), since: new Map([[who, day]]), total: 0 });
       return status;
     },
     async join(who) {
@@ -51,7 +53,7 @@ async function history(t, seed, steps, seen) {
       if (!token) return null; // there are links enough
       const { status } = await who.p.join(token);
       assert.equal(status, g.members.has(who) || inHowMany(who) < GROUP_SETTINGS.MAX_GROUPS ? 200 : 422);
-      if (status === 200 && !g.members.has(who)) g.members.set(who, false);
+      if (status === 200 && !g.members.has(who)) { g.members.set(who, false); g.since.set(who, day); }
       return status;
     },
     async leave(who) {
@@ -82,7 +84,7 @@ async function history(t, seed, steps, seen) {
       const may = !g || Boolean(g.members?.has(who));
       assert.equal(answer.status, may ? 201 : 403);
       if (!may) return 403;
-      entries.push({ who, group: g ?? null, left: units, id: answer.body.submission_id });
+      entries.push({ who, group: g ?? null, left: units, id: answer.body.submission_id, day, moves: [{ day, units }] });
       if (g) g.total += units;
       if (!pick(3)) assert.equal((await who.p.send(body)).body.submission_id, answer.body.submission_id); // a repeat counts nothing
       return 201;
@@ -93,8 +95,15 @@ async function history(t, seed, steps, seen) {
       const units = 1 + pick(e.left);
       const { status } = await who.p.correct(e.id, units);
       e.left -= units;
+      e.moves.push({ day, units: -units });
       if (e.group) e.group.total -= units;
       return status;
+    },
+    async nextDay() {
+      if (day === 20 || pick(2)) return null;
+      day += 1;
+      s.clock.now += DAY;
+      return 200;
     },
     async deleteGroup(who) {
       const g = one(live().filter((x) => x.members.has(who)));
@@ -116,7 +125,7 @@ async function history(t, seed, steps, seen) {
       return 200;
     },
   };
-  const often = ['create', 'join', 'join', 'join', 'leave', 'change', 'change', 'count', 'count', 'count', 'count', 'correct', 'correct', 'deleteGroup', 'deleteAccount'];
+  const often = ['create', 'join', 'join', 'join', 'leave', 'change', 'change', 'count', 'count', 'count', 'count', 'correct', 'correct', 'nextDay', 'nextDay', 'deleteGroup', 'deleteGroup', 'deleteAccount'];
 
   for (let i = 0; i < steps; i += 1) {
     const what = one(often);
@@ -131,15 +140,18 @@ async function history(t, seed, steps, seen) {
     const who = one(everybody);
     const own = entries.filter((e) => e.who === who);
     assert.equal(await who.p.lifetime(), sum(own.map((e) => e.left)), where);
+    /** What others counted or corrected today is not told yet. */
+    const hidden = (g) => sum(entries.filter((e) => e.group === g && e.who !== who).flatMap((e) => e.moves).filter((m) => m.day === day).map((m) => m.units));
     const list = (await who.p.get('/v1/groups')).body.groups;
-    assert.deepEqual(list.map((g) => [g.group, g.owner, g.only_owner, g.total_units]), live().filter((g) => g.members.has(who)).map((g) => [g.id, g.members.get(who), Boolean(sole(g, who)), g.total]).sort((a, b) => (a[0] < b[0] ? -1 : 1)), where);
+    assert.deepEqual(list.map((g) => [g.group, g.owner, g.only_owner, g.total_units]), live().filter((g) => g.members.has(who)).map((g) => [g.id, g.members.get(who), Boolean(sole(g, who)), g.total - hidden(g)]).sort((a, b) => (a[0] < b[0] ? -1 : 1)), where);
     for (const { group } of list) {
       const g = live().find((x) => x.id === group);
       const page = await who.p.page(group);
-      const left = (test) => sum(entries.filter((e) => e.group === g && test(e.who)).map((e) => e.left));
-      const lines = [...g.members.keys()].map((m) => left((x) => x === m)).concat(left((x) => !g.members.has(x))).filter(Boolean);
-      assert.deepEqual(page.contributions.map((l) => l.units).sort(), lines.sort(), where);
-      assert.deepEqual([page.members.length, page.contributions.find((l) => l.member === page.members.find((m) => m.you).member)?.units ?? 0], [g.members.size, left((x) => x === who)], where);
+      const moves = (m) => entries.filter((e) => e.group === g && e.who === m && e.day >= g.since.get(m)).flatMap((e) => e.moves);
+      const figure = (m) => sum(moves(m).filter((x) => m === who || x.day < day).map((x) => x.units));
+      const sorted = (numbers) => numbers.sort((x, y) => x - y);
+      assert.deepEqual(sorted(page.members.map((m) => m.units)), sorted([...g.members.keys()].map(figure)), where);
+      assert.deepEqual([page.members.find((m) => m.you).units, sum(page.contributions.map((l) => l.units))], [figure(who), figure(who)], where);
     }
   }
 }
@@ -148,6 +160,6 @@ test('random steps: after each one the invariants hold, and every total and page
   const seen = {};
   const runs = Number(process.env.GROUP_HISTORIES ?? 40);
   for (let seed = 1; seed <= runs; seed += 1) await history(t, seed, 120, seen);
-  const missing = ['create 201', 'join 200', 'leave 200', 'leave 409', 'change 200', 'count 201', 'count 403', 'correct 201', 'deleteGroup 200', 'deleteGroup 403', 'deleteAccount 200', 'deleteAccount 409'].filter((kind) => !(seen[kind] >= runs / 4));
+  const missing = ['create 201', 'join 200', 'leave 200', 'leave 409', 'change 200', 'count 201', 'count 403', 'correct 201', 'nextDay 200', 'deleteGroup 200', 'deleteGroup 403', 'deleteAccount 200', 'deleteAccount 409'].filter((kind) => !(seen[kind] >= runs / 4));
   assert.deepEqual(missing, [], JSON.stringify(seen));
 });
