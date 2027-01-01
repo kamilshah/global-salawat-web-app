@@ -49,6 +49,7 @@ test('the site in Cloudflare’s engine and a real browser', { skip: binary ? fa
     await p.click('link', /Sign in with Google/);
     await p.click('link', person);
     await p.click('checkbox', /18/);
+    await p.click('checkbox', /I agree/);
     await p.click('button', 'Continue');
     await p.shows('You haven’t counted yet.');
     return p;

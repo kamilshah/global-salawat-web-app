@@ -40,6 +40,7 @@ test('The display name', { skip: binary ? false : 'no Chrome or Chromium on this
       assert.equal(cleanName(given), given);
       await p.fits('sign-up');
       await p.click('checkbox', /18 or over/);
+      await p.click('checkbox', /I agree/);
       await p.write('a@example');
       await p.click('button', 'Continue');
       await p.shows('Choose another name');

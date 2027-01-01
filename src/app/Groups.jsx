@@ -11,6 +11,8 @@ import { useFresh } from './useGroups.mjs';
 const BOTH = { private: true, public: true }; // until the server has said otherwise
 const NO_GROUPS = 'Groups aren’t open yet. Counting works without one.';
 const TOO_MANY = 'You are in as many groups as you can be. Leave one first.';
+/** The server refused it until the person agrees: the question to agree is then shown above (#165). */
+export const AGREE_ABOVE = 'Agree above first, then try again.';
 export const Draft = () => <span className="tag">Draft wording</span>;
 /** What people wrote themselves, in its own writing direction, so that it can't disturb the words around it. */
 export const Name = ({ children }) => <bdi>{children}</bdi>;
@@ -43,9 +45,10 @@ export function Groups({ person, totals }) {
   );
 }
 
-/** Runs one request at a time and keeps what to tell: wrong for the fields, problem for the rest. */
-export function useAsk() {
+/** Runs one request at a time and keeps what to tell: wrong for the fields, problem for the rest. consented: of the person, where a request can be refused for it. */
+export function useAsk(consented) {
   const [told, setTold] = useState({});
+  useEffect(() => { if (consented) setTold((now) => (now.problem === AGREE_ABOVE ? {} : now)); }, [consented]); // the question above has gone
   const busy = useRef(false);
   const run = async (work) => {
     if (busy.current) return;
@@ -81,7 +84,7 @@ export function CreateGroup({ person, totals }) {
   const agreed = agreedTo === open; // a tick for one kind is no tick for the other, however the kind came to change
   const setAgreed = (ticked) => setAgreedTo(ticked ? open : null);
   const key = useRef(crypto.randomUUID()); // the same one until it is made, so that a second try after a lost answer makes no second group
-  const [told, run, setTold] = useAsk();
+  const [told, run, setTold] = useAsk(person.consented);
   const go = () => {
     const words = cleanAbout(about);
     const wrong = { ...(!cleanName(name) && { name: NAME_WRONG }), ...(words.wrong && { about: ABOUT_WRONG[words.wrong] }), ...(!agreed && { agreed: 'Tick the box if you have read what members see.' }) };
@@ -90,6 +93,7 @@ export function CreateGroup({ person, totals }) {
       const answer = await changeGroup(person.account, 'create', { key: key.current, name, about: words.text ?? '', agreed: true, ...(open && { public: true }) }).catch(() => null);
       // A group made by an earlier try keeps the words and the kind it got then.
       if (answer?.done && answer.name) return { done: { ...answer, other: (answer.about ?? null) !== words.text, otherKind: (answer.public === true) !== open } };
+      if (answer?.code === 'CONSENT_MISSING') return { problem: AGREE_ABOVE };
       if (answer?.code === 'PUBLIC_GROUPS_FULL') return { problem: 'There are as many public groups as there can be. A private group can still be made.' };
       if (answer?.code === 'GROUP_LIMIT') return { problem: TOO_MANY };
       if (answer?.code === 'NOT_ALLOWED') return { problem: 'Groups of this kind aren’t open just now. If yours was made earlier, it is in your list.' };
@@ -155,13 +159,13 @@ const NoLink = () => <p>Open the invitation link that you were sent, in this bro
 
 export function JoinGroup({ person, totals }) {
   const token = useInvitation();
-  return token ? <Invitation key={token} token={token} account={person.account} onFail={totals.read} /> : <NoLink />;
+  return token ? <Invitation key={token} token={token} account={person.account} consented={person.consented} onFail={totals.read} /> : <NoLink />;
 }
 
-function Invitation({ token, account, onFail }) {
+function Invitation({ token, account, consented, onFail }) {
   const [found, setFound] = useState({ state: 'loading' });
   const [agreed, setAgreed] = useState(false);
-  const [told, run, setTold] = useAsk();
+  const [told, run, setTold] = useAsk(consented);
   const look = useCallback(() => {
     setFound({ state: 'loading' });
     return changeGroup(account, 'look', { token }).then((answer) => {
@@ -178,6 +182,7 @@ function Invitation({ token, account, onFail }) {
     return run(async () => {
       const answer = await changeGroup(account, 'join', { token, agreed: true }).catch(() => null);
       if (answer?.done && answer.name) { dropInvitation(); return { done: answer }; }
+      if (answer?.code === 'CONSENT_MISSING') return { problem: AGREE_ABOVE };
       if (answer?.code === 'INVITATION_ENDED') { setFound({ state: 'ended' }); dropInvitation(); return {}; }
       if (answer?.code === 'NOT_ALLOWED') { setFound({ state: 'closed' }); return {}; }
       if (answer?.code === 'GROUP_LIMIT') return { problem: 'You can’t join now. The group is full, or you are in as many groups as you can be.' };
