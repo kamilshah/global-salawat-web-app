@@ -28,11 +28,11 @@ test('one request stops counting and leaves the groups, and the person can still
   const told = await session(two);
   assert.deepEqual([told.consented, told.can_withdraw, told.deleted_after], [false, false, until]);
   assert.equal((await two.correct(mine, 2)).status, 201);
-  assert.equal((await one.page(group)).total_units, 3);
   const copy = await two.get('/v1/me/history');
   assert.deepEqual([copy.status, copy.body.lifetime_units, copy.body.days.map((d) => d.units)], [200, 3, [3]]);
   s.clock.now += DAY; // sent again after a lost answer: the days don't start anew
   assert.deepEqual((await takeBack(two)).body, { deleted_after: until });
+  assert.equal((await one.page(group)).total_units, 3, 'the others see it from the next day on (#184)');
   assert.equal((await session(one)).consented, true);
 });
 

@@ -96,19 +96,20 @@ export async function readGroups(account) {
 
 /**
  * One group, as its members see it, or null if the person is not in it or it has gone: { name, owner, onlyOwner, mayInvite, total, members,
- * month, lines }. In a public group, who is not an owner gets no total, and only the owners and themselves as members. members, A to Z: [{ ref, name, you, owner, mayInvite }]; lines, newest first: [{ date, ref, units }], ref null for all who left.
+ * month, lines }. In a public group, who is not an owner gets no total, and only the owners and themselves as members.
+ * members, A to Z: [{ ref, name, you, owner, mayInvite, units }], units for the month, if the person may be told; lines, newest first: [{ date, units }], only one's own.
  */
 export async function readGroup(account, id) {
   const response = await get('/v1/group', { ...naming(account), 'x-group': id });
   const g = await response.json();
   if (response.status === 404 && g.code === 'GROUP_NOT_FOUND') return null;
   const right = response.ok && typeof g.name === 'string' && hasTotal(g) && DATE.test(`${g.month}-01`)
-    && g.members.every((m) => (typeof m.member === 'string' || (g.public === true && m.you !== true)) && typeof m.name === 'string') && g.contributions.every((l) => DATE.test(l.date) && isCount(l.units));
+    && g.members.every((m) => ((typeof m.member === 'string' && isCount(m.units)) || (g.public === true && m.you !== true)) && typeof m.name === 'string') && g.contributions.every((l) => DATE.test(l.date) && isCount(l.units));
   if (!right) throw new Error('not a group');
   return {
     name: g.name, public: g.public === true, closed: g.closed === true, about: typeof g.about === 'string' ? g.about : '', owner: g.owner === true, onlyOwner: g.only_owner === true, mayInvite: g.may_invite === true, total: g.total_units, shown: g.shown_units, month: g.month,
-    members: g.members.map((m) => ({ ref: m.member, name: m.name, you: m.you === true, owner: m.owner === true, mayInvite: m.may_invite === true })),
-    lines: g.contributions.map((l) => ({ date: l.date, ref: l.member, units: l.units })),
+    members: g.members.map((m) => ({ ref: m.member, name: m.name, you: m.you === true, owner: m.owner === true, mayInvite: m.may_invite === true, units: m.units })),
+    lines: g.contributions.map((l) => ({ date: l.date, units: l.units })),
   };
 }
 

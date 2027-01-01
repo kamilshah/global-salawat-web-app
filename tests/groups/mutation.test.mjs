@@ -28,7 +28,9 @@ const AGAINST = 'two owners who act';
 const STOPS = 'who stops being an owner';
 const NEVER = 'a count that is stored is never';
 const ONCE = 'a count for a group counts once';
-const LINES = 'lines are of this month';
+const LINES = 'figures are of this month';
+const DAILY = 'what others counted or corrected shows';
+const BACK = 'who comes back on a later day';
 const LIMITS = 'no more groups, members';
 const NOTHING = 'who has no name';
 
@@ -105,7 +107,7 @@ const GROUPS = [
   ]],
   ['owners', HANDLER, [
     ['only to its members', "need(mine, 'GROUP_NOT_FOUND');", '', 'a group is shown only'],
-    ['no account is told', '{ member: m.ref }), name', '{ member: m.account_id }), name', NAMES],
+    ['no account is told', '{ member: m.ref, units: figures.get(m.ref) ?? 0 }), name', '{ member: m.account_id, units: 0 }), name', NAMES],
     ['A to Z', '.sort((a, b) => order.compare(a.name, b.name))', '', NAMES],
     ['links end with a removal', '      [`DELETE FROM group_invitations WHERE group_id = ? AND EXISTS (SELECT 1 FROM group_members WHERE group_id = ? AND ref = ?) AND ${BY_AN_OWNER}`, group, group, ref, group, id],\n', '', REMOVES],
     ['but not by a repeat', ' AND EXISTS (SELECT 1 FROM group_members WHERE group_id = ? AND ref = ?) AND ${BY_AN_OWNER}`, group, group, ref, group, id]', ' AND ${BY_AN_OWNER}`, group, group, id]', REMOVES],
@@ -135,10 +137,19 @@ const GROUPS = [
     ['nothing left is not shown', ' HAVING sum(l.units) > 0', '', 'a correction takes it off'],
     ['only this group', 'WHERE l.group_id = ? AND l.attributed_month', 'WHERE ? IS NOT NULL AND l.attributed_month', ONCE],
     ['only this month', 'AND l.attributed_month = ?', 'AND ? IS NOT NULL', LINES],
-    ['the newest first', 'a.date < b.date ? 1 : a.date > b.date ? -1', 'a.date < b.date ? -1 : a.date > b.date ? 1', LINES],
-    ['who has left is one', 'GROUP BY l.attributed_local_date, m.ref', 'GROUP BY l.attributed_local_date, l.account_id', 'everybody who has left'],
-    ['who has left is last', '(place.get(a.member) ?? Infinity) - (place.get(b.member) ?? Infinity)', '(place.get(a.member) ?? -1) - (place.get(b.member) ?? -1)', LINES],
+    ['the newest first', 'ORDER BY l.attributed_local_date DESC', 'ORDER BY l.attributed_local_date', LINES],
+    ['no day of others', '${COUNTED} AND l.account_id = ?\n', '${COUNTED} AND ? IS NOT NULL\n', 'no date of another'],
+    ['the figure of others is that of yesterday', ' OR l.accepted_at < ?)', ' OR ? > 0)', DAILY],
+    ['one’s own is that of now', '(l.account_id = ? OR l.accepted_at', '(? IS NULL OR l.accepted_at', DAILY],
+    ['the total tells no more than the figures', 'AND l.accepted_at >= ? AND a.state', 'AND l.accepted_at >= 1e9 * ? AND a.state', DAILY],
+    ['the total leaves out only what is of this group', 'WHERE l.group_id = g.id AND l.account_id', 'WHERE l.account_id', DAILY],
+    ['one’s own is in the total at once', 'AND l.account_id <> m.account_id AND l.accepted_at', 'AND l.accepted_at', DAILY],
+    ['not too low during a deletion', "l.accepted_at >= ? AND a.state = 'ACTIVE'", 'l.accepted_at >= ?', 'while the account of'],
+    ['the day begins for all at once', 'Math.floor(ms / DAY) * DAY', 'ms - DAY', DAILY],
+    ['nothing from before coming back', ' AND coalesce(o.accepted_at, l.accepted_at) >= unixepoch(m.joined_day) * 1000', '', BACK],
+    ['nor its correction', 'coalesce(o.accepted_at, l.accepted_at)', 'l.accepted_at', BACK],
   ]],
+  ['counting', 'migrations/0017_ledger_group_accepted.sql', [['only the rows of the day are read', 'CREATE INDEX ledger_group_accepted ON ledger (group_id, accepted_at) WHERE group_id IS NOT NULL;', '', 'the total reads only']]],
   ['joining', 'src/routes.mjs', [['only from the app', 'change(`group-${name}`, handle)', 'handle', NOTHING]]],
   ['joining', 'src/submissions/accept.mjs', [['the only owner is told why', "'GROUP_NEEDS_OWNER', 'CONSENT_MISSING'].includes(error?.message)", "'CONSENT_MISSING'].includes(error?.message)", 'the only owner can’t leave']]],
 ];
@@ -214,11 +225,11 @@ GROUPS.push(['public', HANDLER, [
   ['no right to invite there', "need(!(open && asked), 'NOT_ALLOWED');", '', NOINVITE],
   ['no total for who is no owner', '...(seesAll(g) ? { total_units: g.total_units } : shown(g))', 'total_units: g.total_units', SEEN],
   ['only owners and oneself', "sorted.filter((m) => m.role === 'OWNER' || m.account_id === id)", 'sorted', SEEN],
-  ['no reference of others', '((seesAll(mine) || m.ref === own) && { member: m.ref })', '{ member: m.ref }', SEEN],
+  ['no reference of others', '((seesAll(mine) || m.ref === own) && { member: m.ref, units: figures.get(m.ref) ?? 0 })', '{ member: m.ref, units: figures.get(m.ref) ?? 0 }', SEEN],
   ['nobody is told they may invite', "may_invite: !noInviting && (", 'may_invite: (', NOINVITE],
   ['the words of a public group are noted', "? || iif(visibility = 'PUBLIC', '-public', '')", '?', JOINS],
   ['whose limit it is', "visibility === 'PUBLIC' && own < MAX_GROUPS ? 'PUBLIC_GROUPS_FULL' : 'GROUP_LIMIT'", "'GROUP_LIMIT'", MANY],
-  ['only one’s own counts', 'all.filter((l) => l.member !== null && l.member === own)', 'all', SEEN],
+  ['only one’s own counts', '${COUNTED} AND l.account_id = ?\n', '${COUNTED} AND ? IS NOT NULL\n', SEEN],
 ]]);
 
 // What a group is for (#145).
