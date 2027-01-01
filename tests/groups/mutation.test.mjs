@@ -78,7 +78,7 @@ const GROUPS = [
     ['handing over is leaving', ', [LEAVES_NOW, group, id]]', ']', 'an only owner leaves'],
     ['only for who took it back', " WHERE account_id = group_members.account_id AND withdrawn_at IS NULL)", ' WHERE 1 = 0)', 'who has not taken it back'],
   ]],
-  ['withdrawal', 'src/submissions/accept.mjs', [['the database’s own refusal is told', ", 'CONSENT_MISSING'].includes", '].includes', 'a count or a joining']]],
+  ['withdrawal', 'src/submissions/accept.mjs', [['the database’s own refusal is told', ", 'CONSENT_MISSING'", '', 'a count or a joining']]],
   ['joining', HANDLER, [
     ['the tick', 'const ticked = (value) => value === true;', 'const ticked = () => true;', RIGHT],
     ['nothing else in the body', 'Object.keys(body).every((name) => Object.hasOwn(all, name)) && ', '', RIGHT],
