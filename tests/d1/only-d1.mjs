@@ -46,9 +46,16 @@ test('Cloudflare’s own tool applies every migration, and makes the same tables
 });
 
 test('the same count sent 20 times at once is stored once, and so is the same correction', async () => {
-  const s = service();
+  // The answer to a fault nobody expected says nothing about it (#209), so the faults of the database are kept here, to be told if this fails.
+  const faults = [];
+  const keep = (error) => { faults.push(`${error.message}${error.cause ? ` (from: ${error.cause.message})` : ''}`); throw error; };
+  const s = service({ wrap: (db) => ({ all: (...statement) => db.all(...statement).catch(keep), batch: (statements) => db.batch(statements).catch(keep) }) });
   const twenty = async (send) => (await Promise.all(Array.from({ length: 20 }, send))).map((r) => r.status);
-  const once = (statuses, name) => { assert.ok(statuses.every((c) => [200, 201, 503].includes(c)), `${name}: ${statuses}`); assert.equal(statuses.filter((c) => c === 201).length, 1, `${name}: ${statuses}`); };
+  const once = (statuses, name) => {
+    const told = () => `${name}: ${statuses}\nfaults of the database: ${faults.join('\n') || 'none'}\nstored units: ${dump(s.sqlite).ledger.map((r) => r.units)}\ndisagreements: ${JSON.stringify(drift(s.sqlite, { now: NOW, retention: TEST_VALUES.KEY_RETENTION }))}`;
+    assert.ok(statuses.every((c) => [200, 201, 503].includes(c)), told());
+    assert.equal(statuses.filter((c) => c === 201).length, 1, told());
+  };
   once(await twenty(() => s.send(1)), 'count');
   const id = dump(s.sqlite).ledger[0].public_id;
   once(await twenty(() => s.correct(2, id, 2)), 'correction');
