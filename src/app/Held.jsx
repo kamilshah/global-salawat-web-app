@@ -9,6 +9,9 @@ const WHY = {
   later: 'It couldn’t be sent just now. It’s kept on this device, and the app keeps trying.',
 };
 
+/** The server refused it for that, so trying again can't help until then (#165). */
+const UNAGREED = 'Not counted yet. It’s kept on this device. Agree at the top of this page to send it.';
+
 /** What each state of src/client/counter.mjs means for the person. month: this month, as the server gave it, or undefined. */
 function words({ state, reason, units, localDate, groupId }, month) {
   const from = `${number(units)} from ${dayName(localDate)}`;
@@ -24,13 +27,13 @@ function words({ state, reason, units, localDate, groupId }, month) {
   return [`${from} not counted.`, 'It couldn’t be saved and won’t be tried again.'];
 }
 
-/** Everything submitted that is not saved yet, or was not counted. today: the date the server gave, if known. */
-export function Held({ device, today }) {
+/** Everything submitted that is not saved yet, or was not counted. today: the date the server gave, if known. consented: false if the person is asked to agree first. */
+export function Held({ device, today, consented }) {
   const { view, sending, stopped, act, sync } = device;
   const [removing, setRemoving] = useState(null);
   const heading = useRef(null);
   const items = view?.items.filter((i) => i.state !== 'open') ?? [];
-  const status = !view ? '' : items.some((i) => i.state === 'waiting' || i.state === 'checking') ? (sending ? 'Sending…' : WHY[stopped] ?? 'Waiting to send.') : items.length ? 'Some counts need your attention.' : 'Everything submitted is saved.';
+  const status = !view ? '' : items.some((i) => i.state === 'waiting' || i.state === 'checking') ? (sending ? 'Sending…' : (stopped === 'later' && consented === false ? UNAGREED : WHY[stopped]) ?? 'Waiting to send.') : items.length ? 'Some counts need your attention.' : 'Everything submitted is saved.';
   // The buttons of an item go with it, so the focus goes to the heading.
   const done = async (work) => { setRemoving(null); if (await act(work)) { heading.current.focus(); sync(); } };
   return (
