@@ -8,6 +8,11 @@ import { NOW, buildApp, chrome, deviceClock, only, serve, until } from './lib/pa
 const HOUR = 3_600_000;
 const TAP = 'Tap to count one';
 const ADD = '/v1/additions';
+const BREAK = "window.realOpen = IDBDatabase.prototype.transaction; IDBDatabase.prototype.transaction = () => { throw new DOMException('x', 'QuotaExceededError'); }";
+const MEND = 'IDBDatabase.prototype.transaction = window.realOpen';
+const NOT_KEPT = 'This phone couldn’t keep or read your numbers';
+/** The answer to what is sent to this address waits until release() is called on the page. */
+const hold = (path) => `window.realFetch = fetch; window.fetch = (url, ...more) => (String(url).endsWith('${path}') ? new Promise((done) => { window.release = () => done(realFetch(url, ...more)); }) : realFetch(url, ...more))`;
 const binary = findBrowser();
 
 test('Without an account', { skip: binary ? false : 'no Chrome or Chromium on this machine (set CHROME_BIN)', concurrency: 4 }, async (t) => {
@@ -16,7 +21,7 @@ test('Without an account', { skip: binary ? false : 'no Chrome or Chromium on th
   const page = (name, run, { agreed = true, on = true, at = 'count', look = {} } = {}) => only(t, name, async (t) => {
     const s = await serve(dist, { signedIn: false, withoutAccount: on });
     t.after(s.close);
-    s.added = () => s.sqlite.prepare('SELECT units, undone FROM additions ORDER BY rowid').all().map((r) => [r.units, r.undone]);
+    s.added = () => s.sqlite.prepare('SELECT units, undone FROM additions ORDER BY units').all().map((r) => [r.units, r.undone]);
     const p = await browser.open(`${s.url}/#${at}`, { before: deviceClock(NOW), ...look });
     p.agree = async () => { await p.click('checkbox', /18 or over/); await p.click('checkbox', /I agree/); await p.click('button', 'Start counting'); };
     p.pass = async (ms) => { s.clock.now += ms; await p.moveClock(ms); await p.lookAway(); await p.lookBack(); };
@@ -150,13 +155,60 @@ test('Without an account', { skip: binary ? false : 'no Chrome or Chromium on th
     page('when the phone can’t store, it says so, and goes on once it can', async (p, s) => {
       await p.click('button', TAP, { times: 2 });
       await p.shows(/Not submitted\s+2\s/);
-      await p.evaluate("window.realOpen = IDBDatabase.prototype.transaction; IDBDatabase.prototype.transaction = () => { throw new DOMException('x', 'QuotaExceededError'); }");
+      await p.evaluate(BREAK);
       await p.click('button', TAP);
-      await p.shows('This phone couldn’t keep or read your numbers');
-      await p.evaluate('IDBDatabase.prototype.transaction = window.realOpen');
+      await p.shows(NOT_KEPT);
+      await p.evaluate(MEND);
       await p.click('button', 'Try again');
       await p.shows(/Not submitted\s+2\s/);
       assert.deepEqual(s.added(), []);
+    }),
+
+    page('a press that was not kept is still told when an answer comes in, until a press is kept', async (p) => {
+      await p.evaluate(hold(ADD));
+      await p.enter(40);
+      await until(() => p.evaluate('Boolean(window.release)'), 'the number to be on its way');
+      await p.evaluate(BREAK);
+      await p.click('button', TAP);
+      await p.shows(NOT_KEPT);
+      await p.evaluate(MEND);
+      await p.evaluate('release()');
+      await p.shows(today(40));
+      await p.lookAway();
+      await p.lookBack();
+      await p.shows(NOT_KEPT);
+      await p.click('button', TAP);
+      await p.shows(/Not submitted\s+1\s/);
+      assert.ok(!(await p.text()).includes(NOT_KEPT));
+    }),
+
+    page('a typed number that the phone can’t keep stays in the field', async (p, s) => {
+      await p.find('button', TAP);
+      await p.evaluate(BREAK);
+      await p.enter(500);
+      await p.shows(NOT_KEPT);
+      assert.equal(await p.evaluate("document.querySelector('#units')?.value"), '500');
+      await p.evaluate(MEND);
+      await p.click('button', 'Submit this number');
+      await p.shows(today(500));
+      assert.ok(!(await p.text()).includes(NOT_KEPT));
+      assert.deepEqual(s.added(), [[500, 0]]);
+    }),
+
+    page('while an undo is on its way the screen says so, and no other one is started', async (p, s) => {
+      await p.enter(40);
+      await p.shows(today(40));
+      await p.enter(7);
+      await p.shows(today(47));
+      await p.evaluate(hold('/undo'));
+      await p.click('button', 'Undo 40');
+      await p.click('button', 'Undo it');
+      await p.shows('Taking back 40…');
+      await p.click('button', 'Undo 7');
+      assert.ok(!(await p.tree()).some((n) => n.role === 'button' && n.name === 'Undo it'));
+      await p.evaluate('release()');
+      await p.shows('40 taken back.');
+      assert.deepEqual(s.added(), [[7, 0], [40, 1]]);
     }),
 
     page('over the limit of the day it waits on the phone, and the screen says why', async (p) => {
@@ -209,7 +261,8 @@ test('Without an account', { skip: binary ? false : 'no Chrome or Chromium on th
       await p.enter(900);
       await p.shows(today(900));
       await p.click('link', 'Home');
-      await p.shows('No public figure yet.');
+      await p.shows('No public figure yet. It appears once enough numbers have been submitted.');
+      assert.ok(!(await p.text()).includes('enough people'));
       await p.meet('/v1/total', { status: 200, body: { total: 1200 } });
       await p.reload();
       await p.shows('1,200');

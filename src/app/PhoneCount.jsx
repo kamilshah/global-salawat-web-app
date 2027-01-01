@@ -101,29 +101,32 @@ export function Undo({ device: { view, act } }) {
   const [asking, setAsking] = useState(null);
   const [told, setTold] = useState('');
   const busy = useRef(false);
+  const [under, setUnder] = useState(null); // the number that is being taken back
   const heading = useRef(null);
   const undo = async ({ code, units }) => {
     setAsking(null);
     if (busy.current) return;
     busy.current = true;
     setTold('');
+    setUnder(number(units));
     let outcome = 'failed';
     await act(async (c) => { const done = await c.undo(code); outcome = done.outcome; return done.view; });
     busy.current = false;
+    setUnder(null);
     setTold(TOLD[outcome](number(units)));
     heading.current?.focus();
   };
-  if (!view.saved.length && !told) return null;
+  if (!view.saved.length && !told && !under) return null;
   return (
     <section className="card">
       <h2 ref={heading} tabIndex={-1}>Undo a number</h2>
       <p className="muted">For about a day after it was saved.</p>
-      <div role="status">{told && <p className="note">{told}</p>}</div>
+      <div role="status">{under && <p className="muted">Taking back {under}…</p>}{told && <p className="note">{told}</p>}</div>
       <ul className="list">
         {view.saved.map((s) => (
           <li key={s.code} className="entry">
             <span><strong className="units">{number(s.units)}</strong> {s.date === view.date ? 'today' : dayName(s.date)}{s.unheard && ', not sure if taken back'}</span>
-            <Button once onClick={() => setAsking(s)}>Undo {number(s.units)}</Button>
+            <Button off={under !== null} once onClick={() => setAsking(s)}>Undo {number(s.units)}</Button>
           </li>
         ))}
       </ul>

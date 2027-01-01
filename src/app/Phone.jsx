@@ -1,5 +1,5 @@
 // The app for somebody who counts without an account (#202, ADR-003). Everything about them is on their phone only. All words are drafts.
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import art from '../../design/prototype/salawat.jpg';
 import { indexedDbStore } from '../client/indexeddb-store.mjs';
 import { createTally } from '../client/tally.mjs';
@@ -15,6 +15,8 @@ import { useDevice } from './useCounter.mjs';
 import { useScreen } from './useScreen.mjs';
 
 const ONCE_A_DAY = 'once a day';
+// Without accounts nobody can tell how many people there were, so the screen promises a number of submissions only (ADR-003).
+const ENOUGH = 'numbers have been submitted';
 const SCREENS = {
   home: { title: 'Home', Screen: PhoneHome },
   count: { title: 'Count', Screen: PhoneCount },
@@ -32,16 +34,30 @@ export function PhoneApp({ counting: { settings, words } }) {
   }), [settings, words]);
   const device = useDevice(tally, nothing);
   const { view, notSaved, act, look } = device;
+  // The screen stays as it was when the phone can't store, so that a typed number stays too. And an answer that comes in afterwards doesn't take away
+  // the notice of a press that was not kept: only the person's next press that is kept, or Try again, does.
+  const last = useRef(null);
+  if (view) last.current = view;
+  const seen = last.current;
+  const [missed, setMissed] = useState(false);
+  const press = useCallback(async (work) => {
+    const kept = await act(work);
+    setMissed(!kept);
+    return kept;
+  }, [act]);
+  const lost = (notSaved || missed) && (
+    <><Problem>This phone couldn’t keep or read your numbers just now. Your last press may not be counted.</Problem><Button onClick={async () => { focusHeading(); if (await look()) setMissed(false); }}>Try again</Button></>
+  );
   const { screen, heading } = useScreen(SCREENS, titleOf);
   const { Screen } = SCREENS[screen.name];
-  if (!view?.ready) {
+  if (!seen?.ready) {
     return (
       <main>
-        <h1 tabIndex={-1}>{view ? 'Welcome to Global Salawat' : 'Global Salawat'}</h1>
-        {notSaved && <><Problem>This phone couldn’t keep or read your numbers just now. Your last press may not be counted.</Problem><Button onClick={() => { focusHeading(); look(); }}>Try again</Button></>}
-        {!view && !notSaved && <p>Loading…</p>}
-        {view && <First onAgree={async () => { if (await act((c) => c.agree())) { focusHeading(); device.sync(); } }} />}
-        {view && <Undo device={device} />}
+        <h1 tabIndex={-1}>{seen ? 'Welcome to Global Salawat' : 'Global Salawat'}</h1>
+        {lost}
+        {!seen && !notSaved && <p>Loading…</p>}
+        {seen && <First onAgree={async () => { if (await press((c) => c.agree())) { focusHeading(); device.sync(); } }} />}
+        {seen && <Undo device={{ ...device, view: seen, act: press }} />}
       </main>
     );
   }
@@ -52,7 +68,8 @@ export function PhoneApp({ counting: { settings, words } }) {
       </nav>
       <main>
         <h1 ref={heading} tabIndex={-1}>{titleOf(screen)}</h1>
-        <Screen device={device} most={settings.MAX_UNITS} />
+        {lost}
+        <Screen device={{ ...device, view: seen, act: press }} most={settings.MAX_UNITS} />
       </main>
     </div>
   );
@@ -81,7 +98,7 @@ function First({ onAgree }) {
         <p className="placeholder">Terms and privacy notice: not yet written</p>
         <div className="row"><Button type="submit" className="primary wide" once>Start counting</Button></div>
       </form>
-      <PublicTotal often={ONCE_A_DAY} />
+      <PublicTotal often={ONCE_A_DAY} after={ENOUGH} />
     </>
   );
 }
@@ -96,7 +113,7 @@ function PhoneHome({ device: { view } }) {
       {unsaved > 0 && <p className="note"><strong>{number(unsaved)} submitted, not saved.</strong> <a href="#count">See why</a></p>}
       <section className="card"><h2>Today</h2><p className="big">{number(view.today)}</p><p className="muted">Saved, {dayName(view.date)}</p></section>
       <section className="card"><h2>Your running total</h2><p className="big">{number(view.total)}</p><p className="muted">Only on this phone.</p></section>
-      <PublicTotal often={ONCE_A_DAY} />
+      <PublicTotal often={ONCE_A_DAY} after={ENOUGH} />
     </>
   );
 }

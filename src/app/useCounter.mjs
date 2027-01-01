@@ -64,7 +64,11 @@ export function useDevice(counter, onSaved) {
     if (failed.current) { failed.current = false; sync(); }
     return true;
   }, [counter, show, sync]);
-  const look = useCallback(async () => { if (await act((c) => c.view())) sync(); }, [act, sync]);
+  const look = useCallback(async () => {
+    const read = await act((c) => c.view());
+    if (read) sync();
+    return read;
+  }, [act, sync]);
 
   useEffect(() => {
     look();
