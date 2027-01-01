@@ -53,7 +53,7 @@ const GROUPS = [
     ['a code outlives its retries', 'Math.max(settings.RETRY_FOR + settings.CODE_SLACK, DAY)', 'DAY', VALUES],
     ['a code lasts for the ceiling', 'Math.max(settings.RETRY_FOR + settings.CODE_SLACK, DAY)', 'settings.RETRY_FOR + settings.CODE_SLACK', VALUES],
   ]],
-  [RULES, 'migrations/0017_additions.sql', [
+  [RULES, 'migrations/0018_additions.sql', [
     ['units in the pool', 'pool_units = pool_units + NEW.units', 'pool_units = pool_units', ONCE],
     ['counted as separate', '  UPDATE addition_cohort SET n = n + 1;\n', '', ONCE],
     ['taken back from everything', 'UPDATE global_counter SET corrected_units = corrected_units + NEW.units;', '', BACK],
@@ -61,7 +61,7 @@ const GROUPS = [
     ['what was taken back is not counted as separate', 'n = n - 1', 'n = n', SEPARATE],
     ['only of this period', ' WHERE NEW.period = (SELECT period_id FROM period_cohort)', '', SEPARATE],
   ]],
-  [SCHEMA, 'migrations/0017_additions.sql', [
+  [SCHEMA, 'migrations/0018_additions.sql', [
     ['once', "  SELECT RAISE(ABORT, 'ADDITION_KNOWN') WHERE EXISTS (SELECT 1 FROM additions WHERE code = NEW.code);\n", '', STORED],
     ['not taken back from the start', "  SELECT RAISE(ABORT, 'ADDITION_FIXED') WHERE NEW.undone = 1;\n", '', SENSE],
     ['a hash and no code', " CHECK (length(code) = 64 AND code NOT GLOB '*[^0-9a-f]*')", '', SENSE],
