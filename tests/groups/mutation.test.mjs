@@ -58,9 +58,27 @@ const GROUPS = [
   ]],
   ['consent', 'src/signin/handler.mjs', [
     ['to the words that are asked now', 'WHERE account_id = ? AND words_version = ? AND withdrawn_at IS NULL\', accountId, CONSENT_VERSION', 'WHERE account_id = ? AND withdrawn_at IS NULL\', accountId', 'consent to older words'],
-    ['not one that was taken back', ' AND withdrawn_at IS NULL', '', KEPT],
+    ['not one that was taken back', "AND words_version = ? AND withdrawn_at IS NULL'", "AND words_version = ?'", KEPT],
     ['agreeing takes a true yes', 'need(said.agreed === true && Object.keys(said).length === 1);', '', 'a count that was stored before'],
   ]],
+  ['withdrawal', 'src/signin/handler.mjs', [
+    ['the groups are left', "AND o.role = 'OWNER' AND o.account_id <> group_members.account_id)`, id]", 'AND 1 = 0)`, id]', 'one request stops'],
+    ['but not one that only they own', "AND o.role = 'OWNER' AND o.account_id <> group_members.account_id)`, id]", ')`, id]', 'an only owner leaves'],
+    ['only what was given', 'need(until); // there was nothing to take back', '', 'it can be taken back only'],
+    ['nothing else in the body', 'need(Object.keys(await readBody(request)).length === 0);', '', 'it can be taken back only'],
+    ['the day is told', '(last + DAYS_TO_AGREE_AGAIN * DAY)', '(last)', 'one request stops'],
+  ]],
+  ['withdrawal', 'src/deletion/steps.mjs', [
+    ['not before the days are over', '- DAYS_TO_AGREE_AGAIN * 86_400_000', '', 'after 14 days'],
+    ['not who agreed again', 'HAVING count(*) = count(withdrawn_at) AND', 'HAVING', 'after 14 days'],
+    ['the account, asked again in the same piece', " AND state = 'ACTIVE' AND id IN (${TAKEN_BACK})`, month, id, before]", " AND state = 'ACTIVE'`, month, id]", 'agreeing just before'],
+    ['the group, asked again in the same piece', ' AND ? IN (${TAKEN_BACK})`, month, id, id, before]', '`, month, id]', 'agreeing just before'],
+  ]],
+  ['withdrawal', HANDLER, [
+    ['handing over is leaving', ', [LEAVES_NOW, group, id]]', ']', 'an only owner leaves'],
+    ['only for who took it back', " WHERE account_id = group_members.account_id AND withdrawn_at IS NULL)", ' WHERE 1 = 0)', 'who has not taken it back'],
+  ]],
+  ['withdrawal', 'src/submissions/accept.mjs', [['the database’s own refusal is told', ", 'CONSENT_MISSING'].includes", '].includes', 'a count or a joining']]],
   ['joining', HANDLER, [
     ['the tick', 'const ticked = (value) => value === true;', 'const ticked = () => true;', RIGHT],
     ['nothing else in the body', 'Object.keys(body).every((name) => Object.hasOwn(all, name)) && ', '', RIGHT],
@@ -133,7 +151,7 @@ const GROUPS = [
   ]],
   ['counting', 'migrations/0017_ledger_group_accepted.sql', [['only the rows of the day are read', 'CREATE INDEX ledger_group_accepted ON ledger (group_id, accepted_at) WHERE group_id IS NOT NULL;', '', 'the total reads only']]],
   ['joining', 'src/routes.mjs', [['only from the app', 'change(`group-${name}`, handle)', 'handle', NOTHING]]],
-  ['joining', 'src/submissions/accept.mjs', [['the only owner is told why', "['ACCOUNT_DELETING', 'GROUP_NEEDS_OWNER', 'MEASURE_IN_FORCE', 'GROUP_HIDDEN', 'ACCOUNT_SUSPENDED'].includes(error?.message)", "error?.message === 'ACCOUNT_DELETING'", 'the only owner can’t leave']]],
+  ['joining', 'src/submissions/accept.mjs', [['the only owner is told why', "'GROUP_NEEDS_OWNER', 'CONSENT_MISSING'", "'CONSENT_MISSING'", 'the only owner can’t leave']]],
 ];
 
 // Public groups (#151).

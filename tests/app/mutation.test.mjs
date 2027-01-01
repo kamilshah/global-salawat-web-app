@@ -211,6 +211,11 @@ const GROUPS = [
       ['the words for a made-up one', '<strong>Use a made-up name. Don’t enter a real one.</strong>', "''", 'sign-up asks for'],
       ['filled in', "MADE_UP ? madeUpName() : ''", "''", 'sign-up asks for'],
     ]],
+    ['withdrawal', 'src/app/App.jsx', [
+      ['after a lost answer the server is asked', 'if (!until) return lookAtConsent(account);', 'if (!until) return false;', 'a lost answer is looked up'],
+      ['taken back elsewhere is told', ' lookAtConsent(lastAccount());', '', 'a page that was open'],
+    ]],
+    ['withdrawal', 'src/app/Group.jsx', [['what was done is told although the group has gone', "{told.note && <p className=\"note\" role=\"status\">{told.note}</p>}{other}", '{other}', 'an only owner is told']]],
     ['consent', 'src/app/SignedOut.jsx', [['the second box must be ticked', 'consent: !consent && AGREE_FIRST', 'consent: false', 'sign-up makes no account']]],
     ['consent', 'src/app/api.mjs', [['a refusal for consent is an answer, not a lost connection', " && answer.code !== 'CONSENT_MISSING'", '', 'making, inviting, describing']]],
     ['consent', 'src/app/Groups.jsx', [['the word about it goes with the question', 'if (consented) setTold', 'if (false) setTold', 'making, inviting, describing']]],
@@ -219,7 +224,7 @@ const GROUPS = [
     ['consent', 'src/app/App.jsx', [
       ['asked of who never agreed', 'person.consented === false && name', 'false && name', 'somebody who signed up'],
       ['not above deleting', "&& name !== 'delete' && <Consent", '&& <Consent', 'the question does not stand'],
-      ['asked once something is refused for it', "useEffect(() => onRefused((code) => change(code === 'CONSENT_MISSING' ? { consented: false } : { suspended: true })), []);", '', 'a page that was open already'],
+      ['asked once something is refused for it', 'change({ consented: false }); lookAtConsent(lastAccount()); }), []);', '}), []);', 'a page that was open already'],
       ['no agreeing without the tick', 'if (!agreed) return setTold({ wrong: AGREE_FIRST });', '', 'somebody who signed up'],
     ]],
     ['name', 'src/app/SignedOut.jsx', [['the app looks first', 'name: !cleanName(name) && NAME_WRONG', 'name: false', 'sign-up asks for']]],
@@ -524,6 +529,7 @@ if (findBrowser()) GROUPS.push(['operator', 'src/app/Act.jsx', [
 const DONE_TO = 'the Groups screen says what was done';
 const HIDES = 'a hidden group is listed';
 const WAITS = 'a suspended person is told';
+const TAKES_BACK = 'a suspended person who takes';
 if (findBrowser()) GROUPS.push(['notices', 'src/app/Notices.jsx', [
   ['that it is lifted', 'const over = n.liftedDay && lifted;', 'const over = false;', DONE_TO],
   ['where to object', '<Contact person={person}>If you think this is wrong, write to</Contact>', '', DONE_TO],
@@ -534,7 +540,8 @@ if (findBrowser()) GROUPS.push(['notices', 'src/app/Notices.jsx', [
   ['no buttons that would be refused', '!none && !person.suspended && (', '!none && (', WAITS],
 ]], ['notices', 'src/app/App.jsx', [
   ['told on every screen', '{person.suspended && <Suspended />}', '', WAITS],
-  ['told once it is refused', ' : { suspended: true }', ' : {}', 'a page that was open already'],
+  ['told once it is refused', "if (code === 'ACCOUNT_SUSPENDED') return change({ suspended: true });", '', 'a page that was open already'],
+  ['when the account goes', '(!person.suspended || person.deleted_after) &&', '!person.suspended &&', TAKES_BACK],
 ]], ['notices', 'src/app/Name.jsx', [['a held name', "kept instanceof HeldError ?", 'false ?', 'a name or words']]],
 ['notices', 'src/app/About.jsx', [['held words', "answer?.code === 'MEASURE_IN_FORCE'", 'false', 'a name or words']]],
 ['notices', 'src/app/Group.jsx', [['the way out of a hidden group', 'const other = hidden ?', 'const other = false ?', HIDES]]]);
