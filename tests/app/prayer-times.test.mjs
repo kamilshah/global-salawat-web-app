@@ -1,5 +1,6 @@
 // Today's prayer times, worked out on the device (#188). Needs no browser and no network.
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { ASR, timesFor, todayInUk } from '../../src/app/prayer-times.mjs';
 import { TOWNS } from '../../src/app/towns.mjs';
@@ -80,6 +81,14 @@ test('from 55 degrees north, Fajr and Isha in summer keep to a seventh of the ni
   }
 });
 
+test('the rule for the north starts at 55 degrees and not just below it, also for towns next to the line', () => {
+  // Derry and South Shields are at 54.998 and 54.999 degrees in GeoNames, and Gosforth is at 55. A rounded position once put all three at 55.
+  // On this night a seventh is under an hour, and the rule south of the line gives about two hours.
+  const between = (name) => { const [fajr, sunrise] = at(name, 'hanafi', '2027-06-21'); return sunrise - fajr; };
+  for (const name of ['Derry / Londonderry', 'South Shields', 'Newcastle upon Tyne', 'Belfast']) assert.ok(between(name) > 110, `${name}: ${between(name)}`);
+  for (const name of ['Gosforth', 'Whitley Bay', 'Dumfries', 'Glasgow']) assert.ok(between(name) < 65, `${name}: ${between(name)}`);
+});
+
 test('every town has six times in order on every day of a year', () => {
   const extremes = [(t) => t[2], (t) => -t[2], (t) => t[3], (t) => -t[3]].map((by) => TOWNS.toSorted((a, b) => by(a) - by(b))[0]);
   const inOrder = (place, date) => {
@@ -112,11 +121,16 @@ test('today is the date in the UK', () => {
 
 test('without a town, a known way to work out Asr, or a real date there are no times', () => {
   for (const [place, asr, date] of [[undefined, 'hanafi', '2027-01-01'], [town('Leeds'), undefined, '2027-01-01'], [town('Leeds'), 'other', '2027-01-01'],
-    [town('Leeds'), 'hanafi', '2027-02-30'], [[1, 'Nowhere', NaN, 0], 'hanafi', '2027-01-01']]) assert.equal(timesFor(place, asr, date), null);
+    [town('Leeds'), 'hanafi', '2027-02-30'], [[1, 'Nowhere', NaN, 0], 'hanafi', '2027-01-01'],
+    [[1, 'Nowhere', null, null], 'hanafi', '2027-01-01'], [[1, 'Where the sun doesn’t set', 80, 0], 'hanafi', '2027-06-21']]) assert.equal(timesFor(place, asr, date), null);
 });
 
 test('the towns are in the UK, each with a name and a number of its own', () => {
-  assert.equal(TOWNS.length, 828);
+  assert.equal(TOWNS.length, 827);
   for (const field of [0, 1]) assert.equal(new Set(TOWNS.map((t) => t[field])).size, TOWNS.length);
   for (const [id, name, lat, lon] of TOWNS) assert.ok(Number.isSafeInteger(id) && name && lat > 49.8 && lat < 60.9 && lon > -8.2 && lon < 1.8, name);
+});
+
+test('the list of towns is as scripts/make-towns.mjs made it from GeoNames', () => {
+  assert.equal(createHash('sha256').update(JSON.stringify(TOWNS)).digest('hex'), '334b4b2d3c250b0f152cf3b2926fbcdeb4d4c241b10a82645a39129b8d2b0c7c', 'no position is changed by hand; after making the list again, change this too');
 });

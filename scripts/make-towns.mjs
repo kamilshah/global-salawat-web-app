@@ -11,16 +11,22 @@ const areaName = new Map(JSON.parse(areas).map(({ code, name }) => [code, name])
 // Where GeoNames' own area name doesn't tell two places apart: both of these are in Greater London, and Newport is in Newport.
 const CLEARER = { 2647261: 'Hillingdon', 2647262: 'Bromley', 2641598: 'Wales' };
 
+// GeoNames has this city twice, at nearly one position: as Derry and as Londonderry County Borough.
+const TWICE = '2643734';
+const BOTH_NAMES = { 2643736: 'Derry / Londonderry' };
+
 const towns = places.split('\n').map((line) => line.split('\t'))
-  .filter((f) => f[8] === 'GB' && f[6] === 'P')
-  .map((f) => ({ id: Number(f[0]), name: f[1], lat: Number(f[4]), lon: Number(f[5]), area: CLEARER[f[0]] ?? areaName.get(`GB.${f[10]}.${f[11]}`) }));
+  .filter((f) => f[8] === 'GB' && f[6] === 'P' && f[0] !== TWICE)
+  .map((f) => ({ id: Number(f[0]), name: BOTH_NAMES[f[0]] ?? f[1], lat: Number(f[4]), lon: Number(f[5]), area: CLEARER[f[0]] ?? areaName.get(`GB.${f[10]}.${f[11]}`) }));
 const count = Map.groupBy(towns, (t) => t.name);
 const rows = towns
-  .map(({ id, name, lat, lon, area }) => [id, count.get(name).length > 1 ? `${name}, ${area}` : name, Number(lat.toFixed(2)), Number(lon.toFixed(2))])
+  .map(({ id, name, lat, lon, area }) => [id, count.get(name).length > 1 ? `${name}, ${area}` : name, lat, lon])
   .sort((a, b) => (a[1] < b[1] ? -1 : 1));
 
-console.log(`// UK places with about 15,000 people or more, from GeoNames (https://www.geonames.org, CC BY 4.0), file of 5 March 2023.
-// Made by scripts/make-towns.mjs; not to be changed by hand. Positions are rounded to 0.01 degrees, about a kilometre.
+console.log(`// UK places with about 15,000 people or more, from GeoNames (https://www.geonames.org), file of 5 March 2023,
+// under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changed: names that two places share are told apart, and one city listed twice is there once.
+// Made by scripts/make-towns.mjs; not to be changed by hand. Positions are not rounded: the method changes its
+// rule at exactly 55 degrees north, and some towns are just below it.
 /** [GeoNames id, name, latitude, longitude], by name. */
 export const TOWNS = [
 ${rows.map((r) => `  ${JSON.stringify(r).replaceAll(',', ', ').replaceAll(',  ', ', ')},`).join('\n')}

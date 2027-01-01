@@ -15,7 +15,7 @@ const clock = timeIn(UK);
 
 /** [[name, 'hh:mm'], ...] in UK clock time. town: one of TOWNS. asr: one of ASR. Null if they can't be worked out. */
 export function timesFor(town, asr, date) {
-  if (!town || !ASR.includes(asr) || !isDate(date)) return null;
+  if (!Number.isFinite(town?.[2]) || !Number.isFinite(town[3]) || !ASR.includes(asr) || !isDate(date)) return null;
   const method = CalculationMethod.MoonsightingCommittee();
   method.madhab = MADHAB[asr];
   const [year, month, day] = date.split('-').map(Number);
