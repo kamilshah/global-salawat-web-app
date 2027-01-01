@@ -28,6 +28,7 @@ button[aria-disabled=true]{opacity:.55;cursor:not-allowed}
 .row{display:flex;gap:.6rem;flex-wrap:wrap;margin:.75rem 0 0}
 .note{background:var(--soft);border-radius:12px;padding:.75rem min(1rem,5vw);margin:.75rem 0}
 .note a{color:inherit;display:inline-flex;align-items:center;min-height:44px}
+.note a[href^=mailto]{max-width:100%;min-width:0;overflow-wrap:anywhere}
 .warn{background:var(--warn-bg);color:var(--warn)}
 .bad{background:var(--bad-bg);color:var(--bad)}
 .error{color:var(--bad);font-weight:600}
