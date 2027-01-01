@@ -75,7 +75,7 @@ const GROUPS = [
   ]],
   ['account', 'src/signin/handler.mjs', [
     ['counting names the account', 'session && names(request, session) ?', 'session ?', 'a request that names another account'],
-    ['not in the address', "request.headers.get('x-account') === session.ref", "[request.headers.get('x-account'), new URL(request.url).searchParams.get('account')].includes(session.ref)", 'there are these twenty-seven routes'],
+    ['not in the address', "request.headers.get('x-account') === session.ref", "[request.headers.get('x-account'), new URL(request.url).searchParams.get('account')].includes(session.ref)", 'there are these thirty-eight routes'],
   ]],
   ['account', 'src/routes.mjs', [
     ['counts only from the app', "change('submission', createSubmissionHandler({ ...services, principal: changer, isClosed: groups.isClosed, consented }))", 'createSubmissionHandler({ ...services, principal: changer, isClosed: groups.isClosed, consented })', 'counts and corrections too'],
@@ -89,7 +89,7 @@ const GROUPS = [
     ['told that it is deleted', "    need((await db.all(\"SELECT 1 FROM accounts WHERE id = ? AND state = 'ACTIVE'\", id)).length, 'ACCOUNT_DELETING');\n", '', 'a name that arrives as the deletion starts'],
     ['a new name is one', 'need(name && Object.keys(body).length === 1);', '', 'a person can change'],
     ['only their own', "WHERE id = ? AND state = 'ACTIVE'\", name, id]", "WHERE id = id OR id = ?\", name, id]", 'a person can change'],
-    ['the limit on a new name', "need(await limits.account(id), 'TOO_MANY');\n    const body", 'const body', 'changing a name is counted'],
+    ['the limit on a new name', "need(await limits.account(id), 'TOO_MANY');\n    await needNotSuspended(id);\n    const body", 'const body', 'changing a name is counted'],
   ]],
   ['display-name', 'src/signin/display-name.mjs', [
     ['nothing unseen', "UNSEEN.test(seen.replace(JOINERS, '')) || ", '', MISLEADS],

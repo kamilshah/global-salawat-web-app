@@ -27,9 +27,9 @@ function readFiles(dist) {
 }
 
 /** sqlite, journal: open node:sqlite databases, the second for the deletion journal only. log(entry): outcomes only. dist: the folder of the built app.
- * groupKinds: which kinds of group are open; here both, as everything is made up. 
+ * groupKinds: which kinds of group are open; here both, as everything is made up. operator: as for createRoutes.
  * Gives { url, address, close, batch }. batch(): one batch of the public total, which also runs once at the start. It never throws. */
-export async function startLocal({ dist, sqlite, journal, log = () => {}, host = HERE, port = 0, clock = Date.now, env = process.env, groupKinds = { private: true, public: true } }) {
+export async function startLocal({ dist, sqlite, journal, log = () => {}, host = HERE, port = 0, clock = Date.now, env = process.env, groupKinds = { private: true, public: true }, operator }) {
   if (host !== HERE) throw new Error(`it starts only on ${HERE}: anybody can sign in as its made-up people`);
   if (env.NODE_ENV === 'production') throw new Error('it never runs as production: anybody can sign in as its made-up people');
   for (const [database, folder] of [[sqlite, '../../migrations/'], [journal, '../../migrations/journal/']]) migrate(database, readMigrations(fileURLToPath(new URL(folder, import.meta.url))));
@@ -72,7 +72,7 @@ export async function startLocal({ dist, sqlite, journal, log = () => {}, host =
   /** Gives what came of the shared total. */
   const batch = async () => { await figures.run().catch(stopped('group-totals')); return publicTotal.run().catch(stopped('public-total')); };
   await batch();
-  const { routes } = createRoutes({ db, deletion, clock, google, origin: url, settings: SIGN_IN_SETTINGS, countSettings: COUNT_SETTINGS, totalSettings: TOTAL_SETTINGS, groupSettings: GROUP_SETTINGS, groupKinds, about: ABOUT, log });
+  const { routes } = createRoutes({ db, deletion, clock, google, origin: url, settings: SIGN_IN_SETTINGS, countSettings: COUNT_SETTINGS, totalSettings: TOTAL_SETTINGS, groupSettings: GROUP_SETTINGS, groupKinds, operator, about: ABOUT, log });
   set(routes);
   return { url, address, google: madeUp.url, batch, close: () => Promise.all([stop(), madeUp.close()]) };
 }

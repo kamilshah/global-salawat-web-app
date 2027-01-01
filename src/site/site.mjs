@@ -21,10 +21,10 @@ const askForCode = (status, why = '') => html(status, `<h1>Global Salawat test s
   { 'content-security-policy': HEADERS['content-security-policy'].replace("form-action 'none'", "form-action 'self'") }); // the only page with a form
 
 /**
- * db, journal: the two databases. files(request): the built app. code: the shared code. open: false closes the site. limits: as for
+ * db, journal: the two databases. files(request): the built app. code: the shared code. open: false closes the site. operator: as for createRoutes. limits: as for
  * createSignIn. log(entry): fixed names only. Gives { fetch, tick }. tick(): what the timer does; it never throws.
  */
-export function createSite({ db, journal, files, code, open, groupKinds, limits = NO_LIMITS, log, clock = Date.now }) {
+export function createSite({ db, journal, files, code, open, groupKinds, operator, limits = NO_LIMITS, log, clock = Date.now }) {
   const gate = createGate({ code, clock });
   const figures = createGroupFigures({ db, clock, log, settings: { ...GROUP_FIGURE_SETTINGS, PUB_INTERVAL: SITE_PUB_INTERVAL } });
   const deletion = createDeletion({ db, journal, clock, log, rows: DELETE_CHUNK_ROWS });
@@ -58,7 +58,7 @@ export function createSite({ db, journal, files, code, open, groupKinds, limits 
     const { routes } = createRoutes({ ...services, deletion, limits, origin, google: createOpenId(madeUp.openId) });
     return Object.hasOwn(routes, key) ? routes[key](request) : refuse('NOT_FOUND')(request);
   }
-  const services = { db, clock, log, settings: SIGN_IN_SETTINGS, countSettings: COUNT_SETTINGS, totalSettings: TOTAL_SETTINGS, groupSettings: GROUP_SETTINGS, groupKinds, about: ABOUT };
+  const services = { db, clock, log, settings: SIGN_IN_SETTINGS, countSettings: COUNT_SETTINGS, totalSettings: TOTAL_SETTINGS, groupSettings: GROUP_SETTINGS, groupKinds, operator, about: ABOUT };
 
   return {
     async fetch(request) {
