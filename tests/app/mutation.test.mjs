@@ -112,7 +112,7 @@ const GROUPS = [
       ['a double press does not confirm', 'className="primary" once', 'className="primary"', 'a double press or a held key makes one correction'],
       ['what was not started is said', 'if (Object.hasOwn(NOT_STARTED, outcome)) setError(NOT_STARTED[outcome]);', '', 'if the device can’t keep it'],
       ['the focus after it has gone', 'if (mine.contains(document.activeElement)) focusHeading();', '', LOST],
-      ['answers go with the screen', 'useEffect(() => clear, [clear]);', '', 'a correction is asked twice'],
+      ['answers go with the screen', 'useLayoutEffect(() => clear, [clear]);', '', 'a correction is asked twice'],
     ]],
     ['history', 'src/app/useCorrections.mjs', [
       ['totals are read after an answer', 'if (answers.length) onAnswer();', '', 'a correction is asked twice'],
