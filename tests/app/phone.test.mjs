@@ -174,8 +174,8 @@ test('Without an account', { skip: binary ? false : 'no Chrome or Chromium on th
       await p.evaluate(MEND);
       await p.evaluate('release()');
       await p.shows(today(40));
-      await p.lookAway();
-      await p.lookBack();
+      await p.pass(24 * HOUR);
+      await p.shows(today(0)); // the phone has been read again
       await p.shows(NOT_KEPT);
       await p.click('button', TAP);
       await p.shows(/Not submitted\s+1\s/);
