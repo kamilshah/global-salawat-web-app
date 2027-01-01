@@ -18,6 +18,9 @@ async function within(limiter, key) {
 /** The switches for groups (#159): a kind is open only if its setting is exactly "on". */
 export const groupKindsOf = (env) => ({ private: env.PRIVATE_GROUPS === 'on', public: env.PUBLIC_GROUPS === 'on' });
 
+/** Who may open the operator's page (#165): the references of accounts, with commas between them, and the second code. Both are secrets; without them nobody can. */
+export const operatorOf = (env) => ({ accounts: (env.OPERATORS ?? '').split(',').map((ref) => ref.trim()).filter(Boolean), code: env.OPERATOR_CODE });
+
 const site = (env) => createSite({
   db: d1Database(env.DB),
   journal: d1Database(env.JOURNAL),
@@ -25,6 +28,7 @@ const site = (env) => createSite({
   code: env.SITE_CODE,
   open: env.OPEN === 'yes',
   groupKinds: groupKindsOf(env),
+  operator: operatorOf(env),
   limits: {
     account: (id) => within(env.ACCOUNT_LIMIT, id),
     // The address is used here for this moment, and is neither stored nor logged by the app.

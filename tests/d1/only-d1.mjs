@@ -1,12 +1,14 @@
 // What only D1's own engine can show (#129). Run by `npm run test:d1`, not by `npm test`. Synthetic data only.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { once } from 'node:events';
 import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { Worker } from 'node:worker_threads';
 import { localDatabase } from '../../src/db/local.mjs';
 import { createDeletion } from '../../src/deletion/steps.mjs';
 import { JOURNAL_MIGRATIONS, MIGRATIONS, dump } from '../db/lib/database.mjs';
@@ -81,4 +83,21 @@ test('counts that are sent while the account is being deleted are stored and del
   }
   assert.deepEqual(Object.keys(seen).filter((k) => !['201', 'ACCOUNT_DELETING', 'STORAGE_TRANSIENT', 'UNAUTHENTICATED'].includes(k)), [], JSON.stringify(seen));
   assert.ok(seen[201] && seen.ACCOUNT_DELETING, JSON.stringify(seen));
+});
+
+test('a database whose file is locked for a moment, as when the engine closes it, is waited for', async (t) => {
+  const first = new DatabaseSync('locked for a moment');
+  const path = first.location();
+  first.close();
+  const holder = new Worker(`const { workerData, parentPort } = require('node:worker_threads');
+    const db = new (require('node:sqlite').DatabaseSync)(workerData);
+    db.exec('BEGIN IMMEDIATE');
+    parentPort.postMessage('held');
+    setTimeout(() => db.close(), 300);`, { eval: true, execArgv: [], workerData: path });
+  t.after(() => holder.terminate());
+  await once(holder, 'message');
+  const db = new DatabaseSync('locked for a moment');
+  t.after(() => db.close());
+  db.exec('CREATE TABLE later (n)');
+  assert.equal(db.prepare('PRAGMA busy_timeout').get().timeout, 0);
 });
