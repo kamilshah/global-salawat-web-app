@@ -8,12 +8,15 @@ const ACCOUNT = { table: 'accounts', entries: 'deletion_entries', key: 'account_
 const GROUP = { table: 'groups', entries: 'group_deletion_entries', key: 'group_id' };
 const ONLY_OWNER_OF = `SELECT m.group_id AS id FROM group_members m JOIN groups g ON g.id = m.group_id WHERE m.account_id = ? AND m.role = 'OWNER' AND g.state = 'ACTIVE'
   AND NOT EXISTS (SELECT 1 FROM group_members o WHERE o.group_id = m.group_id AND o.role = 'OWNER' AND o.account_id <> m.account_id)`;
+/** How long somebody who took their consent back has to agree again, before their account goes (#165 Q1). */
+export const DAYS_TO_AGREE_AGAIN = 14;
+const TAKEN_BACK = 'SELECT account_id FROM consents GROUP BY account_id HAVING count(*) = count(withdrawn_at) AND max(withdrawn_at) <= ?';
 
 /**
  * db, journal: the two databases, as from localDatabase. rows: how many ledger rows leave in one piece. It is [TBD], so it must be given.
  * begin(id): the account takes nothing more and is signed out everywhere. goOn(id): the rest, from wherever it stopped; gives 'DELETED',
  * or 'ACTIVE' if nobody asked for it. tryToGoOn(id): the same, but it never throws and gives 'STOPPED' if it can't be finished now.
- * goOnAll(): that for every deletion that is waiting. standing(ref): how it is with the account of a reference: 'DELETED', 'STOPPED', or
+ * goOnAll(): that for every deletion that is waiting, and first begins that of everybody who took their consent back long enough ago. standing(ref): how it is with the account of a reference: 'DELETED', 'STOPPED', or
  * null if it isn't being deleted. beginGroup(id, owner): the group is gone for everybody, if that account is its owner; goOnGroup and
  * tryToGoOnGroup are as for an account. deleteAgain(): once after a restore, before anybody can use the app; gives how many it deleted.
  */
@@ -80,8 +83,20 @@ export function createDeletion({ db, journal, clock, log, rows }) {
   const orStopped = (work) => (id) => work(id).then((outcome) => { log({ event: 'deletion-waiting', outcome }); return outcome; }, stopped);
   const [tryToGoOn, tryToGoOnGroup] = [orStopped(goOn), orStopped(goOnGroup)];
 
+  /** All in one piece, and each statement asks again, so that whoever agrees just before keeps everything. A group that is only theirs goes too (G-095). */
+  const beginTakenBack = (id, before, month = thisMonth()) => db.batch([
+    [`UPDATE groups SET state = 'DELETING', deletion_month = ? WHERE id IN (${ONLY_OWNER_OF}) AND ? IN (${TAKEN_BACK})`, month, id, id, before],
+    [`UPDATE accounts SET state = 'DELETING', deletion_reason = 'USER', deletion_month = ? WHERE id = ? AND state = 'ACTIVE' AND id IN (${TAKEN_BACK})`, month, id, before],
+    ["DELETE FROM sessions WHERE account_id IN (SELECT id FROM accounts WHERE id = ? AND state = 'DELETING')", id],
+  ]);
+
   async function goOnAll() {
-    const waiting = await db.all(WAITING).catch((error) => { stopped(error); return []; });
+    const unread = (error) => { stopped(error); return null; };
+    const before = clock() - DAYS_TO_AGREE_AGAIN * 86_400_000;
+    const due = await db.all(`SELECT id FROM accounts WHERE state = 'ACTIVE' AND id IN (${TAKEN_BACK}) ORDER BY id`, before).catch(unread);
+    for (const { id } of due ?? []) await beginTakenBack(id, before).catch(stopped);
+    const waiting = due && await db.all(WAITING).catch(unread);
+    if (!waiting) return;
     for (const { id, is_group: isGroup } of waiting) await (isGroup ? tryToGoOnGroup : tryToGoOn)(id);
   }
 

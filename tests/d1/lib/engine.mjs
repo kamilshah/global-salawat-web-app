@@ -55,6 +55,9 @@ export class DatabaseSync extends sqlite.DatabaseSync {
     const restore = !places.has(path) && existsSync(path);
     if (path !== ':memory:') places.set(path, place);
     super(place.path);
+    // The engine closes a database that it hasn't used for ten seconds, and locks the file for that moment. Wait until it has: from
+    // then on this connection is open too, and the engine's closing locks nothing. Then the setting is as node:sqlite gives it.
+    this.exec('PRAGMA busy_timeout = 5000; BEGIN IMMEDIATE; COMMIT; PRAGMA busy_timeout = 0');
     engines.set(this, place.d1);
     if (restore) copy(path, this);
   }

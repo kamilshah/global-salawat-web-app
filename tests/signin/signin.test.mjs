@@ -21,7 +21,7 @@ test('a new person signs in, confirms 18 or over, and is signed in; next time th
   const made = await p.agree();
   assert.equal(made.status, 201);
   const { body } = await p.ask('GET /v1/session');
-  assert.deepEqual(Object.keys(body).sort(), ['account', 'consented', 'name', 'test', 'zone']);
+  assert.deepEqual(Object.keys(body).sort(), ['account', 'can_withdraw', 'consented', 'name', 'test', 'zone']);
   assert.equal(body.zone, 'Europe/London');
   assert.equal(s.rows().started_sign_ups.length, 0);
   const { id } = s.rows().accounts[0];
