@@ -6,7 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { localDatabase } from '../../src/db/local.mjs';
 import { createDeletion } from '../../src/deletion/steps.mjs';
-import { said } from '../groups/lib/people.mjs';
+import { DAY, said } from '../groups/lib/people.mjs';
 import { desk } from './lib/desk.mjs';
 
 const SUSPENDED = [403, 'ACCOUNT_SUSPENDED'];
@@ -31,8 +31,7 @@ test('a suspended person is out of their groups, is told why, and can only read 
   const open = (await s.two.post('create', { key: crypto.randomUUID(), name: 'Open group', agreed: true, public: true })).body.group;
   const token = await s.two.link(s.group);
   assert.equal((await s.suspend()).status, 200);
-  const page = await s.two.page(s.group);
-  assert.deepEqual([page.members.length, page.total_units], [1, 5], 'what they counted stays in the total');
+  assert.equal((await s.two.page(s.group)).members.length, 1);
 
   const p = s.three;
   const headers = { 'x-account': p.account };
@@ -48,6 +47,8 @@ test('a suspended person is out of their groups, is told why, and can only read 
   ]) assert.deepEqual(said(answer), SUSPENDED);
   assert.equal((await p.send(p.submission(1))).body.retryable, true, 'the app keeps a count that could not be stored');
   assert.equal((await p.ask('POST /v1/sign-out', { headers })).status, 200);
+  s.clock.now += DAY;
+  assert.equal((await s.two.page(s.group)).total_units, 5, 'what they counted stays in the total, which is told the day after (#184)');
   await p.signIn(3);
   assert.equal((await p.remove()).status, 200);
   assert.deepEqual(s.all('SELECT * FROM measures'), []);
