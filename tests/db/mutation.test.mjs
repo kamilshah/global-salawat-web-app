@@ -292,7 +292,7 @@ const BLOCKING = [
   ['DELETE FROM group_blocks WHERE account_id = NEW.id;', 'SELECT 1;', KEPT_OUT],
 ];
 
-// Of 0018: what a report holds, and what goes with a deletion.
+// Of the reports: what one holds, and what goes with a deletion.
 const HOLDS = 'a report holds only';
 const SAYS = 'a report never says something else';
 const TAKES = 'each deletion takes what is about it';
@@ -318,7 +318,8 @@ const REPORTING = [
   ['group_about = NULL, reported_name = NULL, words = NULL', 'group_about = NULL, reported_name = NULL', TAKES],
 ];
 
-const [tables, triggers, opaque, corrections, , , , , groups, deleteGroup, about, publicGroups, dailyLimit, figures, blocks, , reports] = MIGRATIONS.map((m) => m.sql);
+const [tables, triggers, opaque, corrections, , , , , groups, deleteGroup, about, publicGroups, dailyLimit, figures, blocks] = MIGRATIONS.map((m) => m.sql);
+const REPORTS = MIGRATIONS.findIndex((m) => m.name.endsWith('_reports.sql'));
 const mutants = [
   ...CONSTRAINTS.map(([table, text, expected]) => [`${table}: ${text.trim()}`, './schema.test.mjs', 0, expected,
     () => change(tables, `CREATE TABLE ${table} (`, ' STRICT;', (sql) => cut(sql, text))]),
@@ -344,8 +345,8 @@ const mutants = [
     () => cut(figures, text, replacement)]),
   ...BLOCKING.map(([text, replacement, expected]) => [`blocking ${text}`, './public.test.mjs', 14, expected,
     () => cut(blocks, text, replacement)]),
-  ...REPORTING.map(([text, replacement, expected]) => [`reports ${text}`, './reports.test.mjs', 16, expected,
-    () => cut(reports, text, replacement)]),
+  ...REPORTING.map(([text, replacement, expected]) => [`reports ${text}`, './reports.test.mjs', REPORTS, expected,
+    () => cut(MIGRATIONS[REPORTS].sql, text, replacement)]),
   ...DAILY.map(([text, replacement, expected]) => [`daily limit ${text}`, './public.test.mjs', 12, expected,
     () => cut(dailyLimit, text, replacement)]),
 ];

@@ -1,7 +1,7 @@
 // An operator hides a group and shows it again (#165 part 6). Made-up people only. SQLite here, D1's engine in `npm run test:d1`.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { said } from '../groups/lib/people.mjs';
+import { DAY, said } from '../groups/lib/people.mjs';
 import { desk } from './lib/desk.mjs';
 
 const HIDDEN = [403, 'GROUP_HIDDEN'];
@@ -83,6 +83,7 @@ test('members can still leave, report and delete their account, and its owner ca
 test('shown again it is as it was, but old links stay ended', async (t) => {
   const s = await hidden(t);
   assert.equal((await s.show()).status, 200);
+  s.clock.now += DAY; // what others count reaches the total then (#184)
   const page = await s.two.page(s.group);
   assert.deepEqual([page.name, page.about, page.members.length, page.total_units, page.closed], ['Blue Garden', 'Made-up purpose', 2, 5, undefined]);
   assert.equal((await s.three.send(s.three.submission(1, s.group))).status, 201);
