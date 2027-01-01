@@ -15,7 +15,7 @@ async function garden(t, more) {
   const other = await three.create('Other group');
   const ref = async (p, g = group) => (await p.page(g)).members.find((m) => m.you).member;
   const report = (p, body = {}) => p.post('report', { group, key: crypto.randomUUID(), subject: 'GROUP', reason: 'ABUSE', words: 'Secret made-up words', ...body });
-  const stored = () => s.all('SELECT * FROM reports ORDER BY rowid').map(({ id, ...row }) => row);
+  const stored = () => s.all('SELECT * FROM reports ORDER BY rowid').map(({ id, dealt_day, dealt_why, ...row }) => row);
   return { ...s, one, two, three, group, other, ref, report, stored };
 }
 const today = (s) => new Date(s.clock.now).toISOString().slice(0, 10);

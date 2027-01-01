@@ -31,7 +31,7 @@ export async function service(t, { sqlite = openDatabase(), journal = openDataba
   t.after(madeUp.close);
   const [db, log] = [wrap(localDatabase(sqlite), 'main'), (entry) => logs.push(entry)];
   const deletion = createDeletion({ db, journal: wrap(localDatabase(journal), 'journal'), clock: () => clock.now, log, rows: 2 });
-  const { routes, principal } = create({
+  const { routes, principal, clean } = create({
     db, deletion, clock: () => clock.now, origin: ORIGIN, log, settings: { ...TEST_SETTINGS, ...settings },
     google: google === undefined ? createGoogle({ ...CLIENT, redirectUri: `${ORIGIN}/v1/sign-in/return`, madeUp: madeUp.url }) : google,
     about: { test: true }, groupSettings: GROUP_SETTINGS, ...more,
@@ -89,5 +89,5 @@ export async function service(t, { sqlite = openDatabase(), journal = openDataba
     }
     return { jar, cookies, ask, atGoogle, comeBack, choose, agree, tooYoung, leaveOpen, signIn, principal: signedInAs };
   }
-  return { sqlite, journal, deletion, clock, logs, madeUp, routes, rows, browser };
+  return { sqlite, journal, deletion, clock, logs, madeUp, routes, rows, browser, clean };
 }
