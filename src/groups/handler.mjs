@@ -2,6 +2,7 @@
 // migrations/0009_groups.sql and 0010. The group and the link are in the body, never in an address, as addresses end up in logs.
 import { cleanName } from '../signin/display-name.mjs';
 import { cleanAbout } from './about.mjs';
+import { REASONS, SUBJECTS, cleanReport } from './report.mjs';
 import { hashToken, newToken } from '../signin/cookies.mjs';
 import { respond, signedIn, zoneHistory } from '../submissions/accept.mjs';
 import { SubmissionError } from '../submissions/errors.mjs';
@@ -11,15 +12,17 @@ import { localDate, zoneIn } from '../submissions/time.mjs';
 const DAY = 86_400_000;
 const LINK_DAYS = [1, 7, 30]; // GR-3
 const KEY = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-const NUMBERS = ['MAX_GROUPS', 'MAX_MEMBERS', 'MAX_LINKS', 'MAX_PUBLIC_GROUPS', 'MAX_BODY_BYTES', 'MAX_TEXT_BODY_BYTES'];
+const NUMBERS = ['MAX_GROUPS', 'MAX_MEMBERS', 'MAX_LINKS', 'MAX_PUBLIC_GROUPS', 'MAX_REPORTS', 'MAX_BODY_BYTES', 'MAX_TEXT_BODY_BYTES'];
 
-const MEMBERSHIP = `SELECT g.id, g.name, g.about, g.visibility, m.role, m.may_invite FROM group_members m JOIN groups g ON g.id = m.group_id
+/** Hidden by an operator (#165 part 6). */
+const HIDDEN = "EXISTS (SELECT 1 FROM measures WHERE group_id = g.id AND kind = 'GROUP_HIDDEN' AND lifted_day IS NULL)";
+const MEMBERSHIP = `SELECT g.id, g.name, g.about, g.visibility, m.role, m.may_invite, ${HIDDEN} AS hidden FROM group_members m JOIN groups g ON g.id = m.group_id
   WHERE m.group_id = ? AND m.account_id = ? AND g.state = 'ACTIVE'`;
 const BY_LINK = `SELECT g.id, g.name, g.about, EXISTS (SELECT 1 FROM group_members WHERE group_id = g.id AND account_id = ?) AS member
   FROM group_invitations i JOIN groups g ON g.id = i.group_id WHERE i.token_hash = ? AND i.ends_at > ? AND g.state = 'ACTIVE'`;
 /** The total is without what others have counted or corrected since the day began, or it would tell what their figures don't yet (#184).
  * An account that is being deleted counts whole, as its rows go one by one, a correction before its submission. */
-const MINE = `SELECT g.id, g.name, g.about, g.visibility, m.role, m.may_invite, f.published_units,
+const MINE = `SELECT g.id, g.name, g.about, g.visibility, m.role, m.may_invite, f.published_units, ${HIDDEN} AS hidden,
     c.total_units - coalesce((SELECT sum(l.units) FROM ledger l JOIN accounts a ON a.id = l.account_id
       WHERE l.group_id = g.id AND l.account_id <> m.account_id AND l.accepted_at >= ? AND a.state = 'ACTIVE'), 0) AS total_units,
     NOT EXISTS (SELECT 1 FROM group_members o WHERE o.group_id = g.id AND o.role = 'OWNER' AND o.account_id <> m.account_id) AS alone
@@ -40,11 +43,19 @@ const NOT_BLOCKED = 'NOT EXISTS (SELECT 1 FROM group_blocks WHERE group_id = g.i
 /** Every public group, with a row for each of its owners. */
 const LISTED = `SELECT g.id, g.name, g.about, f.published_units, a.display_name AS owner, EXISTS (SELECT 1 FROM group_members WHERE group_id = g.id AND account_id = ?) AS member
   FROM groups g JOIN group_members m ON m.group_id = g.id AND m.role = 'OWNER' JOIN accounts a ON a.id = m.account_id LEFT JOIN group_figures f ON f.group_id = g.id
-  WHERE g.visibility = 'PUBLIC' AND g.state = 'ACTIVE' AND ${NOT_BLOCKED} ORDER BY g.id, m.ref`;
+  WHERE g.visibility = 'PUBLIC' AND g.state = 'ACTIVE' AND NOT ${HIDDEN} AND ${NOT_BLOCKED} ORDER BY g.id, m.ref`;
 const ROOM_FOR_A_PUBLIC_ONE = "(? = 'PRIVATE' OR (SELECT count(*) FROM groups WHERE visibility = 'PUBLIC' AND state <> 'DELETING') < ?)";
 /** Asked for once more in each statement of an owner, as it can have been taken away since the look. */
 const BY_AN_OWNER = "EXISTS (SELECT 1 FROM group_members WHERE group_id = ? AND account_id = ? AND role = 'OWNER')";
+/** Took their consent back, and stayed only because the group had no other owner (G-095). */
+const LEAVES_NOW = `DELETE FROM group_members WHERE group_id = ? AND account_id = ? AND EXISTS (SELECT 1 FROM consents WHERE account_id = group_members.account_id)
+  AND NOT EXISTS (SELECT 1 FROM consents WHERE account_id = group_members.account_id AND withdrawn_at IS NULL)
+  AND EXISTS (SELECT 1 FROM group_members o WHERE o.group_id = group_members.group_id AND o.role = 'OWNER' AND o.account_id <> group_members.account_id)`;
 const ROOM_FOR_ONE_MORE = '(SELECT count(*) FROM group_members WHERE account_id = ?) < ?';
+
+/** What an operator has done to the person, or to a group that they own; that it is hidden is told to everybody in it (#165 part 6). */
+const NOTICES = `SELECT kind, group_id AS "group", day, why, lifted_day, lifted_why FROM measures
+  WHERE account_id = ? OR group_id IN (SELECT group_id FROM group_members WHERE account_id = ? AND (role = 'OWNER' OR kind = 'GROUP_HIDDEN')) ORDER BY day DESC, id`;
 
 const need = (ok, code = 'VALIDATION_FAILED') => { if (!ok) throw new SubmissionError(code); };
 /** When the day began, UTC: the same moment for everybody, so that it tells nothing of anybody's zone. */
@@ -79,8 +90,8 @@ export function createGroups({ db, deletion, clock, log, principal, changer, con
   const open = { get private() { return kinds.private === true; }, get public() { return kinds.public === true; } };
   const isOpen = (visibility) => (visibility === 'PUBLIC' ? open.public : open.private);
   /** What a member is told of the group itself. */
-  const told = (g) => ({ group: g.id, name: g.name, ...kind(g), ...rights(g, g.visibility === 'PUBLIC' || !open.private), only_owner: g.role === 'OWNER' && Boolean(g.alone), ...(seesAll(g) ? { total_units: g.total_units } : shown(g)), ...(!isOpen(g.visibility) && { closed: true }) });
-  const { MAX_GROUPS, MAX_MEMBERS, MAX_LINKS, MAX_PUBLIC_GROUPS, WORDS_VERSION, MAX_BODY_BYTES, MAX_TEXT_BODY_BYTES } = check(settings);
+  const told = (g) => (g.hidden ? { group: g.id, name: 'Hidden group', ...kind(g), ...rights(g, true), only_owner: g.role === 'OWNER' && Boolean(g.alone), closed: true, hidden: true } : { group: g.id, name: g.name, ...kind(g), ...rights(g, g.visibility === 'PUBLIC' || !open.private), only_owner: g.role === 'OWNER' && Boolean(g.alone), ...(seesAll(g) ? { total_units: g.total_units } : shown(g)), ...(!isOpen(g.visibility) && { closed: true }) });
+  const { MAX_GROUPS, MAX_MEMBERS, MAX_LINKS, MAX_PUBLIC_GROUPS, MAX_REPORTS, WORDS_VERSION, MAX_BODY_BYTES, MAX_TEXT_BODY_BYTES } = check(settings);
   const removeEnded = (now) => ['DELETE FROM group_invitations WHERE ends_at <= ?', now];
   const membership = async (group, accountId) => (await db.all(MEMBERSHIP, group, accountId))[0];
 
@@ -101,10 +112,12 @@ export function createGroups({ db, deletion, clock, log, principal, changer, con
     const { id } = await signedIn(db, changer, request);
     return work(id, await readBody(request, fields, ...rest));
   });
+  const LEFT_TO_MEMBERS = ['group-leave', 'group-delete']; // in a hidden group, so that nobody is stuck in it
   /** For what a member asks about their group. Whoever is not in it can't tell whether there is such a group. */
   const inGroup = (event, fields, work, ...rest) => change(event, { group: isText, ...fields }, async (id, body) => {
     const member = await membership(body.group, id);
     need(member, 'GROUP_NOT_FOUND');
+    need(!member.hidden || LEFT_TO_MEMBERS.includes(event), 'GROUP_HIDDEN');
     return work(id, body, member);
   }, ...rest);
   const isAbout = (value) => cleanAbout(value).text !== undefined;
@@ -192,7 +205,7 @@ export function createGroups({ db, deletion, clock, log, principal, changer, con
 
   // Without a link: any public group, by its id. A private one is answered like none.
   const joinPublic = change('group-join-public', { group: isText, agreed: ticked }, async (id, { group }) => {
-    const listed = "SELECT name FROM groups WHERE id = ? AND visibility = 'PUBLIC' AND state = 'ACTIVE'";
+    const listed = `SELECT name FROM groups g WHERE id = ? AND visibility = 'PUBLIC' AND state = 'ACTIVE' AND NOT ${HIDDEN}`;
     need(open.public, 'GROUP_NOT_FOUND');
     await needConsent(id);
     const [found] = await db.all(listed, group);
@@ -269,7 +282,7 @@ export function createGroups({ db, deletion, clock, log, principal, changer, con
     need(!(open && asked), 'NOT_ALLOWED'); // there is no inviting in a public group
     need(!(asked && !kinds.private), 'NOT_ALLOWED'); // nor a new right to invite while private groups are closed (#159)
     const mayInvite = open && owner === false ? false : asked; // who stops being an owner there keeps no right to invite
-    await db.batch([[`UPDATE group_members SET role = coalesce(?, role), may_invite = coalesce(?, may_invite) WHERE group_id = ? AND ref = ? AND ${BY_AN_OWNER}`, owner === null ? null : owner ? 'OWNER' : 'MEMBER', asNumber(mayInvite), group, ref, group, id]]);
+    await db.batch([[`UPDATE group_members SET role = coalesce(?, role), may_invite = coalesce(?, may_invite) WHERE group_id = ? AND ref = ? AND ${BY_AN_OWNER}`, owner === null ? null : owner ? 'OWNER' : 'MEMBER', asNumber(mayInvite), group, ref, group, id], [LEAVES_NOW, group, id]]);
     const now = await find(group, ref);
     need(now, 'NOT_FOUND');
     const is = (flag, wanted) => wanted === null || flag === wanted;
@@ -282,6 +295,37 @@ export function createGroups({ db, deletion, clock, log, principal, changer, con
     isOwner(await membership(group, id));
     return { status: 200, outcome: 'WITHDRAWN', body: {} };
   });
+
+  // What the group and the reported person are called is copied in the same statement, as it is then (#165 part 5). Neither the switches nor
+  // consent are asked for, so that a concern can always be told. Sent again after a lost answer it is one report, also if the person was removed since.
+  const report = change('group-report', { group: isText, key: (key) => isText(key) && KEY.test(key), subject: (of) => SUBJECTS.includes(of), reason: (why) => isText(why) && Object.hasOwn(REASONS, why), words: (given) => cleanReport(given) !== undefined }, async (id, { group, key, subject, reason, words: given, member: ref = null }) => {
+    const text = cleanReport(given);
+    need((subject === 'MEMBER') === (ref !== null) && (text || reason !== 'OTHER'));
+    const reportId = (await hashToken(`report of ${id} ${key}`)).slice(0, 32);
+    const isStored = async () => (await db.all('SELECT 1 FROM reports WHERE id = ?', reportId)).length > 0;
+    const look = async () => {
+      const member = await membership(group, id);
+      need(member, 'GROUP_NOT_FOUND');
+      if (ref === null) return;
+      const found = await find(group, ref);
+      need(found, 'NOT_FOUND');
+      need(found.account_id !== id);
+    };
+    if (!(await isStored())) {
+      await look();
+      const today = utcDay(clock());
+      await db.batch([[`INSERT INTO reports (id, day, subject, reason, reporter_id, group_id, reported_id, words, group_name, group_about, reported_name)
+        SELECT ?, ?, ?, ?, m.account_id, g.id, r.account_id, ?, g.name, g.about, a.display_name
+        FROM group_members m JOIN groups g ON g.id = m.group_id LEFT JOIN group_members r ON r.group_id = g.id AND r.ref = ? LEFT JOIN accounts a ON a.id = r.account_id
+        WHERE g.id = ? AND m.account_id = ? AND (? = 'MEMBER') = (r.ref IS NOT NULL) AND (SELECT count(*) FROM reports WHERE reporter_id = ? AND day = ?) < ?
+        ON CONFLICT DO NOTHING`, reportId, today, subject, reason, text, ref, group, id, subject, id, today, MAX_REPORTS]]);
+      if (!(await isStored())) {
+        await look(); // somebody can have left meanwhile
+        need(false, 'REPORT_LIMIT');
+      }
+    }
+    return { status: 201, outcome: 'SENT', body: {} };
+  }, { member: isText }, MAX_TEXT_BODY_BYTES);
 
   // From the first step on it is gone for everybody. If the rest can't be done now, it is gone on with later.
   const deleteGroup = byOwner('group-delete', { agreed: ticked }, async (id, { group }) => {
@@ -304,6 +348,7 @@ export function createGroups({ db, deletion, clock, log, principal, changer, con
     // Whether they are in it is asked last, so that nobody is shown what came after they left.
     const [members, mine] = [await db.all(MEMBERS, group), (await db.all(MINE, dayStart(now), id)).find((g) => g.id === group)];
     need(mine, 'GROUP_NOT_FOUND');
+    need(!mine.hidden, 'GROUP_HIDDEN');
     const order = new Intl.Collator('en', { sensitivity: 'base' });
     const sorted = members.sort((a, b) => order.compare(a.name, b.name));
     // In a public group, who is not an owner is told of the owners and of themselves, and of their own counts.
@@ -324,7 +369,8 @@ export function createGroups({ db, deletion, clock, log, principal, changer, con
 
   const list = respond('groups', log, async (request) => {
     const { id } = await signedIn(db, principal, request);
-    return { status: 200, outcome: 'READ', body: { groups: (await db.all(MINE, dayStart(clock()), id)).map(told), ...(!(open.private && open.public) && { open: { private: open.private, public: open.public } }) } };
+    const notices = await db.all(NOTICES, id, id);
+    return { status: 200, outcome: 'READ', body: { groups: (await db.all(MINE, dayStart(clock()), id)).map(told), ...(notices.length && { notices }), ...(!(open.private && open.public) && { open: { private: open.private, public: open.public } }) } };
   });
 
   // For anybody signed in: names and words are all that is told of a group before joining, and who runs it.
@@ -341,17 +387,16 @@ export function createGroups({ db, deletion, clock, log, principal, changer, con
     return { status: 200, outcome: 'READ', body: { groups, ...(!open.public && { closed: true }) } };
   });
 
-  /** Whether a group is of a kind that is closed, so that nothing new is counted into it. */
+  /** Whether a group is hidden or of a kind that is closed, so that nothing new is counted into it. */
   const isClosed = async (group) => {
-    if (open.private && open.public) return false;
-    const [found] = await db.all('SELECT visibility FROM groups WHERE id = ?', group);
-    return Boolean(found) && !isOpen(found.visibility);
+    const [found] = await db.all(`SELECT visibility, ${HIDDEN} AS hidden FROM groups g WHERE id = ?`, group);
+    return Boolean(found) && (Boolean(found.hidden) || !isOpen(found.visibility));
   };
 
   return {
     isClosed,
     reads: { 'GET /v1/groups': list, 'GET /v1/groups/public': listPublic, 'GET /v1/group': show },
-    changes: { create, invite, look, join, 'join-public': joinPublic, leave, remove, member: setMember, about: setAbout, withdraw, delete: deleteGroup },
+    changes: { create, invite, look, join, 'join-public': joinPublic, leave, remove, member: setMember, about: setAbout, withdraw, report, delete: deleteGroup },
     clean: () => db.batch([removeEnded(clock())]),
   };
 }

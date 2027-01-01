@@ -1,4 +1,4 @@
-// GET /v1/me/totals and GET /v1/me/entries: what the signed-in account has counted (ADR-002; #96). They only read, and
+// GET /v1/me/totals, /v1/me/history and /v1/me/entries: what the signed-in account has counted (ADR-002; #96). They only read, and
 // take no account id. An entry shows what is left of it. No answer lists corrections or gives their number, time, id or amount.
 import { respond, signedIn, zoneHistory } from './accept.mjs';
 import { SubmissionError } from './errors.mjs';
@@ -11,7 +11,8 @@ const TOTALS = `SELECT NULL AS local_date, lifetime_units AS units FROM account_
   ORDER BY local_date`;
 const ENTRIES = `SELECT public_id, source, accepted_at, attributed_local_date, late_attribution,
   units + (SELECT coalesce(sum(units), 0) FROM ledger WHERE corrected_submission_id = entry.id) AS units, group_id,
-  (SELECT name FROM groups JOIN group_members ON group_id = groups.id WHERE groups.id = entry.group_id AND group_members.account_id = entry.account_id) AS group_name
+  (SELECT name FROM groups JOIN group_members ON group_id = groups.id WHERE groups.id = entry.group_id AND group_members.account_id = entry.account_id
+    AND NOT EXISTS (SELECT 1 FROM measures WHERE group_id = groups.id AND kind = 'GROUP_HIDDEN' AND lifted_day IS NULL)) AS group_name
   FROM ledger AS entry WHERE account_id = ? AND kind = 'ADD' AND attributed_local_date = ? ORDER BY accepted_at DESC, id DESC`;
 
 function need(ok) {
@@ -49,6 +50,13 @@ export const createTotalsHandler = (services) => reader('totals', services, asyn
   const lifetime = rows.find((row) => row.local_date === null);
   if (!lifetime) throw new Error('COUNTER_MISSING');
   return { today, now: new Date(now).toISOString(), lifetime_units: lifetime.units, days: rows.filter((row) => row !== lifetime) };
+});
+
+/** Each day there ever was, for a copy that the person keeps (#165 Q1). */
+export const createHistoryHandler = (services) => reader('history', services, async (db, request, accountId) => {
+  dates(request, [], '');
+  const rows = await db.all(TOTALS, accountId, accountId, '0000-01-01', '9999-12-31');
+  return { lifetime_units: rows.find((row) => row.local_date === null).units, days: rows.filter((row) => row.local_date !== null) };
 });
 
 export const createEntriesHandler = (services) => reader('entries', services, async (db, request, accountId, { month }) => {

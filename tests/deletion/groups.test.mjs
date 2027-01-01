@@ -289,3 +289,21 @@ test('restored from before, what a deleted group was for is nowhere after the de
   await deletion.deleteAgain();
   assert.ok(!JSON.stringify(rowsOf(restored, 'SELECT * FROM groups')).includes('Made-up purpose'));
 });
+
+test('restored from before, a report loses again what was deleted since', async (t) => {
+  const s = await garden(t);
+  const member = (await s.one.page(s.group)).members.find((m) => !m.you).member;
+  const report = (p, body) => p.post('report', { key: crypto.randomUUID(), subject: 'GROUP', reason: 'ABUSE', words: 'Secret made-up words', ...body });
+  await report(s.one, { group: s.group, subject: 'MEMBER', member });
+  await report(s.three, { group: s.group });
+  await report(s.two, { group: s.other });
+  const restore = backup(t, s);
+  await s.one.post('delete', { group: s.group, agreed: true });
+  await s.two.post('delete', { group: s.other, agreed: true });
+  await s.two.remove();
+  const { restored, deletion } = restore();
+  await deletion.deleteAgain();
+  const all = 'SELECT * FROM reports ORDER BY id';
+  assert.deepEqual(rowsOf(restored, all), rowsOf(s.sqlite, all));
+  assert.ok(!/Secret|Blue|Other group/.test(JSON.stringify(rowsOf(restored, all))));
+});
