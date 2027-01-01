@@ -28,9 +28,9 @@ test('members see each other’s names from A to Z, who is an owner and who may 
   const { status, body, text } = await page(q);
   assert.equal(status, 200);
   assert.deepEqual(body.members, [
-    { member: refOf(q), name: 'amber', you: true, owner: false, may_invite: false },
-    { member: refOf(p), name: 'Dune', you: false, owner: true, may_invite: true },
-    { member: refOf(r), name: 'Élan', you: false, owner: false, may_invite: false },
+    { member: refOf(q), name: 'amber', you: true, owner: false, may_invite: false, units: 0 },
+    { member: refOf(p), name: 'Dune', you: false, owner: true, may_invite: true, units: 0 },
+    { member: refOf(r), name: 'Élan', you: false, owner: false, may_invite: false, units: 0 },
   ]);
   assert.deepEqual([body.group, body.name, body.owner, body.only_owner, body.may_invite, body.total_units], [id, 'Test group', false, false, false, 0]);
   for (const secret of all('SELECT id, ref FROM accounts').flatMap((a) => [a.id, a.ref])) assert.ok(!text.includes(secret));

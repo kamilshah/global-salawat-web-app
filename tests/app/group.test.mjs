@@ -15,10 +15,11 @@ test('One group: its page, links and owner tools', { skip: binary ? false : 'no 
   const [{ dist, remove }, browser] = await Promise.all([buildApp(), chrome(binary)]);
   t.after(async () => { await browser.close(); remove(); });
 
-  /** "Harbour Walk" belongs to PERSON, or with mine: false to Quiet River 9. Quiet River 9 and Amber Kite are in it too. */
-  const page = (name, run, { mine = true, at = 'group', before = () => {}, script = '', ...options } = {}) => only(t, name, async (t) => {
+  /** "Harbour Walk" belongs to PERSON, or with mine: false to Quiet River 9. Quiet River 9 and Amber Kite are in it too. early: since two days ago, and before() moves the clock on. */
+  const page = (name, run, { mine = true, at = 'group', before = () => {}, early = false, script = '', ...options } = {}) => only(t, name, async (t) => {
     const s = await serve(dist);
     t.after(s.close);
+    if (early) s.clock.now -= 2 * DAY;
     s.rows = rowsOf(s);
     [s.me, s.other, s.third] = [acting(s, s.headers), another(s, 9), another(s, 8, 'Amber Kite')];
     s.owner = mine ? s.me : s.other;
@@ -40,40 +41,52 @@ test('One group: its page, links and owner tools', { skip: binary ? false : 'no 
   });
 
   await Promise.all([
-    page('members see the total, the lines of this month newest first, and each other from A to Z', async (p) => {
-      await p.shows(/Harbour Walk\s+Group total\s+1,120/);
-      assert.deepEqual(await p.lines('This month'), ['Blue Lantern you 31 January 2027 7', 'Quiet River 9 31 January 2027 5', 'Former member 31 January 2027 8', 'Quiet River 9 30 January 2027 1,100']);
-      assert.deepEqual(await p.lines('Members'), ['Blue Lantern you', 'Quiet River 9 owner']);
-      assert.deepEqual(await p.evaluate("[...document.querySelectorAll('main .tag')].map((e) => e.textContent)"), ['Draft wording', 'you', 'Former member', 'you', 'owner']);
-      await p.shows('Members see each other’s display names');
+    page('members see the total, one figure each from A to Z, and only their own days', async (p) => {
+      await p.shows(/Harbour Walk\s+Group total\s+1,122/);
+      assert.deepEqual(await p.lines('Members'), ['Blue Lantern you 9', 'Quiet River 9 owner 1,105']);
+      assert.deepEqual(await p.lines('Your contributions this month'), ['31 January 2027 7', '29 January 2027 2']);
+      assert.deepEqual(await p.evaluate("[...document.querySelectorAll('main .tag')].map((e) => e.textContent)"), ['Draft wording', 'you', 'owner']);
+      await p.shows('Members see each other’s display names and one total each for the month, without the days. Those totals are updated once a day. Somebody who leaves or is removed isn’t listed any more, but the group’s total keeps what they counted');
+      await p.shows('Yours is up to date, the others are updated once a day.');
       await p.shows('January 2027');
       await p.shows('earlier months');
       await p.fits('the page');
     }, {
       mine: false,
+      early: true,
       before: async (s) => {
-        for (const units of [1000, 100]) await s.other.count(units, s.group, DAY / 2);
+        for (const units of [1000, 100]) await s.other.count(units, s.group);
+        await s.me.count(2, s.group);
+        s.clock.now += DAY;
         await s.other.count(5, s.group);
+        await s.third.count(8, s.group);
+        await s.third.change('leave', { group: s.group });
+        s.clock.now += DAY;
         await s.me.count(4, s.group);
         await s.me.count(3, s.group);
         await s.me.count(900);
-        await s.third.count(8, s.group);
-        await s.third.change('leave', { group: s.group });
+        await s.other.count(50, s.group); // today, so not yet
       },
     }),
 
-    page('it is reached from the list, and new counts of others are there when the person looks again', async (p, s) => {
+    page('it is reached from the list, and what others counted is there on the next day', async (p, s) => {
       await p.click('link', 'Groups');
       await p.click('link', /Harbour Walk/);
       await p.find('heading', 'Group');
       await p.shows('None yet this month.');
       await p.fits('nothing yet');
       await s.other.count(5, s.group);
+      await s.me.count(2, s.group);
       await p.again();
-      await p.shows(/Quiet River 9\s+31 January 2027\s+5/);
+      await p.shows(/Group total\s+2\s/);
+      await p.shows(/Quiet River 9\s+0/);
+      s.clock.now += DAY;
+      await p.again();
+      await p.shows(/Group total\s+7\s/);
+      await p.shows(/Quiet River 9\s+5/);
       await p.click('link', 'Back to Groups');
-      await p.shows(/Harbour Walk\s+You are an owner\s+5 in total/);
-    }, { at: 'home' }),
+      await p.shows(/Harbour Walk\s+You are an owner\s+7 in total/);
+    }, { at: 'home', early: true }),
 
     page('a group that can’t be read says so, and is read again', async (p) => {
       await p.shows('Harbour Walk');
@@ -107,7 +120,7 @@ test('One group: its page, links and owner tools', { skip: binary ? false : 'no 
     page('a person leaves after a question, and what they counted stays', async (p, s) => {
       await p.click('button', 'Leave group');
       await p.shows('Leave Harbour Walk?');
-      await p.shows('Former member');
+      await p.shows('You won’t be listed any more, but others may be able to work out your number.');
       await p.fits('the question');
       await p.click('button', 'Stay');
       assert.deepEqual(s.member(PERSON.id), ['MEMBER', 0]);
@@ -284,6 +297,7 @@ test('One group: its page, links and owner tools', { skip: binary ? false : 'no 
       await p.options('Amber Kite');
       await p.click('button', 'Remove from the group');
       await p.shows('Remove Amber Kite?');
+      await p.shows('They won’t be listed any more.');
       await p.shows('All invitation links end');
       await p.fits('the question');
       await p.click('button', 'Keep them in');
@@ -294,8 +308,9 @@ test('One group: its page, links and owner tools', { skip: binary ? false : 'no 
       await p.shows('Amber Kite is not in the group any more. All invitation links have ended.');
       assert.deepEqual([s.member(s.third.id), s.links(), await p.evaluate("document.querySelector('.link')")], [undefined, [], null]);
       await p.click('link', 'Back to the group');
-      await p.shows(/Former member\s+31 January 2027\s+9/);
-    }, { at: 'manage', before: (s) => s.third.count(9, s.group) }),
+      await p.shows(/Group total\s+9\s/);
+      assert.deepEqual(await p.lines('Members'), ['Blue Lantern you owner 0', 'Quiet River 9 0']);
+    }, { at: 'manage', early: true, before: async (s) => { await s.third.count(9, s.group); s.clock.now += 2 * DAY; } }),
 
     page('who has stopped being an owner meanwhile, or acts on somebody who has left, is told', async (p, s) => {
       await p.find('button', 'Options for Amber Kite');

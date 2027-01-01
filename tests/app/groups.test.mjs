@@ -44,6 +44,7 @@ test('Groups: the list, making one and joining', { skip: binary ? false : 'no Ch
       await me.count(700, mine);
       await me.count(600, mine);
       await s.owner.count(7, s.group);
+      s.clock.now += 86_400_000; // what others count is told from the next day on
       await p.lookAway();
       await p.lookBack();
       await p.shows(/W{40}\s+You are an owner\s+1,300 in total/);
@@ -105,7 +106,7 @@ test('Groups: the list, making one and joining', { skip: binary ? false : 'no Ch
       await p.shows('You’ve been invited to Harbour Walk.');
       assert.equal(await p.at(), '#join'); // the link itself is out of the address bar
       assert.ok(!(await p.evaluate('document.title')).includes('Harbour'));
-      await p.shows('Your display name and what you contribute to this group');
+      await p.shows('Your display name and one total for what you contributed to this group in the month, without the days');
       await p.fits('the question');
       await p.click('button', 'Join group');
       await p.shows('Tick the box');

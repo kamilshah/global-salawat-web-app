@@ -8,6 +8,7 @@ const NO_MEMBER = [403, 'GROUP_MEMBERSHIP_INVALID'];
 /** Everybody is in a group that the first made. today: the day of a person in London. */
 async function group(t, n, more) {
   const s = await people(t, n, more);
+  s.clock.now = Date.UTC(new Date(s.clock.now).getUTCFullYear(), new Date(s.clock.now).getUTCMonth() + 1, 10, 12); // so that a test of a few days stays in one month
   const [p, ...others] = s.everybody;
   const id = await p.create();
   const token = await p.link(id, 30);
@@ -19,63 +20,125 @@ async function group(t, n, more) {
   return { ...s, id, token, today, refOf, ledger, shared };
 }
 
+/** The figure of each member on a page, by their reference. */
+const figures = (page) => Object.fromEntries(page.members.map((m) => [m.member, m.units]));
+
 test('a count for a group counts once for the person, the group and everybody', async (t) => {
-  const { everybody: [p, q], id, today, refOf, shared } = await group(t, 2);
+  const { everybody: [p, q], id, today, refOf, shared, clock } = await group(t, 2);
   await p.count(5, id);
   await q.count(7, id);
   await q.count(3, id);
   await p.count(20);
-  assert.deepEqual([await p.lifetime(), await q.lifetime(), shared()], [25, 10, 35]);
+  await p.count(4, await p.create('Other'));
+  assert.deepEqual([await p.lifetime(), await q.lifetime(), shared()], [29, 10, 39]);
+  clock.now += DAY;
   const page = await p.page(id);
   assert.deepEqual([page.total_units, page.month], [15, today.slice(0, 7)]);
-  assert.deepEqual(page.contributions.map((c) => ({ ...c })).sort((a, b) => a.units - b.units), [{ date: today, member: refOf(p), units: 5 }, { date: today, member: refOf(q), units: 10 }]);
+  assert.deepEqual(figures(page), { [refOf(p)]: 5, [refOf(q)]: 10 });
+  assert.deepEqual(page.contributions, [{ date: today, units: 5 }]);
   assert.deepEqual((await q.get('/v1/groups')).body.groups[0].total_units, 15);
 });
 
+test('no date of another member is in any answer, and one’s own entries come by day', async (t) => {
+  const { everybody: [p, q], id, clock } = await group(t, 2);
+  const day = () => new Date(clock.now).toISOString().slice(0, 10);
+  const theirs = [day()];
+  await q.count(7, id);
+  clock.now += DAY;
+  theirs.push(day());
+  await q.count(8, id);
+  clock.now += DAY;
+  const own = day();
+  await p.count(5, id);
+  clock.now += DAY;
+  for (const answer of [await p.get('/v1/group', { 'x-group': id }), await p.get('/v1/groups')]) {
+    assert.deepEqual([answer.status, ...theirs.filter((date) => answer.text.includes(date))], [200]);
+  }
+  const page = await p.page(id);
+  assert.deepEqual(page.contributions, [{ date: own, units: 5 }]);
+  assert.deepEqual(page.members.map((m) => m.units).sort((a, b) => a - b), [5, 15]);
+  for (const m of page.members) assert.deepEqual(Object.keys(m).sort(), ['may_invite', 'member', 'name', 'owner', 'units', 'you']);
+});
+
+test('what others counted or corrected shows from the next day on, in their figure and in every total, and one’s own at once', async (t) => {
+  const { everybody: [p, q], id, refOf, clock } = await group(t, 2);
+  const told = async (x) => { const page = await x.page(id); return [page.total_units, (await x.get('/v1/groups')).body.groups.find((g) => g.group === id).total_units, page.members.find((m) => m.member === refOf(p)).units, page.members.find((m) => m.member === refOf(q)).units]; };
+  const other = await p.create('Other');
+  await q.join(await p.link(other));
+  await q.count(1, other); // changes nothing here
+  await p.count(5, id);
+  const entry = await q.count(7, id);
+  assert.deepEqual([await told(p), await told(q)], [[5, 5, 5, 0], [7, 7, 0, 7]]);
+  clock.now += DAY / 2 - 1; // the last moment of the day
+  assert.deepEqual(await told(p), [5, 5, 5, 0]);
+  clock.now += 1;
+  assert.deepEqual([await told(p), await told(q)], [[12, 12, 5, 7], [12, 12, 5, 7]]);
+  await q.correct(entry, 3);
+  assert.deepEqual([await told(p), await told(q)], [[12, 12, 5, 7], [9, 9, 5, 4]]);
+  await q.post('leave', { group: id }); // leaving doesn't make it known sooner
+  assert.equal((await p.page(id)).total_units, 12);
+  clock.now += DAY;
+  assert.equal((await p.page(id)).total_units, 9);
+});
+
 test('a correction takes it off everywhere, also after leaving, and a day with nothing left is not shown', async (t) => {
-  const { everybody: [p, q], id, today, refOf, shared } = await group(t, 2);
+  const { everybody: [p, q], id, today, refOf, shared, clock } = await group(t, 2);
   const [one, two] = [await p.count(5, id), await q.count(7, id)];
   assert.equal((await p.correct(one, 2)).status, 201);
-  assert.deepEqual((await p.page(id)).contributions.find((c) => c.member === refOf(p)), { date: today, member: refOf(p), units: 3 });
+  assert.deepEqual((await p.page(id)).contributions, [{ date: today, units: 3 }]);
   await q.post('leave', { group: id });
   assert.equal((await q.correct(two, 7)).status, 201);
   assert.deepEqual([await p.lifetime(), await q.lifetime(), shared()], [3, 0, 3]);
+  await p.correct(one, 3);
+  clock.now += DAY;
   const page = await p.page(id);
-  assert.deepEqual([page.total_units, page.contributions], [3, [{ date: today, member: refOf(p), units: 3 }]]);
+  assert.deepEqual([page.total_units, page.contributions, figures(page)], [0, [], { [refOf(p)]: 0 }]);
 });
 
-test('everybody who has left is one line a day, and who comes back has their own again', async (t) => {
-  const { everybody: [p, q, r], id, token, today, refOf } = await group(t, 3);
+test('who has left or been removed has no figure, and the total keeps their number', async (t) => {
+  const { everybody: [p, q, r], id, refOf, clock } = await group(t, 3);
   await p.count(1, id);
   await q.count(7, id);
   await r.count(20, id);
+  const [left, removed] = [refOf(q), refOf(r)];
+  clock.now += DAY;
   await q.post('leave', { group: id });
-  await r.post('leave', { group: id });
-  const page = await p.page(id);
-  assert.deepEqual(page.contributions, [{ date: today, member: refOf(p), units: 1 }, { date: today, member: null, units: 27 }]);
-  assert.equal(page.total_units, 28);
-  assert.equal(page.members.length, 1);
-  await q.join(token);
-  assert.deepEqual((await p.page(id)).contributions.map((c) => [c.member, c.units]).sort((a, b) => a[1] - b[1]), [[refOf(p), 1], [refOf(q), 7], [null, 20]]);
+  await p.post('remove', { group: id, member: removed });
+  const { text } = await p.get('/v1/group', { 'x-group': id });
+  const page = JSON.parse(text);
+  assert.deepEqual([figures(page), page.total_units, page.contributions.map((c) => c.units)], [{ [refOf(p)]: 1 }, 28, [1]]);
+  for (const ref of [left, removed]) assert.ok(!text.includes(ref));
 });
 
-test('lines are of this month, the newest first, then A to Z, and never by amount', async (t) => {
+test('who comes back on a later day starts again from nothing, also when they correct what they counted before', async (t) => {
+  const { everybody: [p, q], id, token, refOf, clock } = await group(t, 2);
+  const entry = await q.count(7, id);
+  await q.post('leave', { group: id });
+  clock.now += DAY;
+  await q.join(token);
+  await q.correct(entry, 2);
+  await q.count(4, id);
+  assert.deepEqual([(await q.page(id)).contributions.map((c) => c.units), figures(await q.page(id))[refOf(q)]], [[4], 4]);
+  clock.now += DAY;
+  const page = await p.page(id);
+  assert.deepEqual([figures(page), page.total_units], [{ [refOf(p)]: 0, [refOf(q)]: 4 }, 9]);
+});
+
+test('figures are of this month, from A to Z and never by amount, and one’s own days are the newest first', async (t) => {
   const { everybody: [p, q, r], id, clock, refOf, sqlite } = await group(t, 3);
   for (const [x, name] of [[p, 'Cloud'], [q, 'Amber'], [r, 'Birch']]) sqlite.prepare('UPDATE accounts SET display_name = ? WHERE id = ?').run(name, x.id);
-  await p.count(9, id); // in an earlier month, below
+  for (const x of [p, q]) await x.count(9, id); // in an earlier month, below
   const start = new Date(clock.now);
-  clock.now = Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 2, 7, 12);
+  clock.now = Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 7, 12);
   const [first, second] = [clock.now, clock.now + DAY].map((ms) => new Date(ms).toISOString().slice(0, 10));
   for (const [x, units] of [[p, 5], [q, 50], [r, 1]]) await x.count(units, id);
   clock.now += DAY;
   for (const [x, units] of [[r, 2], [p, 40], [q, 3]]) await x.count(units, id);
-  await r.post('leave', { group: id });
+  clock.now += DAY;
   const page = await p.page(id);
-  assert.deepEqual(page.contributions, [
-    { date: second, member: refOf(q), units: 3 }, { date: second, member: refOf(p), units: 40 }, { date: second, member: null, units: 2 },
-    { date: first, member: refOf(q), units: 50 }, { date: first, member: refOf(p), units: 5 }, { date: first, member: null, units: 1 },
-  ]);
-  assert.deepEqual([page.month, page.total_units], [first.slice(0, 7), 110]);
+  assert.deepEqual(page.members.map((m) => [m.member, m.units]), [[refOf(q), 53], [refOf(r), 3], [refOf(p), 45]]);
+  assert.deepEqual(page.contributions, [{ date: second, units: 40 }, { date: first, units: 5 }]);
+  assert.deepEqual([page.month, page.total_units], [first.slice(0, 7), 119]);
 });
 
 test('a count for a group that the person isn’t in is refused whole, whichever group it is', async (t) => {
@@ -168,12 +231,13 @@ test('a count at the moment of a removal is stored whole or refused whole', asyn
 });
 
 test('a person’s own entries say for which group each was, and nothing of one that they left', async (t) => {
-  const { everybody: [p, q], id, today } = await group(t, 2);
+  const { everybody: [p, q], id, today, clock } = await group(t, 2);
   await q.count(1);
   await q.count(2, id);
   const entries = async () => (await q.ask('GET /v1/me/entries', { headers: { 'x-account': q.account }, query: `?date=${today}` })).body.entries.map((e) => [e.units, e.group]).sort((a, b) => a[0] - b[0]);
   assert.deepEqual(await entries(), [[1, null], [2, { name: 'Test group' }]]);
   await q.post('leave', { group: id });
   assert.deepEqual(await entries(), [[1, null], [2, { name: null }]]);
+  clock.now += DAY;
   assert.equal((await p.page(id)).total_units, 2);
 });

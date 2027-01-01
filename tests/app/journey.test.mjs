@@ -8,30 +8,29 @@ import { handy } from './lib/groups.mjs';
 import { NOW, buildApp, chrome, deviceClock, serve, until } from './lib/page.mjs';
 
 const COPY = "Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (text) => { globalThis.copied = text; } } });";
-const TODAY = '31 January 2027';
+const DAY = 86_400_000;
+const START = NOW - 9 * DAY; // all of it is in one month
 const GROUP = 'Harbour Walk';
 const binary = findBrowser();
 
 test('three people, one group, from the first link to its end', { skip: binary ? false : 'no Chrome or Chromium on this machine (set CHROME_BIN)' }, async (t) => {
   const [{ dist, remove }, browser] = await Promise.all([buildApp(), chrome(binary)]);
   const s = await serve(dist, { signedIn: false });
+  s.clock.now = START;
+  const today = () => new Date(s.clock.now).getUTCDate(); // of January 2027
   t.after(async () => { await s.close(); await browser.close(); remove(); });
 
-  /** The separate calculation: [{ who, units, group }], who is in the group, and whether it is still there. */
+  /** The separate calculation: [{ who, units, group, day, of }], a correction as units below 0, done on a day and listed under the day of its entry, who is in the group, and whether it is still there. */
   const counted = [];
   const members = new Set();
   let there = false;
   const sum = (rows) => rows.reduce((n, r) => n + r.units, 0);
-  /** What the group page must list today, A to Z, those who have left together at the end. */
-  const lines = () => {
-    const of = (rows) => sum(rows.filter((r) => r.group));
-    const now = [...members].sort().map((who) => [who, of(counted.filter((r) => r.who === who))]);
-    return [...now, ['Former member', of(counted.filter((r) => !members.has(r.who)))]].filter(([, units]) => units > 0);
-  };
+  /** What this person is told: their own counts at once, those of others from the next day on. */
+  const told = (who) => counted.filter((r) => r.group && (r.who === who || r.day < today()));
 
   const people = [];
   async function person(i, name, address = '') {
-    const p = handy(await browser.open(`${s.url}/${address}`, { before: deviceClock(NOW) + COPY }));
+    const p = handy(await browser.open(`${s.url}/${address}`, { before: deviceClock(s.clock.now) + COPY }));
     Object.assign(p, { who: name, go: async (link) => { await p.click('link', link); await p.find('heading', link); } });
     await p.click('link', address ? 'Sign in to join' : 'Sign in to count');
     await p.click('link', 'Sign in with Google');
@@ -54,14 +53,22 @@ test('three people, one group, from the first link to its end', { skip: binary ?
       await p.click('link', 'Groups');
       await p.find('heading', 'Groups');
       if (!there || !members.has(p.who)) { await p.shows('You’re not in a group.'); continue; }
-      const total = sum(counted.filter((r) => r.group));
+      const total = sum(told(p.who));
       await p.shows(new RegExp(`${GROUP}\\s+(You are an owner|Member)\\s+${total} in total`));
       await p.click('link', new RegExp(GROUP));
       await p.shows(new RegExp(`Group total\\s+${total}\\s`));
-      const seen = await p.evaluate(`(() => { const of = (title) => [...document.querySelectorAll('main h2')].find((h) => h.textContent === title).parentElement; const text = (li) => li.innerText.replace(/\\s+/g, ' ').trim(); return [...of('This month’s contributions').querySelectorAll('li')].map(text).concat('|', [...of('Members').querySelectorAll('li')].map((li) => li.querySelector('bdi').textContent)); })()`);
-      const mine = (who) => (who === p.who ? `${who} you` : who);
-      assert.deepEqual(seen, [...lines().map(([who, units]) => `${mine(who)} ${TODAY} ${units}`), '|', ...[...members].sort()], `${step}: what ${p.who} sees`);
+      const seen = await p.evaluate(`(() => { const of = (title) => [...document.querySelectorAll('main h2')].find((h) => h.textContent === title).parentElement; const text = (li) => li.innerText.replace(/\\s+/g, ' ').trim(); return [...of('Members').querySelectorAll('li')].map((li) => li.querySelector('bdi').textContent + ' ' + li.querySelector('strong').textContent).concat('|', [...of('Your contributions this month').querySelectorAll('li')].map(text)); })()`);
+      const mine = told(p.who).filter((r) => r.who === p.who);
+      const days = [...new Set(mine.map((r) => r.of))].sort((x, y) => y - x);
+      assert.deepEqual(seen, [...[...members].sort().map((who) => `${who} ${sum(told(p.who).filter((r) => r.who === who))}`), '|', ...days.map((day) => `${day} January 2027 ${sum(mine.filter((r) => r.of === day))}`)], `${step}: what ${p.who} sees`);
     }
+  }
+  /** The same again on the next day, when what others did is told. */
+  async function agreesTomorrowToo(step) {
+    await agrees(step);
+    s.clock.now += DAY;
+    for (const p of people) await p.moveClock(DAY);
+    await agrees(`${step}, the next day`);
   }
   /** Counts on the screen, for the group or alone, by typing. */
   async function count(p, units, group) {
@@ -69,7 +76,7 @@ test('three people, one group, from the first link to its end', { skip: binary ?
     await p.find('heading', 'Home');
     if (group) { await p.go('Groups'); await p.click('link', new RegExp(GROUP)); await p.click('link', 'Count for this group'); await p.shows(`Goes to: ${GROUP}`); } else await p.go('Count');
     const before = counted.length;
-    counted.push({ who: p.who, units, group });
+    counted.push({ who: p.who, units, group, day: today(), of: today() });
     await p.click('textbox', 'How many?');
     await p.type(String(units));
     await p.click('button', group ? `Submit this number to ${GROUP}` : 'Submit this number');
@@ -106,24 +113,24 @@ test('three people, one group, from the first link to its end', { skip: binary ?
   await count(blue, 70, true);
   await count(calm, 9, true);
   await count(blue, 30, false);
-  await agrees('all have counted');
+  await agreesTomorrowToo('all have counted');
 
   await blue.go('History');
-  await blue.click('link', new RegExp(TODAY));
+  await blue.click('link', new RegExp(`${today() - 1} January 2027`));
   await blue.click('button', /entry of 70 /);
   await blue.click('textbox', 'How many to take off?');
   await blue.type('8');
   await blue.click('button', 'Continue');
   await blue.click('button', 'Take 8 off');
   await blue.shows('8 taken off an entry');
-  counted.find((r) => r.units === 70).units -= 8;
-  await agrees('one has corrected');
+  counted.push({ who: 'Blue Boat', units: -8, group: true, day: today(), of: today() - 1 });
+  await agreesTomorrowToo('one has corrected');
 
   await calm.click('button', 'Leave group');
   await calm.click('button', 'Leave');
   await calm.shows(`You have left ${GROUP}.`);
   members.delete('Calm River');
-  await agrees('one has left');
+  await agreesTomorrowToo('one has left');
 
   await amber.click('link', 'Manage group');
   await amber.click('button', 'Options for Blue Boat');
@@ -131,7 +138,7 @@ test('three people, one group, from the first link to its end', { skip: binary ?
   await amber.click('button', 'Remove');
   await amber.shows('Blue Boat is not in the group any more.');
   members.delete('Blue Boat');
-  await agrees('one was removed');
+  await agreesTomorrowToo('one was removed');
 
   await amber.click('link', 'Manage group');
   await amber.click('checkbox', /can’t be undone/);

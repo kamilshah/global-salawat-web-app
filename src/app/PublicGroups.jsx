@@ -3,7 +3,7 @@ import { useCallback, useState } from 'react';
 import { About } from './About.jsx';
 import { changeGroup, readPublicGroups } from './api.mjs';
 import { Button, Problem, focusHeading, number } from './controls.jsx';
-import { Agree, Draft, Name, useAsk } from './Groups.jsx';
+import { Agree, Daily, Draft, Name, useAsk } from './Groups.jsx';
 import { useFresh } from './useGroups.mjs';
 
 export const Owners = ({ names }) => names.map((name, i) => <span key={i}>{i > 0 && ', '}<Name>{name}</Name></span>);
@@ -74,7 +74,7 @@ export function PublicGroup({ person, totals, id }) {
       <About words={group.about} />
       <p>Run by <Owners names={group.owners} /></p>
       <Published units={group.shown} />
-      <p className="note"><strong>Who sees what</strong><br />Owners see your display name and what you contribute to this group (number and date). Other members don’t. Not your lifetime total or other groups. If an owner later makes you an owner, your name is shown to everybody signed in. Everybody signed in sees the group’s total, rounded down to 100. You may have counted most of the first one. You can add at most 10,000 a day to a public group, unless you are one of its owners. <Draft /></p>
+      <p className="note"><strong>Who sees what</strong><br />Owners see your display name and one total for what you contributed to this group in the month, without the days. Other members don’t. <Daily /> Not your lifetime total or other groups. If an owner later makes you an owner, your name is shown to everybody signed in. Everybody signed in sees the group’s total, rounded down to 100. You may have counted most of the first one. You can add at most 10,000 a day to a public group, unless you are one of its owners. <Draft /></p>
       <Agree agreed={agreed} onChange={setAgreed} wrong={told.wrong}>I understand who sees what.</Agree>
       {told.problem && <Problem>{told.problem}</Problem>}
       <div className="row"><Button type="submit" className="primary" once>Join group</Button></div>

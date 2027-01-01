@@ -17,16 +17,22 @@ const MEMBERSHIP = `SELECT g.id, g.name, g.about, g.visibility, m.role, m.may_in
   WHERE m.group_id = ? AND m.account_id = ? AND g.state = 'ACTIVE'`;
 const BY_LINK = `SELECT g.id, g.name, g.about, EXISTS (SELECT 1 FROM group_members WHERE group_id = g.id AND account_id = ?) AS member
   FROM group_invitations i JOIN groups g ON g.id = i.group_id WHERE i.token_hash = ? AND i.ends_at > ? AND g.state = 'ACTIVE'`;
-const MINE = `SELECT g.id, g.name, g.about, g.visibility, m.role, m.may_invite, c.total_units, f.published_units,
+/** The total is without what others have counted or corrected since the day began, or it would tell what their figures don't yet (#184). */
+const MINE = `SELECT g.id, g.name, g.about, g.visibility, m.role, m.may_invite, f.published_units,
+    c.total_units - coalesce((SELECT sum(units) FROM ledger WHERE group_id = g.id AND account_id <> m.account_id AND accepted_at >= ?), 0) AS total_units,
     NOT EXISTS (SELECT 1 FROM group_members o WHERE o.group_id = g.id AND o.role = 'OWNER' AND o.account_id <> m.account_id) AS alone
   FROM group_members m JOIN groups g ON g.id = m.group_id JOIN group_counters c ON c.group_id = g.id LEFT JOIN group_figures f ON f.group_id = g.id
   WHERE m.account_id = ? AND g.state = 'ACTIVE' ORDER BY g.id`;
 const MEMBERS = `SELECT m.account_id, m.ref, m.role, m.may_invite, a.display_name AS name FROM group_members m JOIN accounts a ON a.id = m.account_id
   WHERE m.group_id = ? ORDER BY m.ref`;
-/** What is left of each day of a month, for each member; without a reference, of everybody who has left. */
-const LINES = `SELECT l.attributed_local_date AS date, m.ref AS member, sum(l.units) AS units
-  FROM ledger l LEFT JOIN group_members m ON m.group_id = l.group_id AND m.account_id = l.account_id
-  WHERE l.group_id = ? AND l.attributed_month = ? GROUP BY l.attributed_local_date, m.ref HAVING sum(l.units) > 0`;
+/** What members counted for a group in a month, without what somebody who came back had counted before the day they did. A correction goes with its submission. */
+const COUNTED = `FROM ledger l JOIN group_members m ON m.group_id = l.group_id AND m.account_id = l.account_id LEFT JOIN ledger o ON o.id = l.corrected_submission_id
+  WHERE l.group_id = ? AND l.attributed_month = ? AND coalesce(o.accepted_at, l.accepted_at) >= unixepoch(m.joined_day) * 1000`;
+/** One figure for each member, and no date of anybody: one's own as it is now, those of others as they were when the day began (#184). */
+const FIGURES = `SELECT m.ref AS member, sum(l.units) AS units ${COUNTED} AND (l.account_id = ? OR l.accepted_at < ?) GROUP BY m.ref`;
+/** Only for the person themselves: what is left of each day. */
+const OWN_DAYS = `SELECT l.attributed_local_date AS date, sum(l.units) AS units ${COUNTED} AND l.account_id = ?
+  GROUP BY l.attributed_local_date HAVING sum(l.units) > 0 ORDER BY l.attributed_local_date DESC`;
 /** Removed and blocked by an owner: for them the group is as if it weren't there. */
 const NOT_BLOCKED = 'NOT EXISTS (SELECT 1 FROM group_blocks WHERE group_id = g.id AND account_id = ?)';
 /** Every public group, with a row for each of its owners. */
@@ -39,6 +45,8 @@ const BY_AN_OWNER = "EXISTS (SELECT 1 FROM group_members WHERE group_id = ? AND 
 const ROOM_FOR_ONE_MORE = '(SELECT count(*) FROM group_members WHERE account_id = ?) < ?';
 
 const need = (ok, code = 'VALIDATION_FAILED') => { if (!ok) throw new SubmissionError(code); };
+/** When the day began, UTC: the same moment for everybody, so that it tells nothing of anybody's zone. */
+const dayStart = (ms) => Math.floor(ms / DAY) * DAY;
 const utcDay = (ms) => new Date(ms).toISOString().slice(0, 10);
 /** Another one for each group, so that nobody can be followed between groups. */
 const newRef = () => crypto.randomUUID().replaceAll('-', '');
@@ -280,34 +288,32 @@ export function createGroups({ db, deletion, clock, log, principal, changer, set
     const group = request.headers.get('x-group') ?? '';
     const now = clock();
     const month = localDate(now, zoneIn(zone, await zoneHistory(db, id))(now)).slice(0, 7); // of the person who looks
-    const all = await db.all(LINES, group, month);
+    const figures = new Map((await db.all(FIGURES, group, month, id, dayStart(now))).map((f) => [f.member, f.units]));
+    const days = await db.all(OWN_DAYS, group, month, id);
     // Whether they are in it is asked last, so that nobody is shown what came after they left.
-    const [members, mine] = [await db.all(MEMBERS, group), (await db.all(MINE, id)).find((g) => g.id === group)];
+    const [members, mine] = [await db.all(MEMBERS, group), (await db.all(MINE, dayStart(now), id)).find((g) => g.id === group)];
     need(mine, 'GROUP_NOT_FOUND');
     const order = new Intl.Collator('en', { sensitivity: 'base' });
     const sorted = members.sort((a, b) => order.compare(a.name, b.name));
-    const place = new Map(sorted.map((m, i) => [m.ref, i]));
-    const known = (line) => place.has(line.member); // who has joined in between is left out until the next look
     // In a public group, who is not an owner is told of the owners and of themselves, and of their own counts.
     const own = sorted.find((m) => m.account_id === id)?.ref;
     const shown = seesAll(mine) ? sorted : sorted.filter((m) => m.role === 'OWNER' || m.account_id === id);
-    const lines = seesAll(mine) ? all : all.filter((l) => l.member !== null && l.member === own);
     return {
       status: 200,
       outcome: 'READ',
       body: {
         ...told(mine),
         ...words(mine),
-        members: shown.map((m) => ({ ...((seesAll(mine) || m.ref === own) && { member: m.ref }), name: m.name, you: m.account_id === id, ...rights(m, mine.visibility === 'PUBLIC') })),
+        members: shown.map((m) => ({ ...((seesAll(mine) || m.ref === own) && { member: m.ref, units: figures.get(m.ref) ?? 0 }), name: m.name, you: m.account_id === id, ...rights(m, mine.visibility === 'PUBLIC') })),
         month,
-        contributions: lines.filter((l) => l.member === null || known(l)).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : (place.get(a.member) ?? Infinity) - (place.get(b.member) ?? Infinity))),
+        contributions: days,
       },
     };
   });
 
   const list = respond('groups', log, async (request) => {
     const { id } = await signedIn(db, principal, request);
-    return { status: 200, outcome: 'READ', body: { groups: (await db.all(MINE, id)).map(told), ...(!(open.private && open.public) && { open: { private: open.private, public: open.public } }) } };
+    return { status: 200, outcome: 'READ', body: { groups: (await db.all(MINE, dayStart(clock()), id)).map(told), ...(!(open.private && open.public) && { open: { private: open.private, public: open.public } }) } };
   });
 
   // For anybody signed in: names and words are all that is told of a group before joining, and who runs it.
