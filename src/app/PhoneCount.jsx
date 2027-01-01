@@ -97,7 +97,7 @@ const TOLD = {
 };
 
 /** What can still be taken back: for about a day, the whole number, once. */
-function Undo({ device: { view, act } }) {
+export function Undo({ device: { view, act } }) {
   const [asking, setAsking] = useState(null);
   const [told, setTold] = useState('');
   const busy = useRef(false);

@@ -80,6 +80,21 @@ test('Without an account', { skip: binary ? false : 'no Chrome or Chromium on th
       assert.deepEqual(s.added(), [[40, 1]]);
     }),
 
+    page('when the words have changed, the person is asked again, and can undo before that', async (p, s) => {
+      await p.enter(40);
+      await p.shows(today(40));
+      await p.meet('/v1/counting', { status: 200, body: { without_account: true, test: true, words: 'draft-2', settings: { MAX_UNITS: 1000, RETRY_FOR: 24 * HOUR, FIRST_WAIT: 2000, LONGEST_WAIT: 60_000 } } });
+      await p.reload();
+      await p.find('button', 'Start counting');
+      await p.meet('/v1/counting', null);
+      await p.click('button', 'Undo 40');
+      await p.click('button', 'Undo it');
+      await p.shows('40 taken back.');
+      assert.deepEqual(s.added(), [[40, 1]]);
+      await p.agree();
+      await p.shows(today(0));
+    }),
+
     page('an undo without an answer says so, and can be tried again; too late is said too', async (p, s) => {
       await p.enter(40);
       await p.shows(today(40));

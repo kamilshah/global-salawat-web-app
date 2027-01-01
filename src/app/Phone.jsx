@@ -8,7 +8,7 @@ import { Ask, Button, Problem, focusHeading, number, takeAway } from './controls
 import { dateIn, dayName } from './days.mjs';
 import { Agree, Draft } from './Groups.jsx';
 import { MEANING } from './Home.jsx';
-import { PhoneCount } from './PhoneCount.jsx';
+import { PhoneCount, Undo } from './PhoneCount.jsx';
 import { PublicTotal } from './PublicTotal.jsx';
 import { AGREE_FIRST } from './SignedOut.jsx';
 import { useDevice } from './useCounter.mjs';
@@ -41,6 +41,7 @@ export function PhoneApp({ counting: { settings, words } }) {
         {notSaved && <><Problem>This phone couldn’t keep or read your numbers just now. Your last press may not be counted.</Problem><Button onClick={() => { focusHeading(); look(); }}>Try again</Button></>}
         {!view && !notSaved && <p>Loading…</p>}
         {view && <First onAgree={async () => { if (await act((c) => c.agree())) { focusHeading(); device.sync(); } }} />}
+        {view && <Undo device={device} />}
       </main>
     );
   }

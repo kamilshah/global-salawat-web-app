@@ -30,6 +30,7 @@ const GROUPS = [
   ['phone', 'src/app/Phone.jsx', [
     ['18 or over', "!adult && 'Tick the box if you are 18 or over.'", 'false', 'the first screen asks'],
     ['agreeing', '!agreed && AGREE_FIRST', 'false', 'the first screen asks'],
+    ['undo needs no agreeing', '        {view && <Undo device={device} />}\n', '', 'when the words have changed'],
     ['nothing before both', 'if (!view?.ready) {', 'if (!view) {', 'the first screen asks'],
     ['a question before clearing', 'once onClick={() => setAsking(true)}>Clear', 'once onClick={clear}>Clear', 'About: an old total'],
     ['what a total can be', "return setTold('wrong');", "return setTold('');", 'About: an old total'],
