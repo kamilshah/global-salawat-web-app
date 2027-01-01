@@ -71,6 +71,7 @@ test('no link and no right to invite is given in a public group', async (t) => {
 
 test('who is not an owner is told of the owners and of their own counts, and of no total', async (t) => {
   const s = await people(t, 3);
+  s.clock.now = Date.UTC(new Date(s.clock.now).getUTCFullYear(), new Date(s.clock.now).getUTCMonth() + 1, 10, 12); // the next day is in the same month
   const [p, q, r] = s.everybody;
   const { body: { group } } = await make(p);
   await join(q, group);
@@ -78,15 +79,17 @@ test('who is not an owner is told of the owners and of their own counts, and of 
   await p.count(7, group);
   await q.count(5, group);
   await r.count(3, group);
+  s.clock.now += DAY;
   const seen = await q.page(group);
   assert.deepEqual([seen.public, 'total_units' in seen], [true, false]);
   assert.deepEqual(seen.members.map((m) => [m.owner, m.you]).sort(), [[false, true], [true, false]]);
   assert.deepEqual(seen.members.map((m) => 'member' in m).sort(), [false, true], 'only one’s own reference');
   assert.deepEqual(seen.contributions.map((l) => l.units), [5]);
+  assert.deepEqual(seen.members.map((m) => [m.you, m.units]).sort(), [[false, undefined], [true, 5]], 'no figure but one’s own');
   const mine = (await q.get('/v1/groups')).body.groups[0];
   assert.deepEqual([mine.public, 'total_units' in mine], [true, false]);
   const owners = await p.page(group);
-  assert.deepEqual([owners.total_units, owners.members.length, owners.contributions.length], [15, 3, 3]);
+  assert.deepEqual([owners.total_units, owners.members.map((m) => m.units).sort(), owners.contributions.map((l) => l.units)], [15, [3, 5, 7], [7]]);
 });
 
 test('there are only so many public groups and members, and a private one stays as it was', async (t) => {
