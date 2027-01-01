@@ -2,6 +2,7 @@
 import { useCallback, useState } from 'react';
 import { REASONS, cleanReport } from '../groups/report.mjs';
 import { About } from './About.jsx';
+import { Act, Measures } from './Act.jsx';
 import { operate, readReports } from './api.mjs';
 import { Button, Problem, focusHeading } from './controls.jsx';
 import { dayName } from './days.mjs';
@@ -13,6 +14,7 @@ const SUBJECTS = { GROUP: 'The group’s name or words', MEMBER: 'Somebody in th
 const GONE = <span className="muted">deleted</span>;
 
 export function Operator({ person, totals }) {
+  const [done, setDone] = useState(false);
   const { state, data, refresh, readAgain } = useFresh(useCallback(() => readReports(person.account), [person.account]), totals.read);
   if (state === 'loading') return <p>Loading…</p>;
   if (!data) return <><p role="alert">This can’t be loaded just now.</p><Button onClick={() => { focusHeading(); readAgain(); }}>Try again</Button></>;
@@ -24,7 +26,9 @@ export function Operator({ person, totals }) {
     <>
       {state === 'failed' && <Problem>The reports couldn’t be read again, so they may be out of date.</Problem>}
       <p role="status"><strong>{waiting.length ? `${waiting.length} ${waiting.length === 1 ? 'report waits' : 'reports wait'}` : 'No report waits'}</strong></p>
-      {waiting.map((r) => <Report key={r.report} report={r} person={person} refresh={refresh} />)}
+      <div role="status">{done && <p className="note">Done.</p>}</div>
+      {waiting.map((r) => <Report key={r.report} report={r} person={person} refresh={refresh} onDone={setDone} />)}
+      <Measures measures={data.measures} person={person} refresh={refresh} />
       {dealt.length > 0 && <h2>Dealt with</h2>}
       {dealt.map((r) => <Report key={r.report} report={r} />)}
     </>
@@ -55,7 +59,7 @@ function Code({ person, refresh }) {
 }
 
 /** person: only for a report that waits. */
-function Report({ report: r, person, refresh }) {
+function Report({ report: r, person, refresh, onDone }) {
   return (
     <section className="card">
       <h2>{REASONS[r.reason] ?? r.reason}</h2>
@@ -71,7 +75,12 @@ function Report({ report: r, person, refresh }) {
           <ul className="list">{r.now.members.map((m) => <li key={m.member} className="entry"><span><Name>{m.name}</Name>{m.owner && <> <span className="tag">owner</span></>}{m.member === r.member && <> <span className="tag">reported</span></>}</span></li>)}</ul>
         </>
       ) : <p>The group has been deleted.</p>}
-      {r.dealt_day ? <><p><strong>Dealt with on {dayName(r.dealt_day)}</strong></p><About words={r.dealt_why} /></> : <Deal id={r.report} person={person} refresh={refresh} />}
+      {r.dealt_day ? <><p><strong>Dealt with on {dayName(r.dealt_day)}</strong></p><About words={r.dealt_why} /></> : (
+        <>
+          {(r.now || r.then.name) && <Act report={r} person={person} refresh={refresh} onDone={onDone} />}
+          <Deal id={r.report} person={person} refresh={refresh} />
+        </>
+      )}
     </section>
   );
 }

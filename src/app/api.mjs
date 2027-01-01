@@ -131,24 +131,24 @@ export async function changeGroup(account, what, body) {
 }
 
 /**
- * For operators only (src/operator/handler.mjs): every report, those that wait first, or { code } if the server refused: 'NOT_FOUND' for whoever is
+ * For operators only (src/operator/handler.mjs): every report, those that wait first, and what was done about any (measures), or { code } if the server refused: 'NOT_FOUND' for whoever is
  * not listed, 'OPERATOR_CODE' when the code is to be entered. Anything else throws.
  */
 export async function readReports(account) {
   const response = await get('/v1/operator/reports', naming(account));
-  const { reports, code } = await response.json();
+  const { reports, measures, code } = await response.json();
   if (['NOT_FOUND', 'OPERATOR_CODE'].includes(code)) return { code };
-  const right = response.ok && reports.every((r) => typeof r.report === 'string' && DATE.test(r.day) && typeof r.reason === 'string' && (r.now === null || Array.isArray(r.now.members)));
+  const right = response.ok && reports.every((r) => typeof r.report === 'string' && DATE.test(r.day) && typeof r.reason === 'string' && (r.now === null || Array.isArray(r.now.members))) && measures.every((m) => typeof m.measure === 'string' && DATE.test(m.day));
   if (!right) throw new Error('not reports');
-  return { reports };
+  return { reports, measures };
 }
-/** what: 'enter' or 'deal'. Gives { done: true }, or { code } if the server refused for good. Anything else throws. */
+/** what: a change of that handler. Gives { done: true }, or { code, groups } if the server refused for good. Anything else throws. */
 export async function operate(account, what, body) {
   const response = await post(`/v1/operator/${what}`, body, naming(account));
   const answer = await response.json();
   if (response.ok) return { done: true };
   if (typeof answer?.code !== 'string' || answer.retryable !== false) throw new Error('not an answer');
-  return { code: answer.code };
+  return { code: answer.code, groups: answer.groups };
 }
 
 /** Whether a group would be left without an owner. Nothing else in the answer is used: what the server says of the account afterwards is. */

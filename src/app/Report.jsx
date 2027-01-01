@@ -11,12 +11,13 @@ const NEW = { subject: '', member: '', reason: '', words: '' };
 /** The address for whoever can't use the form, as the server gives it. */
 export const Contact = ({ person, children }) => person.contact && <p className="note">{children} <a href={`mailto:${person.contact}`}>{person.contact}</a></p>;
 
-function Choice({ id, label, options, value, onChange, wrong }) {
+/** first: what it stands for while nothing else is chosen. */
+export function Choice({ id, label, first = 'Choose…', options, value, onChange, wrong }) {
   return (
     <>
       <label htmlFor={id}>{label}</label>
       <select id={id} value={value} onChange={(event) => onChange(event.target.value)} aria-invalid={wrong ? true : undefined} aria-describedby={wrong ? `${id}-wrong` : undefined}>
-        <option value="">Choose…</option>
+        <option value="">{first}</option>
         {options.map(([key, words]) => <option key={key} value={key}>{words}</option>)}
       </select>
       {wrong && <p id={`${id}-wrong`} className="error" role="alert">{wrong}</p>}

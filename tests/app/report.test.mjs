@@ -23,7 +23,6 @@ test('Report a problem', { skip: binary ? false : 'no Chrome or Chromium on this
     s.stored = () => rowsOf(s)('SELECT subject, reason, words, reporter_id AS reporter, reported_name AS name FROM reports ORDER BY rowid');
     await before(s);
     const p = handy(await browser.open(`${s.url}/#${at}.${s.group}`, { ...options, before: script }));
-    p.choose = (label, value) => p.evaluate(`(() => { const s = [...document.querySelectorAll('label')].find((l) => l.textContent === '${label}').control; s.value = [...s.options].find((o) => o.textContent === '${value}').value; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
     await run(p, s);
     assert.ok(!p.asked.some((url) => url.includes(s.group)), 'the group was asked for in an address');
     assert.deepEqual(p.said.filter((line) => !line.startsWith('Failed to load resource')), []);

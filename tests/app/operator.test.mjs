@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { findBrowser } from '../client/lib/chromium.mjs';
 import { LAYOUTS, acting, another, handy, rowsOf } from './lib/groups.mjs';
-import { PERSON, buildApp, chrome, only, serve } from './lib/page.mjs';
+import { PERSON, buildApp, chrome, only, serve, until } from './lib/page.mjs';
 
 const binary = findBrowser();
 const CODE = 'made-up-operator-code-for-tests';
@@ -56,6 +56,72 @@ test('The operator’s page', { skip: binary ? false : 'no Chrome or Chromium on
       await p.focused('Reports');
       assert.equal(s.all('SELECT dealt_why FROM reports')[0].dealt_why, 'Nothing needed');
       await p.fits('dealt with');
+    }),
+
+    page('a description is taken away and allowed again, each with a reason', async (p, s) => {
+      await p.enter();
+      await p.choose('What to do', 'Take away what the group says it is for');
+      await p.click('button', 'Do this');
+      await p.shows('Say why. The people concerned will read it.');
+      assert.deepEqual(s.all('SELECT * FROM measures'), []);
+      await p.write('Why', 'Made-up reason');
+      await p.click('button', 'Do this');
+      await p.shows('Done.');
+      await p.find('heading', 'In force');
+      await p.fits('something in force');
+      await p.write('Why it is lifted', 'Made-up change of mind');
+      await p.click('button', 'Lift this');
+      await p.find('heading', 'Done earlier');
+      assert.deepEqual(s.all('SELECT kind, why, lifted_why FROM measures'), [{ kind: 'GROUP_ABOUT', why: 'Made-up reason', lifted_why: 'Made-up change of mind' }]);
+    }),
+
+    page('a name is given to whoever is chosen, the reported person first', async (p, s) => {
+      await p.enter();
+      await p.choose('What to do', 'Give somebody a neutral name');
+      await p.choose('Who', 'Amber Kite');
+      await p.write('Why', 'Made-up reason');
+      await p.click('button', 'Do this');
+      await p.shows('Done.');
+      assert.deepEqual(s.all('SELECT account_id FROM measures'), [{ account_id: s.third.id }]);
+      await p.choose('What to do', 'Give somebody a neutral name');
+      await p.write('Why', 'Made-up reason');
+      await p.click('button', 'Do this');
+      await p.shows(/About\s+Quiet River 9/);
+      await until(() => s.all('SELECT account_id FROM measures').length === 2, 'the second');
+      assert.ok(s.all('SELECT account_id FROM measures').some((m) => m.account_id === s.owner.id));
+    }),
+
+    page('suspending an only owner shows which groups go first, and these are hidden and then deleted after a question', async (p, s) => {
+      const other = await s.owner.create('Quiet Hill');
+      await p.enter();
+      const act = async (what, group) => { await p.choose('What to do', what); if (group) await p.choose('Which group', group); await p.write('Why', 'Made-up reason'); await p.click('button', 'Do this'); };
+      await act('Suspend somebody’s account');
+      await p.shows('They are the only owner of these groups. Hide and delete each first:');
+      await p.fits('the groups that go first');
+      for (const name of ['Quiet Hill', 'Harbour Walk']) {
+        await act('Hide a group', name);
+        await p.shows('Done.');
+        await act('Delete a hidden group', name);
+        await p.shows('This can’t be undone.');
+        assert.ok(s.all('SELECT id FROM groups').length > (name === 'Quiet Hill' ? 1 : 0), 'not before the answer');
+        await p.click('button', 'Delete');
+        await p.shows('Done.');
+      }
+      assert.deepEqual(s.all('SELECT id FROM groups'), []);
+      assert.ok(other);
+    }, { reported: true }),
+
+    page('what the server refuses is said: not hidden yet, and done already', async (p, s) => {
+      await p.enter();
+      const act = async (what, why) => { await p.choose('What to do', what); await p.write('Why', why); await p.click('button', 'Do this'); };
+      await act('Delete a hidden group', 'Made-up reason');
+      await p.click('button', 'Delete');
+      await p.shows('Hide the group first.');
+      await act('Hide a group', 'Made-up reason');
+      await p.shows('Done.');
+      await act('Hide a group', 'Another reason');
+      await p.shows('This is done already, with another reason.');
+      assert.equal(s.all('SELECT * FROM measures').length, 1);
     }),
 
     page('whoever isn’t listed is shown nothing but the reference of their own account', async (p) => {

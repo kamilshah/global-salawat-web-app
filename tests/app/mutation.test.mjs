@@ -503,6 +503,19 @@ if (findBrowser()) GROUPS.push(['operator', 'src/app/Operator.jsx', [
   ['nothing for who is not listed', "if (data.code === 'NOT_FOUND')", 'if (false)', 'whoever isn’t listed'],
 ]]);
 
+// What an operator does (#165 part 6).
+const TAKES = 'a description is taken away';
+const FIRST_GROUPS = 'suspending an only owner';
+if (findBrowser()) GROUPS.push(['operator', 'src/app/Act.jsx', [
+  ['a reason before anything is done', '...(wrongWhy(cleanReport(why)) && { why: wrongWhy(cleanReport(why)) })', '', TAKES],
+  ['what is in force can be lifted', 'measures.filter(inForce), true', 'measures.filter(inForce), false', TAKES],
+  ['the one who was chosen', "about === 'person' ? given.member : ", "about === 'person' ? '' : ", 'a name is given'],
+  ['which groups go first', 'if (answer.groups) {', 'if (false) {', FIRST_GROUPS],
+  ['the group that was chosen', "about === 'group' ? given.group : ''", "''", FIRST_GROUPS],
+  ['a question before deleting', "given.kind === 'DELETE' ? setAsking(true) : send()", 'send()', FIRST_GROUPS],
+  ['why it was refused', 'if (REFUSED[answer.code]) return', 'if (false) return', 'what the server refuses'],
+]]);
+
 // What people are told of what an operator has done (#165 part 6).
 const DONE_TO = 'the Groups screen says what was done';
 const HIDES = 'a hidden group is listed';
