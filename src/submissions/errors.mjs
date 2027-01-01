@@ -1,5 +1,5 @@
 // The answers a submission or correction can be refused with. OP_* names, MONTH_CLOSED, LIMIT_EXCEEDED and GROUP_MEMBERSHIP_INVALID are on the ADR-002 interface sheet.
-// Proposed, sheet bump pending: VALIDATION_FAILED, UNAUTHENTICATED, SIGN_UP_ENDED, NOT_FROM_THE_APP, NOT_FOUND, ACCOUNT_DELETING, ACCOUNT_DELETED, STORAGE_TRANSIENT, INTERNAL, TOO_MANY, GROUP_DAILY_LIMIT, CONSENT_MISSING, GROUP_NOT_FOUND, NOT_ALLOWED, INVITATION_ENDED, GROUP_NEEDS_OWNER, GROUP_LIMIT, PUBLIC_GROUPS_FULL, ABOUT_CHANGED, REPORT_LIMIT, and every status except 409, 401 and 500.
+// Proposed, sheet bump pending: VALIDATION_FAILED, UNAUTHENTICATED, SIGN_UP_ENDED, NOT_FROM_THE_APP, NOT_FOUND, ACCOUNT_DELETING, ACCOUNT_DELETED, STORAGE_TRANSIENT, INTERNAL, TOO_MANY, GROUP_DAILY_LIMIT, CONSENT_MISSING, GROUP_NOT_FOUND, NOT_ALLOWED, INVITATION_ENDED, GROUP_NEEDS_OWNER, GROUP_LIMIT, PUBLIC_GROUPS_FULL, ABOUT_CHANGED, DAY_FULL, UNDO_ENDED, REPORT_LIMIT, and every status except 409, 401 and 500.
 export const ERRORS = Object.freeze({
   VALIDATION_FAILED: { status: 400, retryable: false, message: 'The request is not valid.' },
   UNAUTHENTICATED: { status: 401, retryable: false, message: 'Sign in first.' },
@@ -26,6 +26,9 @@ export const ERRORS = Object.freeze({
   GROUP_LIMIT: { status: 422, retryable: false, message: 'No more fit.' },
   PUBLIC_GROUPS_FULL: { status: 422, retryable: false, message: 'There are as many public groups as fit.' },
   ABOUT_CHANGED: { status: 409, retryable: false, message: 'Somebody else has changed these words.' },
+  // Counting without an account (#202). The first means that it is surely not counted, and that it can be sent again later.
+  DAY_FULL: { status: 429, retryable: true, message: 'The limit for today is reached, so it was not counted yet.' },
+  UNDO_ENDED: { status: 410, retryable: false, message: 'This can no longer be taken back.' },
   REPORT_LIMIT: { status: 422, retryable: false, message: 'You have sent as many reports as you can today.' },
   // Retryable, so a client never drops a count because of a server fault. Sending the same op again cannot count it twice while its key is live.
   INTERNAL: { status: 500, retryable: true, message: 'Something went wrong. Please try again.' },
