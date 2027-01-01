@@ -1,4 +1,4 @@
-// What an operator does about a report (#165 part 6). Each is a row in the main database, which does it (migrations/0020_measures.sql), and
+// What an operator does about a report (#165 part 6). Each is a row in the main database, which does it (migrations/0021_measures.sql), and
 // then an entry in the journal, which a restore doesn't touch. Without the journal it is done all the same, and the timer notes it later.
 import { SubmissionError } from '../submissions/errors.mjs';
 
