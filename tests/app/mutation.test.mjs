@@ -213,7 +213,7 @@ const GROUPS = [
     ]],
     ['withdrawal', 'src/app/App.jsx', [
       ['after a lost answer the server is asked', 'if (!until) return lookAtConsent(account);', 'if (!until) return false;', 'a lost answer is looked up'],
-      ['taken back elsewhere is told', 'if (last) lookAtConsent(last);', '', 'a page that was open'],
+      ['taken back elsewhere is told', ' lookAtConsent(lastAccount());', '', 'a page that was open'],
     ]],
     ['withdrawal', 'src/app/Group.jsx', [['what was done is told although the group has gone', "{told.note && <p className=\"note\" role=\"status\">{told.note}</p>}{other}", '{other}', 'an only owner is told']]],
     ['consent', 'src/app/SignedOut.jsx', [['the second box must be ticked', 'consent: !consent && AGREE_FIRST', 'consent: false', 'sign-up makes no account']]],
@@ -224,7 +224,7 @@ const GROUPS = [
     ['consent', 'src/app/App.jsx', [
       ['asked of who never agreed', 'person.consented === false && name', 'false && name', 'somebody who signed up'],
       ['not above deleting', "&& name !== 'delete' && <Consent", '&& <Consent', 'the question does not stand'],
-      ['asked once something is refused for it', 'useEffect(() => onUnagreed(() => change({ consented: false })), []);', '', 'a page that was open already'],
+      ['asked once something is refused for it', 'useEffect(() => onUnagreed(() => { change({ consented: false }); lookAtConsent(lastAccount()); }), []);', '', 'a page that was open already'],
       ['no agreeing without the tick', 'if (!agreed) return setTold({ wrong: AGREE_FIRST });', '', 'somebody who signed up'],
     ]],
     ['name', 'src/app/SignedOut.jsx', [['the app looks first', 'name: !cleanName(name) && NAME_WRONG', 'name: false', 'sign-up asks for']]],

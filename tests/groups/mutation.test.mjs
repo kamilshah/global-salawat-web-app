@@ -56,11 +56,12 @@ const GROUPS = [
   ]],
   ['consent', 'src/signin/handler.mjs', [
     ['to the words that are asked now', 'WHERE account_id = ? AND words_version = ? AND withdrawn_at IS NULL\', accountId, CONSENT_VERSION', 'WHERE account_id = ? AND withdrawn_at IS NULL\', accountId', 'consent to older words'],
-    ['not one that was taken back', ' AND withdrawn_at IS NULL', '', KEPT],
+    ['not one that was taken back', "AND words_version = ? AND withdrawn_at IS NULL'", "AND words_version = ?'", KEPT],
     ['agreeing takes a true yes', 'need(said.agreed === true && Object.keys(said).length === 1);', '', 'a count that was stored before'],
   ]],
   ['withdrawal', 'src/signin/handler.mjs', [
-    ['the groups are left', "(role <> 'OWNER' OR EXISTS", '(1 = 0 OR EXISTS', 'one request stops'],
+    ['the groups are left', "AND o.role = 'OWNER' AND o.account_id <> group_members.account_id)`, id]", 'AND 1 = 0)`, id]', 'one request stops'],
+    ['but not one that only they own', "AND o.role = 'OWNER' AND o.account_id <> group_members.account_id)`, id]", ')`, id]', 'an only owner leaves'],
     ['only what was given', 'need(until); // there was nothing to take back', '', 'it can be taken back only'],
     ['nothing else in the body', 'need(Object.keys(await readBody(request)).length === 0);', '', 'it can be taken back only'],
     ['the day is told', '(last + DAYS_TO_AGREE_AGAIN * DAY)', '(last)', 'one request stops'],
@@ -139,7 +140,7 @@ const GROUPS = [
     ['who has left is last', '(place.get(a.member) ?? Infinity) - (place.get(b.member) ?? Infinity)', '(place.get(a.member) ?? -1) - (place.get(b.member) ?? -1)', LINES],
   ]],
   ['joining', 'src/routes.mjs', [['only from the app', 'change(`group-${name}`, handle)', 'handle', NOTHING]]],
-  ['joining', 'src/submissions/accept.mjs', [['the only owner is told why', "['ACCOUNT_DELETING', 'GROUP_NEEDS_OWNER'].includes(error?.message)", "error?.message === 'ACCOUNT_DELETING'", 'the only owner can’t leave']]],
+  ['joining', 'src/submissions/accept.mjs', [['the only owner is told why', "'GROUP_NEEDS_OWNER', 'CONSENT_MISSING'].includes(error?.message)", "'CONSENT_MISSING'].includes(error?.message)", 'the only owner can’t leave']]],
 ];
 
 // Public groups (#151).

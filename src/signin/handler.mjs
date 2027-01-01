@@ -228,7 +228,7 @@ export function createSignIn({ db, clock, google, deletion, origin, settings, lo
     await db.batch([
       ['UPDATE consents SET withdrawn_at = max(agreed_at, ?) WHERE account_id = ? AND withdrawn_at IS NULL', clock(), id],
       [`DELETE FROM group_members WHERE account_id = ? AND EXISTS (SELECT 1 FROM consents WHERE account_id = group_members.account_id)
-        AND (role <> 'OWNER' OR EXISTS (SELECT 1 FROM group_members o WHERE o.group_id = group_members.group_id AND o.role = 'OWNER' AND o.account_id <> group_members.account_id))`, id],
+        AND EXISTS (SELECT 1 FROM group_members o WHERE o.group_id = group_members.group_id AND o.role = 'OWNER' AND o.account_id <> group_members.account_id)`, id],
     ]);
     const { deleted_after: until } = await standing(id);
     need(until); // there was nothing to take back

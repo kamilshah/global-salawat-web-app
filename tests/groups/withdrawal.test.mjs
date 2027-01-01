@@ -116,14 +116,15 @@ test('a group that is still only theirs after 14 days is deleted with the accoun
 });
 
 test('agreeing just before the account would go keeps the account and the group', async (t) => {
-  const s = await people(t, 1);
-  const [one] = s.everybody;
+  const s = await people(t, 2);
+  const [one, two] = s.everybody; // the second is in no group
   const group = await one.create();
-  await takeBack(one);
+  for (const p of [one, two]) await takeBack(p);
   s.clock.now += 14 * DAY;
-  s.between.act = () => agree(one);
+  s.between.act = async () => { for (const p of [one, two]) await agree(p); };
   await s.deletion.goOnAll();
-  assert.deepEqual([states(s), members(s, group), (await session(one)).consented], [[one.id], [one.id], true]);
+  assert.deepEqual([states(s).sort(), members(s, group)], [[one.id, two.id].sort(), [one.id]]);
+  for (const p of [one, two]) assert.equal((await session(p)).consented, true);
 });
 
 test('a count or a joining that was let in just before is not stored', async (t) => {

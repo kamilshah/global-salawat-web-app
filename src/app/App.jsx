@@ -102,7 +102,7 @@ export function App() {
     change({ consented: now.consented, can_withdraw: now.can_withdraw, deleted_after: now.deleted_after });
     return Boolean(now.deleted_after);
   };
-  useEffect(() => onUnagreed(() => { change({ consented: false }); const last = lastAccount(); if (last) lookAtConsent(last); }), []);
+  useEffect(() => onUnagreed(() => { change({ consented: false }); lookAtConsent(lastAccount()); }), []);
   /** Gives whether it is surely taken back. After a lost answer the server is asked. */
   const onWithdraw = async () => {
     const { account } = session.person;
