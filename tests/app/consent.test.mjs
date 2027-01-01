@@ -9,6 +9,7 @@ import { buildApp, chrome, only, serve, until } from './lib/page.mjs';
 
 const ASKED = 'Until you agree, nothing new is counted';
 const FIRST = 'Agree above first';
+const WAITS = 'Agree at the top of this page to send it';
 const binary = findBrowser();
 
 test('Consent', { skip: binary ? false : 'no Chrome or Chromium on this machine (set CHROME_BIN)', concurrency: 2 }, async (t) => {
@@ -44,6 +45,8 @@ test('Consent', { skip: binary ? false : 'no Chrome or Chromium on this machine 
       await p.click('textbox', 'How many?');
       await p.type('7');
       await p.click('button', 'Submit this number');
+      await p.shows(WAITS);
+      assert.ok(!(await p.evaluate('document.body.innerText')).includes('keeps trying'));
       await p.click('button', 'Agree'); // without the tick
       await p.shows('Tick the box if you agree');
       assert.deepEqual([s.count('consents'), s.count('ledger')], [0, 0]);
@@ -68,10 +71,11 @@ test('Consent', { skip: binary ? false : 'no Chrome or Chromium on this machine 
       await until(() => s.count('ledger') === 1, 'the count to be sent');
     }),
 
-    page('making, inviting and joining say that agreeing comes first, and ask', async (p, s) => {
+    page('making, inviting, describing and joining say that agreeing comes first, and ask', async (p, s) => {
       const me = acting(s, s.headers);
       const mine = await me.create('Harbour Walk');
       const them = another(s, 9);
+      const open = (await them.change('create', { key: crypto.randomUUID(), name: 'Open Field', agreed: true, public: true })).group;
       const token = await them.link(await them.create('Quiet Hill'));
       const refused = async (press, what) => {
         await p.find('button', press);
@@ -83,6 +87,7 @@ test('Consent', { skip: binary ? false : 'no Chrome or Chromium on this machine 
         await p.click('checkbox', /I agree/);
         await p.click('button', 'Agree');
         await until(async () => !(await p.evaluate('document.body.innerText')).includes(ASKED), `${what}: the question to go`);
+        await until(async () => !(await p.evaluate('document.body.innerText')).includes(FIRST), `${what}: the word about it to go too`);
       };
       await p.evaluate("location.hash = 'create'");
       await p.click('textbox', 'Group name');
@@ -91,10 +96,14 @@ test('Consent', { skip: binary ? false : 'no Chrome or Chromium on this machine 
       await refused('Create group', 'making');
       await p.evaluate(`location.hash = 'manage.${mine}'`);
       await refused('Make an invitation link', 'inviting');
+      await refused('Save', 'describing');
+      await p.evaluate(`location.hash = 'public.${open}'`);
+      await p.click('checkbox', /who sees what/);
+      await refused('Join group', 'joining a public one');
       await p.evaluate(`location.hash = 'join.${token}'`);
       await p.click('checkbox', /what members will see/);
       await refused('Join group', 'joining');
-      assert.equal(s.count('groups'), 2);
+      assert.equal(s.count('groups'), 3);
     }),
 
     page('the question does not stand above deleting the account', async (p) => {
