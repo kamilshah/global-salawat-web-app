@@ -60,7 +60,7 @@ const GROUPS = [
     ['a member learns nothing from an ended link', 'WHERE i.token_hash = ? AND i.ends_at > ? AND g.state = \'ACTIVE\'`;', "WHERE i.token_hash = ? AND ? > 0 AND g.state = 'ACTIVE'`;", ENDS],
     ['ended links are removed', 'await db.batch([removeEnded(now), [', 'await db.batch([[', ENDS],
     ['one answer for a link', "need(found, 'INVITATION_ENDED');", "need(found, token.length === 43 ? 'INVITATION_ENDED' : 'VALIDATION_FAILED');", SAME_LINK],
-    ['one answer for a group', "need(member, 'GROUP_NOT_FOUND');\n    return", "need(member, (await db.all('SELECT 1 FROM groups WHERE id = ?', body.group)).length ? 'NOT_ALLOWED' : 'GROUP_NOT_FOUND');\n    return", SAME_GROUP],
+    ['one answer for a group', "need(member, 'GROUP_NOT_FOUND');\n    need(!member.hidden", "need(member, (await db.all('SELECT 1 FROM groups WHERE id = ?', body.group)).length ? 'NOT_ALLOWED' : 'GROUP_NOT_FOUND');\n    need(!member.hidden", SAME_GROUP],
     ['the right to invite', "(member.role === 'OWNER' || member.may_invite), 'NOT_ALLOWED');", "true, 'NOT_ALLOWED');", 'only an owner, or a member who may'],
     ['the right to invite, when it is stored', " AND (role = 'OWNER' OR may_invite = 1) AND", ' AND', BETWEEN],
     ['the link, when it is used', 'WHERE i.token_hash = ? AND i.ends_at > ? AND g.state = \'ACTIVE\' AND NOT', 'WHERE i.token_hash = ? AND i.ends_at > ? + 1e12 AND g.state = \'ACTIVE\' AND NOT', WHOLE],
@@ -99,7 +99,7 @@ const GROUPS = [
     ['refused is refused', '/LEDGER_LIVE_DUPLICATE|GROUP_MEMBERSHIP_INVALID|GROUP_DAILY_LIMIT/', '/LEDGER_LIVE_DUPLICATE|GROUP_DAILY_LIMIT/', 'a count for a group that the person'],
   ]],
   ['counting', 'src/submissions/request.mjs', [['the group is part of the op', "units, source, groupId, claimedAt, null, null", 'units, source, null, claimedAt, null, null', 'the same op for another group']]],
-  ['counting', 'src/submissions/read.mjs', [['nothing of a group that they left', ' AND group_members.account_id = entry.account_id) AS', ') AS', 'a person’s own entries']]],
+  ['counting', 'src/submissions/read.mjs', [['nothing of a group that they left', ' AND group_members.account_id = entry.account_id\n', '\n', 'a person’s own entries']]],
   ['counting', HANDLER, [
     ['nothing left is not shown', ' HAVING sum(l.units) > 0', '', 'a correction takes it off'],
     ['only this group', 'WHERE l.group_id = ? AND l.attributed_month', 'WHERE ? IS NOT NULL AND l.attributed_month', ONCE],
@@ -109,7 +109,7 @@ const GROUPS = [
     ['who has left is last', '(place.get(a.member) ?? Infinity) - (place.get(b.member) ?? Infinity)', '(place.get(a.member) ?? -1) - (place.get(b.member) ?? -1)', LINES],
   ]],
   ['joining', 'src/routes.mjs', [['only from the app', 'change(`group-${name}`, handle)', 'handle', NOTHING]]],
-  ['joining', 'src/submissions/accept.mjs', [['the only owner is told why', "['ACCOUNT_DELETING', 'GROUP_NEEDS_OWNER', 'MEASURE_IN_FORCE'].includes(error?.message)", "error?.message === 'ACCOUNT_DELETING'", 'the only owner can’t leave']]],
+  ['joining', 'src/submissions/accept.mjs', [['the only owner is told why', "['ACCOUNT_DELETING', 'GROUP_NEEDS_OWNER', 'MEASURE_IN_FORCE', 'GROUP_HIDDEN'].includes(error?.message)", "error?.message === 'ACCOUNT_DELETING'", 'the only owner can’t leave']]],
 ];
 
 // Public groups (#151).
@@ -136,7 +136,7 @@ GROUPS.push(['switches', HANDLER, [
   ['told as closed', '...(!isOpen(g.visibility) && { closed: true })', '...{}', NOPRIVATE],
   ['no public group is joined', "need(open.public, 'GROUP_NOT_FOUND');\n", '', NOPUBLIC],
   ['no public group is listed', 'open.public ? await db.all(LISTED, id, id) : []', 'await db.all(LISTED, id, id)', NOPUBLIC],
-  ['nothing is counted into a closed one', 'return Boolean(found) && !isOpen(found.visibility);', 'return false;', NOCOUNT],
+  ['nothing is counted into a closed one', ' || !isOpen(found.visibility));', ');', NOCOUNT],
   ['no new right to invite', "need(!(asked && !kinds.private), 'NOT_ALLOWED');", '', 'while private groups are closed'],
   ['the words stay', "need(isOpen((await membership(group, id))?.visibility), 'NOT_ALLOWED');", '', CLOSEDWORDS],
 ]]);
@@ -149,7 +149,7 @@ GROUPS.push(['public', HANDLER, [
   ['blocked only if asked', '...(block ? [[', '...(true ? [[', BLOCKED],
   ['a block is stored', '...(block ? [[', '...(false ? [[', BLOCKED],
   ['the blocked see no such group', "need((await db.all(listed, group)).length && !(await blocked()), 'GROUP_NOT_FOUND');", "need((await db.all(listed, group)).length, 'GROUP_NOT_FOUND');", BLOCKED],
-  ['nor in the list', "g.state = 'ACTIVE' AND ${NOT_BLOCKED} ORDER BY", "g.state = 'ACTIVE' AND (1 OR ${NOT_BLOCKED}) ORDER BY", BLOCKED],
+  ['nor in the list', "AND NOT ${HIDDEN} AND ${NOT_BLOCKED} ORDER BY", "AND NOT ${HIDDEN} AND (1 OR ${NOT_BLOCKED}) ORDER BY", BLOCKED],
   ['nobody blocked is told', "need(false, 'NOT_FOUND'); // they had gone", '// they had gone', GONE],
   ['only in a public group', "need(!block || visibility === 'PUBLIC', 'NOT_ALLOWED');", '', BLOCKS],
 ]]);
@@ -175,7 +175,7 @@ GROUPS.push(['figures', HANDLER, [
 GROUPS.push(['public', 'src/submissions/handler.mjs', [['the daily limit is told', '|GROUP_DAILY_LIMIT/', '/', 'a count over the daily limit']]]);
 GROUPS.push(['public', HANDLER, [
   ['only public ones are listed', "WHERE g.visibility = 'PUBLIC' AND g.state", 'WHERE g.state', LISTED],
-  ['only public ones are joined', "const listed = \"SELECT name FROM groups WHERE id = ? AND visibility = 'PUBLIC' AND state = 'ACTIVE'\";", "const listed = \"SELECT name FROM groups WHERE id = ? AND state = 'ACTIVE'\";", HIDDEN],
+  ['only public ones are joined', "const listed = `SELECT name FROM groups g WHERE id = ? AND visibility = 'PUBLIC' AND", "const listed = `SELECT name FROM groups g WHERE id = ? AND", HIDDEN],
   ['the tick before joining from the list', "change('group-join-public', { group: isText, agreed: ticked }", "change('group-join-public', { group: isText, agreed: () => true }", JOINS],
   ['how many public groups there are', "ROOM_FOR_ONE_MORE} AND ${ROOM_FOR_A_PUBLIC_ONE}`", "ROOM_FOR_ONE_MORE} AND (1 OR ${ROOM_FOR_A_PUBLIC_ONE})`", MANY],
   ['how many are in a public group', 'WHERE group_id = groups.id) < ? AND', 'WHERE group_id = groups.id) < 1000 + ? AND', MANY],

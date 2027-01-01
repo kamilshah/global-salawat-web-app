@@ -30,6 +30,10 @@ const TELLS = 'the person, or the owners';
 const WHILE = 'what was done is kept';
 const GOES = 'it goes with the account';
 const JOURNAL = 'the journal holds an id';
+const SECRET = 'a hidden group tells nobody';
+const NOBODY = 'nobody joins, counts';
+const ITSELF = 'the database itself refuses a new member';
+const LEAVE = 'members can still leave';
 const RESTORE = 'a restore undoes nothing';
 
 // [file, what is protected, text (exactly one), replacement, start of the test that must fail]
@@ -76,7 +80,7 @@ const LIST = [
   ['src/deletion/steps.mjs', 'after a restore', '    await measures.again();\n', '', RESTORE],
   ['src/deletion/steps.mjs', 'the timer', '    await measures.tryToNoteAll();\n', '', JOURNAL],
   ['src/submissions/accept.mjs', 'said as what it is', ", 'MEASURE_IN_FORCE'", '', WORDS],
-  ['src/groups/handler.mjs', 'only owners are told of a group', "account_id = ? AND role = 'OWNER') ORDER", 'account_id = ?) ORDER', TELLS],
+  ['src/groups/handler.mjs', 'only owners are told of a group', " AND (role = 'OWNER' OR kind = 'GROUP_HIDDEN')", '', TELLS],
   [DONE, 'words can’t come back', "WHEN NEW.about IS NOT NULL AND EXISTS", 'WHEN 0 AND EXISTS', WORDS],
   [DONE, 'until it is lifted', "kind = 'GROUP_ABOUT' AND lifted_day IS NULL", "kind = 'GROUP_ABOUT'", WORDS],
   [DONE, 'a name can’t come back', "AND NEW.display_name <> 'Renamed person'", 'AND 0', NAME],
@@ -84,6 +88,20 @@ const LIST = [
   [DONE, 'never another reason', 'OR NEW.why IS NOT OLD.why', '', WHILE],
   [DONE, 'not lost while in force', "state = 'ACTIVE')) BEGIN\n  SELECT RAISE(ABORT, 'MEASURE_FIXED');", "state = 'ACTIVE')) BEGIN\n  SELECT 1;", WHILE],
   [DONE, 'it goes with the group', 'DELETE FROM measures WHERE group_id = NEW.id;', 'SELECT 1;', GOES],
+  ['src/groups/handler.mjs', 'its name and total', 'g.hidden ? {', 'false ? {', SECRET],
+  ['src/groups/handler.mjs', 'its page', "    need(!mine.hidden, 'GROUP_HIDDEN');\n", '', SECRET],
+  ['src/groups/handler.mjs', 'not among the public ones', 'AND NOT ${HIDDEN} AND ${NOT_BLOCKED}', 'AND ${NOT_BLOCKED}', SECRET],
+  ['src/groups/handler.mjs', 'everybody in it is told why', " OR kind = 'GROUP_HIDDEN'", '', SECRET],
+  ['src/submissions/read.mjs', 'its name among the entries', "    AND NOT EXISTS (SELECT 1 FROM measures WHERE group_id = groups.id AND kind = 'GROUP_HIDDEN' AND lifted_day IS NULL)", '', SECRET],
+  ['src/groups/handler.mjs', 'owners change nothing', "need(!member.hidden || LEFT_TO_MEMBERS.includes(event), 'GROUP_HIDDEN');", '', NOBODY],
+  ['src/groups/handler.mjs', 'joining a public one', "state = 'ACTIVE' AND NOT ${HIDDEN}`;", "state = 'ACTIVE'`;", NOBODY],
+  ['src/groups/handler.mjs', 'nobody is stuck in it', "['group-leave', 'group-delete']", "['group-delete']", LEAVE],
+  ['src/groups/handler.mjs', 'nor its owner', "['group-leave', 'group-delete']", "['group-leave']", LEAVE],
+  ['migrations/0020_hide_group.sql', 'links end', 'DELETE FROM group_invitations WHERE group_id = NEW.group_id;', 'SELECT 1;', 'shown again'],
+  ['migrations/0020_hide_group.sql', 'no new member', "BEFORE INSERT ON group_members\nWHEN", 'BEFORE INSERT ON group_members\nWHEN 0 AND', ITSELF],
+  ['migrations/0020_hide_group.sql', 'no new link', "BEFORE INSERT ON group_invitations\nWHEN", 'BEFORE INSERT ON group_invitations\nWHEN 0 AND', ITSELF],
+  ['migrations/0020_hide_group.sql', 'no new count', "WHEN NEW.kind = 'ADD' AND", 'WHEN 0 AND', ITSELF],
+  ['migrations/0020_hide_group.sql', 'a correction goes on', "WHEN NEW.kind = 'ADD' AND", 'WHEN', NOBODY],
   [DONE, 'it goes with the account', 'DELETE FROM measures WHERE account_id = NEW.id;', 'SELECT 1;', GOES],
 ];
 
@@ -95,7 +113,7 @@ function failingTests(t, target, edit) {
   writeFileSync(join(dir, target), edit(readFileSync(join(dir, target), 'utf8')));
   const { NODE_TEST_CONTEXT, ...env } = process.env;
   return new Promise((resolve) => {
-    execFile(process.execPath, ['--no-warnings', '--test', '--test-reporter=tap', 'tests/operator/operator.test.mjs', 'tests/operator/measures.test.mjs'], { cwd: dir, env, timeout: 60_000 }, (_error, stdout) => {
+    execFile(process.execPath, ['--no-warnings', '--test', '--test-reporter=tap', 'tests/operator/operator.test.mjs', 'tests/operator/measures.test.mjs', 'tests/operator/hide.test.mjs'], { cwd: dir, env, timeout: 60_000 }, (_error, stdout) => {
       resolve([...stdout.matchAll(/^\s*not ok \d+ - (.*)$/gm)].map((m) => m[1]));
     });
   });

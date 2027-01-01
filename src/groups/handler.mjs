@@ -14,11 +14,13 @@ const LINK_DAYS = [1, 7, 30]; // GR-3
 const KEY = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const NUMBERS = ['MAX_GROUPS', 'MAX_MEMBERS', 'MAX_LINKS', 'MAX_PUBLIC_GROUPS', 'MAX_REPORTS', 'MAX_BODY_BYTES', 'MAX_TEXT_BODY_BYTES'];
 
-const MEMBERSHIP = `SELECT g.id, g.name, g.about, g.visibility, m.role, m.may_invite FROM group_members m JOIN groups g ON g.id = m.group_id
+/** Hidden by an operator (#165 part 6). */
+const HIDDEN = "EXISTS (SELECT 1 FROM measures WHERE group_id = g.id AND kind = 'GROUP_HIDDEN' AND lifted_day IS NULL)";
+const MEMBERSHIP = `SELECT g.id, g.name, g.about, g.visibility, m.role, m.may_invite, ${HIDDEN} AS hidden FROM group_members m JOIN groups g ON g.id = m.group_id
   WHERE m.group_id = ? AND m.account_id = ? AND g.state = 'ACTIVE'`;
 const BY_LINK = `SELECT g.id, g.name, g.about, EXISTS (SELECT 1 FROM group_members WHERE group_id = g.id AND account_id = ?) AS member
   FROM group_invitations i JOIN groups g ON g.id = i.group_id WHERE i.token_hash = ? AND i.ends_at > ? AND g.state = 'ACTIVE'`;
-const MINE = `SELECT g.id, g.name, g.about, g.visibility, m.role, m.may_invite, c.total_units, f.published_units,
+const MINE = `SELECT g.id, g.name, g.about, g.visibility, m.role, m.may_invite, c.total_units, f.published_units, ${HIDDEN} AS hidden,
     NOT EXISTS (SELECT 1 FROM group_members o WHERE o.group_id = g.id AND o.role = 'OWNER' AND o.account_id <> m.account_id) AS alone
   FROM group_members m JOIN groups g ON g.id = m.group_id JOIN group_counters c ON c.group_id = g.id LEFT JOIN group_figures f ON f.group_id = g.id
   WHERE m.account_id = ? AND g.state = 'ACTIVE' ORDER BY g.id`;
@@ -33,15 +35,15 @@ const NOT_BLOCKED = 'NOT EXISTS (SELECT 1 FROM group_blocks WHERE group_id = g.i
 /** Every public group, with a row for each of its owners. */
 const LISTED = `SELECT g.id, g.name, g.about, f.published_units, a.display_name AS owner, EXISTS (SELECT 1 FROM group_members WHERE group_id = g.id AND account_id = ?) AS member
   FROM groups g JOIN group_members m ON m.group_id = g.id AND m.role = 'OWNER' JOIN accounts a ON a.id = m.account_id LEFT JOIN group_figures f ON f.group_id = g.id
-  WHERE g.visibility = 'PUBLIC' AND g.state = 'ACTIVE' AND ${NOT_BLOCKED} ORDER BY g.id, m.ref`;
+  WHERE g.visibility = 'PUBLIC' AND g.state = 'ACTIVE' AND NOT ${HIDDEN} AND ${NOT_BLOCKED} ORDER BY g.id, m.ref`;
 const ROOM_FOR_A_PUBLIC_ONE = "(? = 'PRIVATE' OR (SELECT count(*) FROM groups WHERE visibility = 'PUBLIC' AND state <> 'DELETING') < ?)";
 /** Asked for once more in each statement of an owner, as it can have been taken away since the look. */
 const BY_AN_OWNER = "EXISTS (SELECT 1 FROM group_members WHERE group_id = ? AND account_id = ? AND role = 'OWNER')";
 const ROOM_FOR_ONE_MORE = '(SELECT count(*) FROM group_members WHERE account_id = ?) < ?';
 
-/** What an operator has done to the person, or to a group that they own (#165 part 6). */
+/** What an operator has done to the person, or to a group that they own; that it is hidden is told to everybody in it (#165 part 6). */
 const NOTICES = `SELECT kind, group_id AS "group", day, why, lifted_day, lifted_why FROM measures
-  WHERE account_id = ? OR group_id IN (SELECT group_id FROM group_members WHERE account_id = ? AND role = 'OWNER') ORDER BY day DESC, id`;
+  WHERE account_id = ? OR group_id IN (SELECT group_id FROM group_members WHERE account_id = ? AND (role = 'OWNER' OR kind = 'GROUP_HIDDEN')) ORDER BY day DESC, id`;
 
 const need = (ok, code = 'VALIDATION_FAILED') => { if (!ok) throw new SubmissionError(code); };
 const utcDay = (ms) => new Date(ms).toISOString().slice(0, 10);
@@ -74,7 +76,7 @@ export function createGroups({ db, deletion, clock, log, principal, changer, con
   const open = { get private() { return kinds.private === true; }, get public() { return kinds.public === true; } };
   const isOpen = (visibility) => (visibility === 'PUBLIC' ? open.public : open.private);
   /** What a member is told of the group itself. */
-  const told = (g) => ({ group: g.id, name: g.name, ...kind(g), ...rights(g, g.visibility === 'PUBLIC' || !open.private), only_owner: g.role === 'OWNER' && Boolean(g.alone), ...(seesAll(g) ? { total_units: g.total_units } : shown(g)), ...(!isOpen(g.visibility) && { closed: true }) });
+  const told = (g) => (g.hidden ? { group: g.id, name: 'Hidden group', ...kind(g), ...rights(g, true), only_owner: g.role === 'OWNER' && Boolean(g.alone), closed: true, hidden: true } : { group: g.id, name: g.name, ...kind(g), ...rights(g, g.visibility === 'PUBLIC' || !open.private), only_owner: g.role === 'OWNER' && Boolean(g.alone), ...(seesAll(g) ? { total_units: g.total_units } : shown(g)), ...(!isOpen(g.visibility) && { closed: true }) });
   const { MAX_GROUPS, MAX_MEMBERS, MAX_LINKS, MAX_PUBLIC_GROUPS, MAX_REPORTS, WORDS_VERSION, MAX_BODY_BYTES, MAX_TEXT_BODY_BYTES } = check(settings);
   const removeEnded = (now) => ['DELETE FROM group_invitations WHERE ends_at <= ?', now];
   const membership = async (group, accountId) => (await db.all(MEMBERSHIP, group, accountId))[0];
@@ -96,10 +98,12 @@ export function createGroups({ db, deletion, clock, log, principal, changer, con
     const { id } = await signedIn(db, changer, request);
     return work(id, await readBody(request, fields, ...rest));
   });
+  const LEFT_TO_MEMBERS = ['group-leave', 'group-delete']; // in a hidden group, so that nobody is stuck in it
   /** For what a member asks about their group. Whoever is not in it can't tell whether there is such a group. */
   const inGroup = (event, fields, work, ...rest) => change(event, { group: isText, ...fields }, async (id, body) => {
     const member = await membership(body.group, id);
     need(member, 'GROUP_NOT_FOUND');
+    need(!member.hidden || LEFT_TO_MEMBERS.includes(event), 'GROUP_HIDDEN');
     return work(id, body, member);
   }, ...rest);
   const isAbout = (value) => cleanAbout(value).text !== undefined;
@@ -187,7 +191,7 @@ export function createGroups({ db, deletion, clock, log, principal, changer, con
 
   // Without a link: any public group, by its id. A private one is answered like none.
   const joinPublic = change('group-join-public', { group: isText, agreed: ticked }, async (id, { group }) => {
-    const listed = "SELECT name FROM groups WHERE id = ? AND visibility = 'PUBLIC' AND state = 'ACTIVE'";
+    const listed = `SELECT name FROM groups g WHERE id = ? AND visibility = 'PUBLIC' AND state = 'ACTIVE' AND NOT ${HIDDEN}`;
     need(open.public, 'GROUP_NOT_FOUND');
     await needConsent(id);
     const [found] = await db.all(listed, group);
@@ -327,6 +331,7 @@ export function createGroups({ db, deletion, clock, log, principal, changer, con
     // Whether they are in it is asked last, so that nobody is shown what came after they left.
     const [members, mine] = [await db.all(MEMBERS, group), (await db.all(MINE, id)).find((g) => g.id === group)];
     need(mine, 'GROUP_NOT_FOUND');
+    need(!mine.hidden, 'GROUP_HIDDEN');
     const order = new Intl.Collator('en', { sensitivity: 'base' });
     const sorted = members.sort((a, b) => order.compare(a.name, b.name));
     const place = new Map(sorted.map((m, i) => [m.ref, i]));
@@ -368,11 +373,10 @@ export function createGroups({ db, deletion, clock, log, principal, changer, con
     return { status: 200, outcome: 'READ', body: { groups, ...(!open.public && { closed: true }) } };
   });
 
-  /** Whether a group is of a kind that is closed, so that nothing new is counted into it. */
+  /** Whether a group is hidden or of a kind that is closed, so that nothing new is counted into it. */
   const isClosed = async (group) => {
-    if (open.private && open.public) return false;
-    const [found] = await db.all('SELECT visibility FROM groups WHERE id = ?', group);
-    return Boolean(found) && !isOpen(found.visibility);
+    const [found] = await db.all(`SELECT visibility, ${HIDDEN} AS hidden FROM groups g WHERE id = ?`, group);
+    return Boolean(found) && (Boolean(found.hidden) || !isOpen(found.visibility));
   };
 
   return {

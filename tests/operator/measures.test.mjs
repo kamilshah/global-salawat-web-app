@@ -163,12 +163,13 @@ test('a restore undoes nothing of it, and brings back nothing that was lifted', 
   const before = copy('before');
   await s.act('GROUP_ABOUT');
   await s.act('GROUP_NAME');
+  await s.act('GROUP_HIDDEN');
   await s.act('ACCOUNT_NAME');
   const during = copy('during');
   await s.lift((await inForce(s)).find((m) => m.kind === 'ACCOUNT_NAME').measure);
   await rename(s.two, 'Silver Kite');
   const after = copy('after');
-  const same = { group: 'Renamed group', about: null, inForce: ['GROUP_ABOUT', 'GROUP_NAME'] };
+  const same = { group: 'Renamed group', about: null, inForce: ['GROUP_ABOUT', 'GROUP_HIDDEN', 'GROUP_NAME'] };
   assert.deepEqual(await before(), { name: 'before', two: 'Renamed person', ...same });
   assert.deepEqual(await during(), { name: 'during', two: 'Renamed person', ...same });
   assert.deepEqual(await after(), { name: 'after', two: 'Silver Kite', ...same });

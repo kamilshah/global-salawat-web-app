@@ -3,7 +3,7 @@
 import { SubmissionError } from '../submissions/errors.mjs';
 
 /** What can be done, and whether it lasts until it is lifted. */
-export const KINDS = { GROUP_ABOUT: { lasts: true }, GROUP_NAME: { lasts: false }, ACCOUNT_NAME: { lasts: true } };
+export const KINDS = { GROUP_ABOUT: { lasts: true }, GROUP_NAME: { lasts: false }, GROUP_HIDDEN: { lasts: true }, ACCOUNT_NAME: { lasts: true } };
 export const isOfGroup = (kind) => kind.startsWith('GROUP_');
 const KEPT = 90 * 86_400_000; // after it has ended; a test value, as for reports (G-094)
 const LASTING = Object.keys(KINDS).filter((kind) => KINDS[kind].lasts).map((kind) => `'${kind}'`).join(', ');

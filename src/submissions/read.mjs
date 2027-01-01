@@ -11,7 +11,8 @@ const TOTALS = `SELECT NULL AS local_date, lifetime_units AS units FROM account_
   ORDER BY local_date`;
 const ENTRIES = `SELECT public_id, source, accepted_at, attributed_local_date, late_attribution,
   units + (SELECT coalesce(sum(units), 0) FROM ledger WHERE corrected_submission_id = entry.id) AS units, group_id,
-  (SELECT name FROM groups JOIN group_members ON group_id = groups.id WHERE groups.id = entry.group_id AND group_members.account_id = entry.account_id) AS group_name
+  (SELECT name FROM groups JOIN group_members ON group_id = groups.id WHERE groups.id = entry.group_id AND group_members.account_id = entry.account_id
+    AND NOT EXISTS (SELECT 1 FROM measures WHERE group_id = groups.id AND kind = 'GROUP_HIDDEN' AND lifted_day IS NULL)) AS group_name
   FROM ledger AS entry WHERE account_id = ? AND kind = 'ADD' AND attributed_local_date = ? ORDER BY accepted_at DESC, id DESC`;
 
 function need(ok) {
