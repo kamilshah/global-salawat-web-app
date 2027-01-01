@@ -15,6 +15,7 @@ const RULES = 'src/groups/about.mjs';
 const WHOLE = 'a person makes a group';
 const RIGHT = 'without the tick';
 const UNAGREED = 'without consent nothing new';
+const KEPT = 'the database keeps each agreement';
 const AGAIN = 'a create that is sent again';
 const ENDS = 'a link works until it ends';
 const SAME_LINK = 'an ended, wrong';
@@ -41,9 +42,21 @@ const GROUPS = [
     ['nobody is invited without it', "{ group, days }, member) => {\n    await needConsent(id);\n", "{ group, days }, member) => {\n", UNAGREED],
     ['nobody joins by a link without it', 'await needConsent(id);\n    const { id: group, name, member }', 'const { id: group, name, member }', UNAGREED],
     ['nobody joins a public group without it', 'await needConsent(id);\n    const [found]', 'const [found]', UNAGREED],
+    ['no words are written without it', "about, from }) => {\n    await needConsent(id);", 'about, from }) => {', 'without consent an owner'],
+    ['nobody is let invite without it', '    if (asked) await needConsent(id);\n', '', 'without consent an owner'],
+    ['safety and handing over go on without it', 'if (asked) await needConsent(id);', 'await needConsent(id);', 'without consent an owner'],
+  ]],
+  ['consent', 'migrations/0016_consents.sql', [
+    ['an agreement stays as it was', " OR NEW.agreed_at <> OLD.agreed_at", '', KEPT],
+    ['taken back stays taken back', 'OLD.withdrawn_at IS NOT NULL OR ', '', KEPT],
+    ['agreeing twice is one agreement', 'CREATE UNIQUE INDEX', 'CREATE INDEX', 'consent to older words'],
+    ['no count once it is taken back', "WHEN NEW.kind = 'ADD' AND EXISTS", "WHEN NEW.kind = 'NONE' AND EXISTS", KEPT],
+    ['corrections go on', "NEW.kind = 'ADD' AND EXISTS", 'EXISTS', KEPT],
+    ['no joining once it is taken back', 'BEFORE INSERT ON group_members\nWHEN EXISTS', 'BEFORE INSERT ON group_members\nWHEN NOT EXISTS', KEPT],
   ]],
   ['consent', 'src/signin/handler.mjs', [
-    ['to the words that are asked now', 'WHERE account_id = ? AND words_version = ?\', accountId, CONSENT_VERSION', 'WHERE account_id = ?\', accountId', 'consent to older words'],
+    ['to the words that are asked now', 'WHERE account_id = ? AND words_version = ? AND withdrawn_at IS NULL\', accountId, CONSENT_VERSION', 'WHERE account_id = ? AND withdrawn_at IS NULL\', accountId', 'consent to older words'],
+    ['not one that was taken back', ' AND withdrawn_at IS NULL', '', KEPT],
     ['agreeing takes a true yes', 'need(said.agreed === true && Object.keys(said).length === 1);', '', 'a count that was stored before'],
   ]],
   ['joining', HANDLER, [
