@@ -420,12 +420,17 @@ GROUPS.push(
 if (findBrowser()) GROUPS.push(
   ['khatam', 'src/app/Khatam.jsx', [
     ['only an ayah that the surah has', "if (!isPlace(next)) { setTold({ wrong: 'ayah' }); return; }", '', 'an ayah that the surah does not have'],
-    ['only a place is shown', '(isPlace(items[0]) ? items[0] : null)', '(items[0] ?? null)', 'what the device holds that is no place'],
-    ['each account its own', 'store.update(account, (items) => (isPlace', "store.update('somebody-else', (items) => (isPlace", 'another account on the device'],
+    ['only a place is shown', 'isPlace(held?.place) ? held.place : null', 'held?.place ?? null', 'what the device holds that is no place'],
+    ['each account its own', 'store.update(account, (items)', "store.update('somebody-else', (items)", 'another account on the device'],
+    ['another tab is not written over', '(how) => keep(account, how)', '(how) => keep(account, () => how(khatam))', 'two tabs add to each other'],
+    ['a place marks nothing off', '({ ...now, place })', '({ place, done: [...now.done, ...partsUpTo(place)] })', 'saving a place marks nothing off'],
+    ['a part is not the whole', "count ? 'part' : ''", "count ? 'done' : ''", 'a surah over more than one juz'],
+    ['the chart shows which', "className={state === 'done' ? 'done' : undefined}", "className={i < count(juzs) ? 'done' : undefined}", 'a juz is marked off with the surahs in it'],
+    ['not marked is said', '{failed && <Problem>Not marked.', '{false && <Problem>Not marked.', 'a device that can’t save'],
     ['not saved is said', "{ saved: true } : { failed: true }", '{ saved: true } : { saved: true }', 'a device that can’t save'],
-    ['a failed read is not an empty one', "() => setPlace('failed')", '() => setPlace(null)', 'a device that can’t save'],
-    ['starting again asks first', 'setFailed(false); setAsking(true);', 'clear();', 'the last ayah completes it'],
-    ['nothing is sent', 'const keep = (next) =>', "const keep = (next) => fetch('/v1/khatam', { method: 'POST' }).catch(() => {}) &&", 'nothing is sent'],
+    ['a failed read is not an empty one', "() => setKhatam('failed')", '() => setKhatam(EMPTY)', 'a device that can’t save'],
+    ['starting again asks first', "setProblem(''); setAsking(true);", 'clear();', 'it is complete when all'],
+    ['nothing is sent', '(how) => keep(account, how)', "(how) => fetch('/v1/khatam', { method: 'POST' }).catch(() => {}) && keep(account, how)", 'nothing is sent'],
   ]],
   ['khatam', 'src/app/device.mjs', [['deleting the account clears it', ', khatamStore()]', ']', 'deleting the account here']]],
 );

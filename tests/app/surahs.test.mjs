@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { JUZ_STARTS, SURAHS, isEnd, isPlace, juzOf } from '../../src/app/surahs.mjs';
+import { JUZ_STARTS, PARTS, SURAHS, isPlace, juzOf, partsUpTo } from '../../src/app/surahs.mjs';
 
 const file = readFileSync(new URL('../../src/app/tanzil/quran-data.xml', import.meta.url), 'utf8');
 /** Each <tag ...> of the file, as its attributes. */
@@ -33,7 +33,19 @@ test('a juz starts at its first ayah, and the ayah before is in the one before',
   });
 });
 
-test('only the last ayah of the last surah is the end', () => {
-  const ends = SURAHS.flatMap(([, ayahs], i) => Array.from({ length: ayahs }, (_, n) => ({ surah: i + 1, ayah: n + 1 }))).filter(isEnd);
-  assert.deepEqual(ends, [{ surah: SURAHS.length, ayah: SURAHS.at(-1)[1] }]);
+/** Every ayah, in order. */
+const AYAHS = SURAHS.flatMap(([, ayahs], i) => Array.from({ length: ayahs }, (_, n) => ({ surah: i + 1, ayah: n + 1 })));
+
+test('the parts are every ayah once: each part is in one surah and one juz, and has a name of its own', () => {
+  const covered = PARTS.flatMap(({ surah, from, to, juz }) => Array.from({ length: to - from + 1 }, (_, n) => ({ surah, ayah: from + n, juz })));
+  assert.deepEqual(covered, AYAHS.map((place) => ({ ...place, juz: juzOf(place) })));
+  assert.equal(new Set(PARTS.map((p) => p.id)).size, PARTS.length);
+});
+
+test('up to a place are only the parts that end at it or before it', () => {
+  for (const place of AYAHS) {
+    const isBefore = ({ surah, to }) => surah < place.surah || (surah === place.surah && to <= place.ayah);
+    assert.deepEqual(partsUpTo(place), PARTS.filter(isBefore).map((p) => p.id));
+  }
+  assert.deepEqual([partsUpTo(AYAHS[5]).length, partsUpTo(AYAHS[6]).length, partsUpTo(AYAHS.at(-1)).length], [0, 1, PARTS.length]);
 });

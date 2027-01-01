@@ -33,4 +33,15 @@ export const JUZ_STARTS = [
 export const isPlace = (place) => Number.isSafeInteger(place?.ayah) && place.ayah >= 1 && place.ayah <= (SURAHS[place.surah - 1]?.[1] ?? 0);
 /** The juz that a place is in, from 1. */
 export const juzOf = ({ surah, ayah }) => JUZ_STARTS.filter(([s, a]) => s < surah || (s === surah && a <= ayah)).length;
-export const isEnd = ({ surah, ayah }) => surah === SURAHS.length && ayah === SURAHS.at(-1)[1];
+
+/**
+ * The Quran cut where a surah or a juz starts, in order: each part is in one surah and one juz, so marking either off marks the same
+ * parts. id is what the device keeps.
+ */
+export const PARTS = SURAHS.flatMap(([, ayahs], i) => {
+  const surah = i + 1;
+  const starts = [1, ...JUZ_STARTS.filter(([s, a]) => s === surah && a > 1).map(([, a]) => a)];
+  return starts.map((from, n) => ({ id: `${surah}:${from}`, surah, juz: juzOf({ surah, ayah: from }), from, to: (starts[n + 1] ?? ayahs + 1) - 1 }));
+});
+/** The ids of the parts that are read in full by somebody who has read everything up to this place. */
+export const partsUpTo = ({ surah, ayah }) => PARTS.filter((p) => p.surah < surah || (p.surah === surah && p.to <= ayah)).map((p) => p.id);
