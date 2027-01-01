@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import { ABOUT_WRONG, cleanAbout } from '../groups/about.mjs';
 import { changeGroup } from './api.mjs';
 import { Button, Problem } from './controls.jsx';
-import { useAsk } from './Groups.jsx';
+import { AGREE_ABOVE, useAsk } from './Groups.jsx';
 import { MADE_UP } from './Name.jsx';
 
 /** Its lines as typed, in the writing direction of the words themselves. */
@@ -29,7 +29,7 @@ export function AboutField({ value, onChange, wrong, open }) {
 export function EditAbout({ person, id, about, open, refresh, onRefused }) {
   const [typed, setTyped] = useState(null); // null: not touched, so it follows what the group says
   const [from, setFrom] = useState(''); // the words that the typing started from
-  const [told, run, setTold] = useAsk();
+  const [told, run, setTold] = useAsk(person.consented);
   const unheard = useRef(new Set()); // words sent without an answer, which may be stored all the same
   const value = typed ?? about;
   const change = (words) => {
@@ -60,6 +60,7 @@ export function EditAbout({ person, id, about, open, refresh, onRefused }) {
         setFrom(now.about);
         return { problem: 'Another owner has changed these words. Theirs are shown above, and yours are still in the box. Save again to replace theirs.' };
       }
+      if (answer?.code === 'CONSENT_MISSING') return { problem: AGREE_ABOVE };
       if (answer?.code !== 'NOT_ALLOWED') return { problem: 'The app couldn’t be reached. Please try again.' };
       onRefused();
       return {};

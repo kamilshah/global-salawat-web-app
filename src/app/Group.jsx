@@ -3,7 +3,7 @@ import { About, EditAbout } from './About.jsx';
 import { changeGroup, readGroup } from './api.mjs';
 import { Ask, Button, Problem, focusHeading, number, takeAway } from './controls.jsx';
 import { dateIn, dayName, monthName, timeIn } from './days.mjs';
-import { Daily, Draft, Name, useAsk } from './Groups.jsx';
+import { AGREE_ABOVE, Daily, Draft, Name, useAsk } from './Groups.jsx';
 import { Owners, Published } from './PublicGroups.jsx';
 import { useFresh } from './useGroups.mjs';
 
@@ -100,7 +100,7 @@ export function Group({ person, totals, id }) {
 /** Inviting, for all who may, and what only owners can do. */
 export function ManageGroup({ person, totals, id }) {
   const { group, other, stale, refresh } = useGroup(person, id, totals, true);
-  const [told, run, setTold] = useAsk();
+  const [told, run, setTold] = useAsk(person.consented);
   const [asking, setAsking] = useState(null); // { about: 'member' | 'remove' | 'links', member }
   const [link, setLink] = useState(null); // only here, so that it is gone with the screen
 
@@ -113,6 +113,7 @@ export function ManageGroup({ person, totals, id }) {
       if (answer?.done && ['remove', 'withdraw'].includes(what)) setLink(null);
       const now = await refresh();
       if (answer?.done) return { note: typeof words === 'function' ? words(now) : words };
+      if (answer?.code === 'CONSENT_MISSING') return { problem: AGREE_ABOVE };
       if (answer?.code === 'NOT_ALLOWED') return { problem: NOT_OWNER };
       if (answer?.code === 'NOT_FOUND') return { problem: <><Name>{asking.member.name}</Name> has left the group.</> };
       return answer ? {} : { problem: AGAIN };
@@ -188,12 +189,13 @@ const DAYS = { 1: '1 day', 7: '7 days', 30: '30 days' };
 function Invite({ person, id, link, onLink, refresh, onWithdraw }) {
   const [days, setDays] = useState('7');
   const [copied, setCopied] = useState('');
-  const [told, run] = useAsk();
+  const [told, run] = useAsk(person.consented);
   const make = () => run(async () => {
     setCopied('');
     const answer = await changeGroup(person.account, 'invite', { group: id, days: Number(days) }).catch(() => null);
     if (answer?.done && answer.token) { onLink({ url: `${location.origin}/#join.${answer.token}`, until: Date.parse(answer.ends_at) }); return {}; }
     if (answer?.code === 'GROUP_LIMIT') return { problem: 'There are too many working links. Wait until one ends, or an owner can withdraw all of them.' };
+    if (answer?.code === 'CONSENT_MISSING') return { problem: AGREE_ABOVE };
     if (!answer) return { problem: AGAIN };
     await refresh();
     return {};

@@ -14,6 +14,8 @@ const RULES = 'src/groups/about.mjs';
 
 const WHOLE = 'a person makes a group';
 const RIGHT = 'without the tick';
+const UNAGREED = 'without consent nothing new';
+const KEPT = 'the database keeps each agreement';
 const AGAIN = 'a create that is sent again';
 const ENDS = 'a link works until it ends';
 const SAME_LINK = 'an ended, wrong';
@@ -34,6 +36,31 @@ const NOTHING = 'who has no name';
 
 // [test file, code to change, [[protection, text, replacement, start of the test that must fail], ...]]
 const GROUPS = [
+  ['consent', 'src/submissions/handler.mjs', [
+    ['nothing is counted without it', "    if (!agreed) throw new SubmissionError('CONSENT_MISSING');\n", '', UNAGREED],
+  ]],
+  ['consent', 'src/groups/handler.mjs', [
+    ['no group is made without it', 'await needConsent(id);\n    await needName(id);', 'await needName(id);', UNAGREED],
+    ['nobody is invited without it', "{ group, days }, member) => {\n    await needConsent(id);\n", "{ group, days }, member) => {\n", UNAGREED],
+    ['nobody joins by a link without it', 'await needConsent(id);\n    const { id: group, name, member }', 'const { id: group, name, member }', UNAGREED],
+    ['nobody joins a public group without it', 'await needConsent(id);\n    const [found]', 'const [found]', UNAGREED],
+    ['no words are written without it', "about, from }) => {\n    await needConsent(id);", 'about, from }) => {', 'without consent an owner'],
+    ['nobody is let invite without it', '    if (asked) await needConsent(id);\n', '', 'without consent an owner'],
+    ['safety and handing over go on without it', 'if (asked) await needConsent(id);', 'await needConsent(id);', 'without consent an owner'],
+  ]],
+  ['consent', 'migrations/0016_consents.sql', [
+    ['an agreement stays as it was', " OR NEW.agreed_at <> OLD.agreed_at", '', KEPT],
+    ['taken back stays taken back', 'OLD.withdrawn_at IS NOT NULL OR ', '', KEPT],
+    ['agreeing twice is one agreement', 'CREATE UNIQUE INDEX', 'CREATE INDEX', 'consent to older words'],
+    ['no count once it is taken back', "WHEN NEW.kind = 'ADD' AND EXISTS", "WHEN NEW.kind = 'NONE' AND EXISTS", KEPT],
+    ['corrections go on', "NEW.kind = 'ADD' AND EXISTS", 'EXISTS', KEPT],
+    ['no joining once it is taken back', 'BEFORE INSERT ON group_members\nWHEN EXISTS', 'BEFORE INSERT ON group_members\nWHEN NOT EXISTS', KEPT],
+  ]],
+  ['consent', 'src/signin/handler.mjs', [
+    ['to the words that are asked now', 'WHERE account_id = ? AND words_version = ? AND withdrawn_at IS NULL\', accountId, CONSENT_VERSION', 'WHERE account_id = ? AND withdrawn_at IS NULL\', accountId', 'consent to older words'],
+    ['not one that was taken back', ' AND withdrawn_at IS NULL', '', KEPT],
+    ['agreeing takes a true yes', 'need(said.agreed === true && Object.keys(said).length === 1);', '', 'a count that was stored before'],
+  ]],
   ['joining', HANDLER, [
     ['the tick', 'const ticked = (value) => value === true;', 'const ticked = () => true;', RIGHT],
     ['nothing else in the body', 'Object.keys(body).every((name) => Object.hasOwn(all, name)) && ', '', RIGHT],
@@ -104,7 +131,7 @@ const GROUPS = [
     ['nothing from before coming back', ' AND coalesce(o.accepted_at, l.accepted_at) >= unixepoch(m.joined_day) * 1000', '', BACK],
     ['nor its correction', 'coalesce(o.accepted_at, l.accepted_at)', 'l.accepted_at', BACK],
   ]],
-  ['counting', 'migrations/0016_ledger_group_accepted.sql', [['only the rows of the day are read', 'CREATE INDEX ledger_group_accepted ON ledger (group_id, accepted_at) WHERE group_id IS NOT NULL;', '', 'the total reads only']]],
+  ['counting', 'migrations/0017_ledger_group_accepted.sql', [['only the rows of the day are read', 'CREATE INDEX ledger_group_accepted ON ledger (group_id, accepted_at) WHERE group_id IS NOT NULL;', '', 'the total reads only']]],
   ['joining', 'src/routes.mjs', [['only from the app', 'change(`group-${name}`, handle)', 'handle', NOTHING]]],
   ['joining', 'src/submissions/accept.mjs', [['the only owner is told why', "['ACCOUNT_DELETING', 'GROUP_NEEDS_OWNER'].includes(error?.message)", "error?.message === 'ACCOUNT_DELETING'", 'the only owner can’t leave']]],
 ];
@@ -126,7 +153,7 @@ const CLOSEDWORDS = 'the words of a closed group';
 GROUPS.push(['switches', HANDLER, [
   ['only exactly true opens private groups', 'kinds.private === true', 'Boolean(kinds.private)', EXACT],
   ['only exactly true opens public groups', 'kinds.public === true', 'Boolean(kinds.public)', EXACT],
-  ['a closed kind is not made', "need(isOpen(visibility), 'NOT_ALLOWED');\n    await needName", 'await needName', NONE],
+  ['a closed kind is not made', "need(isOpen(visibility), 'NOT_ALLOWED');\n    await needConsent", 'await needConsent', NONE],
   ['no new link', "need(open.private && member.visibility", 'need(member.visibility', NOPRIVATE],
   ['no looking or joining by a link', "need(open.private, 'NOT_ALLOWED');\n", '', NOPRIVATE],
   ['no right to invite is told', "g.visibility === 'PUBLIC' || !open.private", "g.visibility === 'PUBLIC'", NOPRIVATE],

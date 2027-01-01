@@ -46,7 +46,7 @@ function start({ code = CODE, open = true, files = { '/': '<p>the app' }, stores
     async function signIn(n = 1) {
       const { to } = await ask((await people())[`Made-up person ${n}`], { html: true });
       const name = to.split('/#confirm.')[1];
-      if (name) assert.equal((await ask('/v1/sign-up', { method: 'POST', body: JSON.stringify({ for: name, adult: true, zone: 'Europe/London', name: 'Blue Lantern' }) })).status, 201);
+      if (name) assert.equal((await ask('/v1/sign-up', { method: 'POST', body: JSON.stringify({ for: name, adult: true, consent: true, zone: 'Europe/London', name: 'Blue Lantern' }) })).status, 201);
       account = (await ask('/v1/session')).body.account;
       return account;
     }

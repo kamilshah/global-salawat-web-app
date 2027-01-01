@@ -37,6 +37,7 @@ test('three people, one group, from the first link to its end', { skip: binary ?
     await p.click('link', PEOPLE[i].name);
     await p.write('Display name', name);
     await p.click('checkbox', /18 or over/);
+    await p.click('checkbox', /I agree/);
     await p.click('button', 'Continue');
     people.push(p);
     return p;

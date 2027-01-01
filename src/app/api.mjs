@@ -13,9 +13,13 @@ const naming = (account) => ({ 'x-account': account });
 let tellLocked = () => {};
 /** listen(locked): told with each answer whether the whole site, a test site behind a code, has locked this browser out. */
 export const onLocked = (listen) => { tellLocked = listen; };
+let tellUnagreed = () => {};
+/** listen(): told when the server refuses something because this person has not agreed to the words asked now (#165). */
+export const onUnagreed = (listen) => { tellUnagreed = listen; };
 async function ask(path, options) {
   const response = await fetch(path, options);
   tellLocked(isLocked(response.status, response.status === 401 && await response.clone().json().catch(() => null)));
+  if (response.status === 403 && (await response.clone().json().catch(() => null))?.code === 'CONSENT_MISSING') tellUnagreed();
   return response;
 }
 const get = (path, headers = {}) => ask(path, { cache: 'no-store', headers, signal: AbortSignal.timeout(PATIENCE) });
@@ -51,7 +55,11 @@ async function sent(response) {
   return code ?? 'DONE';
 }
 /** started: which started sign-up the screen is about, from its address. Makes the account: 'DONE', 'VALIDATION_FAILED' (the zone) or 'SIGN_UP_ENDED'. */
-export const signUp = (started, zone, name) => post('/v1/sign-up', { for: started, adult: true, zone, name }).then(sent);
+export const signUp = (started, zone, name) => post('/v1/sign-up', { for: started, adult: true, consent: true, zone, name }).then(sent);
+/** For who has not agreed to the words asked now. Throws unless the server surely has it. */
+export async function agreeConsent(account) {
+  if ((await post('/v1/consent', { agreed: true }, naming(account))).status !== 200) throw new Error('not saved');
+}
 export const stopSignUp = (name) => post('/v1/sign-up/under-18', { for: name }).then(sent);
 /** 'DONE', or 'UNAUTHENTICATED' if this account is not signed in here any more. */
 export const signOut = (account, everywhere) => post(everywhere ? '/v1/sign-out/everywhere' : '/v1/sign-out', {}, naming(account)).then(sent);
@@ -112,7 +120,8 @@ export async function changeGroup(account, what, body) {
   const response = await post(`/v1/groups/${what}`, body, naming(account));
   const answer = await response.json();
   if (response.ok && answer && typeof answer === 'object') return { ...answer, done: true };
-  if (typeof answer?.code !== 'string' || answer.retryable !== false) throw new Error('not an answer');
+  // Without consent the server stores nothing and will not until the person agrees, so that is an answer too.
+  if (typeof answer?.code !== 'string' || (answer.retryable !== false && answer.code !== 'CONSENT_MISSING')) throw new Error('not an answer');
   return { code: answer.code };
 }
 

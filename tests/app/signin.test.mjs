@@ -31,6 +31,7 @@ test('Signing in', { skip: binary ? false : 'no Chrome or Chromium on this machi
       },
       async agree() {
         await p.click('checkbox', /18 or over/);
+        await p.click('checkbox', /I agree/);
         await p.click('button', 'Continue');
         await p.find('heading', 'Home');
       },
@@ -54,6 +55,11 @@ test('Signing in', { skip: binary ? false : 'no Chrome or Chromium on this machi
       await p.click('button', 'Continue');
       await p.shows('Tick the box');
       assert.deepEqual(s.count(), [0, 0, 0, 0, 1]);
+      await p.click('checkbox', /I agree/);
+      await p.click('button', 'Continue');
+      await p.shows('Tick the box if you are 18 or over');
+      assert.deepEqual(s.count(), [0, 0, 0, 0, 1], 'consent alone is not enough');
+      await p.click('checkbox', /I agree/);
       await p.agree();
       assert.deepEqual([await p.focus(), await p.hash()], ['Home', '#home']);
       assert.deepEqual(s.count(), [1, 1, 1, 1, 0]);
@@ -135,6 +141,7 @@ test('Signing in', { skip: binary ? false : 'no Chrome or Chromium on this machi
       await p.find('heading', 'Before you start');
       s.clock.now += 16 * MINUTE;
       await p.click('checkbox', /18 or over/);
+      await p.click('checkbox', /I agree/);
       await p.click('button', 'Continue');
       await p.shows('That took too long');
       assert.equal(s.count()[0], 0);
@@ -148,6 +155,7 @@ test('Signing in', { skip: binary ? false : 'no Chrome or Chromium on this machi
       await q.choose(TWO);
       await q.find('heading', 'Before you start');
       await p.click('checkbox', /18 or over/);
+      await p.click('checkbox', /I agree/);
       await p.click('button', 'Continue');
       await p.shows('Please sign in again');
       assert.equal(s.count()[0], 0);
@@ -165,6 +173,7 @@ test('Signing in', { skip: binary ? false : 'no Chrome or Chromium on this machi
       await q.choose(TWO);
       await q.find('heading', 'Home');
       await p.click('checkbox', /18 or over/);
+      await p.click('checkbox', /I agree/);
       await p.click('button', 'Continue');
       await p.shows('Somebody else has signed in on this browser');
       await p.find('heading', 'Sign in');
@@ -198,6 +207,7 @@ test('Signing in', { skip: binary ? false : 'no Chrome or Chromium on this machi
       await p.choose(ONE);
       await p.find('heading', 'Before you start');
       await p.click('checkbox', /18 or over/);
+      await p.click('checkbox', /I agree/);
       await p.offline(true);
       await p.click('button', 'Continue');
       await p.shows('can’t be reached');
@@ -214,6 +224,7 @@ test('Signing in', { skip: binary ? false : 'no Chrome or Chromium on this machi
       await p.find('heading', 'Before you start');
       assert.equal(await p.evaluate('document.querySelector("select").value'), 'Asia/Karachi');
       await p.click('checkbox', /18 or over/);
+      await p.click('checkbox', /I agree/);
       await p.evaluate(`{ const real = fetch; window.fetch = async () => { window.fetch = real; return Response.json({ code: 'VALIDATION_FAILED' }, { status: 400 }); }; }`);
       await p.click('button', 'Continue');
       await p.shows('Choose another time zone. If that doesn’t help, choose another name.');
@@ -231,6 +242,7 @@ test('Signing in', { skip: binary ? false : 'no Chrome or Chromium on this machi
       await p.reload();
       await until(() => p.evaluate("document.querySelector('select')?.value === ''"), 'no zone chosen');
       await p.click('checkbox', /18 or over/);
+      await p.click('checkbox', /I agree/);
       await p.click('button', 'Continue');
       await p.shows('Choose your time zone');
       assert.equal(s.count()[0], 0);
