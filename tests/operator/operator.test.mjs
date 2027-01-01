@@ -103,7 +103,8 @@ test('a report is told with what it said and what there is now, and with no coun
   assert.equal(typeof report, 'string');
   const text = JSON.stringify(await s.read());
   const subs = s.rows().sign_in_identities.map((r) => r.sub);
-  for (const secret of ['4321', ...s.everybody.flatMap((p) => [p.id, p.account]), ...subs.map((sub) => JSON.stringify(sub))]) assert.ok(!text.includes(secret), secret);
+  assert.doesNotMatch(text, /(?<![0-9a-f])4321(?![0-9a-f])/, 'the count; an id, which is made at random, can hold these digits');
+  for (const secret of [...s.everybody.flatMap((p) => [p.id, p.account]), ...subs.map((sub) => JSON.stringify(sub))]) assert.ok(!text.includes(secret), secret);
 });
 
 test('what was deleted is not told, and a report about it still is', async (t) => {
