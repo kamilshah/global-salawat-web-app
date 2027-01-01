@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const COPIED = ['package.json', 'src', 'migrations', 'tests/db/lib', 'tests/submissions/lib', 'tests/signin/lib', 'tests/groups/lib', 'tests/operator/operator.test.mjs'];
 const HANDLER = 'src/operator/handler.mjs';
-const TABLES = 'migrations/0018_operator.sql';
+const TABLES = 'migrations/0019_operator.sql';
 const LISTED = 'only a listed account';
 const SETTING = 'without a setting';
 const VISIT = 'a visit ends';
