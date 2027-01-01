@@ -8,8 +8,8 @@ CREATE TABLE additions (
   period INTEGER NOT NULL CHECK (period >= 1),  -- the running one of period_cohort: whether the shared total has changed since
   undone INTEGER NOT NULL DEFAULT 0 CHECK (undone IN (0, 1)),
   expires_at INTEGER NOT NULL  -- rounded up to the hour
-) STRICT;
-CREATE INDEX additions_end ON additions (expires_at);
+) STRICT, WITHOUT ROWID;  -- a row number would keep the order in which they came
+CREATE INDEX additions_end ON additions (expires_at, units);  -- with the units, for the ceiling
 
 -- How many separate additions since the shared total last changed, without those taken back. Not people: nobody can tell how many they were.
 CREATE TABLE addition_cohort (

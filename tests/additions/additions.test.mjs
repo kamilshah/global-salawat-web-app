@@ -131,6 +131,23 @@ test('another request saves the same code in between: with the same units it is 
   }
 });
 
+test('another request saves the same code in between and the ceiling is full: the answer is what was saved, and not what was asked', async () => {
+  for (const [units, undo, expected] of [[7, false, [409, 'OP_CONFLICT']], [20, false, [201, { units: 20, undone: false }]], [20, true, [201, { units: 20, undone: true }]]]) {
+    let between = false;
+    const s = service({ wrap: (db) => ({ ...db, batch: async (all) => { if (between) { between = false; await s.add(1, 20); if (undo) await s.undo(1); } return db.batch(all); } }) });
+    for (const n of [2, 3]) await s.add(n, 50);
+    between = true;
+    is(await s.add(1, units), expected);
+    assert.equal(s.totals()[0], 120);
+    right(s);
+  }
+});
+
+test('the code was there and is gone again: to be tried again, and not told that the day is full', async () => {
+  const s = service({ wrap: (db) => ({ ...db, batch: async () => { throw new Error('ADDITION_KNOWN'); } }) });
+  is(await s.add(1, 7), [503, 'STORAGE_TRANSIENT']);
+});
+
 test('all additions of 24 hours together stay within the ceiling, also those taken back, and what is over it is not counted', async () => {
   const s = service();
   await s.add(1, 50);
@@ -204,5 +221,8 @@ test('it doesn’t start without each value, or if a code could end before a ret
   for (const name of Object.keys(VALUES)) for (const value of [undefined, '[TBD]', 0, 1.5, '5']) assert.throws(() => service({ settings: { [name]: value } }), new RegExp(name));
   assert.throws(() => service({ settings: { OTHER: 1 } }), /unknown setting: OTHER/);
   assert.throws(() => service({ settings: { CODE_KEPT: 24 * HOUR, RETRY_FOR: 23 * HOUR + MINUTE } }), /CODE_KEPT/);
+  // The age of a try is in whole minutes, and a request takes a while.
+  assert.throws(() => service({ settings: { CODE_SLACK: 5 * MINUTE - 1 } }), /CODE_SLACK/);
+  service({ settings: { CODE_SLACK: 5 * MINUTE } });
   assert.throws(() => service({ settings: { CODE_KEPT: 24 * HOUR - 1 } }), /CODE_KEPT/); // or the ceiling would miss some of its 24 hours
 });
