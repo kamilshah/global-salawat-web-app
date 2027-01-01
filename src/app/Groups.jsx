@@ -14,6 +14,8 @@ const TOO_MANY = 'You are in as many groups as you can be. Leave one first.';
 /** The server refused it until the person agrees: the question to agree is then shown above (#165). */
 export const AGREE_ABOVE = 'Agree above first, then try again.';
 export const Draft = () => <span className="tag">Draft wording</span>;
+/** After saying who sees the total of each member for the month: the same on every screen, so that none says more or less (#184). */
+export const Daily = () => <>Those totals are updated once a day. Somebody who leaves or is removed isn’t listed any more, but the group’s total keeps what they counted, so others may be able to work it out.</>;
 /** What people wrote themselves, in its own writing direction, so that it can't disturb the words around it. */
 export const Name = ({ children }) => <bdi>{children}</bdi>;
 
@@ -145,8 +147,8 @@ export function CreateGroup({ person, totals }) {
         </>}
         <AboutField value={about} onChange={setAbout} wrong={wrong.about} open={open} />
         {open ? (
-          <p className="note"><strong>Who sees what</strong><br />Anyone signed in sees the name, what it is for and your display name, as soon as you make it. Nobody checks them first. Anybody you make an owner has their name shown in the same way. Owners see each member’s display name and what they contribute to this group (number and date). Other members see only the owners’ names and their own contributions. Its total, rounded down to 100, is shown to everybody signed in once 5 people have counted. One of them may have counted most of the first total, and your name is beside it. <Draft /></p>
-        ) : <p className="note"><strong>What members see</strong><br />Members see each other’s display names and what each contributes to this group (number and date). They don’t see lifetime totals or other groups. <Draft /></p>}
+          <p className="note"><strong>Who sees what</strong><br />Anyone signed in sees the name, what it is for and your display name, as soon as you make it. Nobody checks them first. Anybody you make an owner has their name shown in the same way. Owners see each member’s display name and one total each for the month, without the days. <Daily /> Other members see only the owners’ names and their own contributions. Its total, rounded down to 100, is shown to everybody signed in once 5 people have counted. One of them may have counted most of the first total, and your name is beside it. <Draft /></p>
+        ) : <p className="note"><strong>What members see</strong><br />Members see each other’s display names and one total each for what they contributed to this group in the month, without the days. <Daily /> They don’t see lifetime totals or other groups. <Draft /></p>}
         <Agree agreed={agreed} onChange={setAgreed} wrong={wrong.agreed}>{open ? 'I understand who sees what.' : 'I understand what members see.'}</Agree>
         {told.problem && <p className="error" role="alert">{told.problem}</p>}
         <div className="row"><Button type="submit" className="primary wide" once>Create group</Button></div>
@@ -202,7 +204,7 @@ function Invitation({ token, account, consented, onFail }) {
     <form noValidate onSubmit={(event) => { event.preventDefault(); go(); }}>
       <p>You’ve been invited to <strong><Name>{found.name}</Name></strong>.</p>
       <About words={found.about} />
-      <p className="note"><strong>What members see</strong><br />Your display name and what you contribute to this group (number and date). Not your lifetime total or other groups. Nothing about you is public. <Draft /></p>
+      <p className="note"><strong>What members see</strong><br />Your display name and one total for what you contributed to this group in the month, without the days. <Daily /> Not your lifetime total or other groups. Nothing about you is public. <Draft /></p>
       <Agree agreed={agreed} onChange={setAgreed} wrong={told.wrong}>I understand what members will see.</Agree>
       {told.problem && <p className="error" role="alert">{told.problem}</p>}
       <div className="row"><Button type="submit" className="primary" once>Join group</Button><Button onClick={() => { dropInvitation(); location.hash = 'home'; }}>Not now</Button></div>
