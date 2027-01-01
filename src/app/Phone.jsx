@@ -1,5 +1,5 @@
 // The app for somebody who counts without an account (#202, ADR-003). Everything about them is on their phone only. All words are drafts.
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import art from '../../design/prototype/salawat.jpg';
 import { indexedDbStore } from '../client/indexeddb-store.mjs';
 import { createTally } from '../client/tally.mjs';
@@ -35,18 +35,23 @@ export function PhoneApp({ counting: { settings, words } }) {
   const device = useDevice(tally, nothing);
   const { view, notSaved, act, look } = device;
   // The screen stays as it was when the phone can't store, so that a typed number stays too. And an answer that comes in afterwards doesn't take away
-  // the notice of a press that was not kept: only the person's next press that is kept, or Try again, does.
+  // the notice of a press that was not kept: only a press made after that, or Try again, does. An undo that began before can end much later.
   const last = useRef(null);
   if (view) last.current = view;
   const seen = last.current;
-  const [missed, setMissed] = useState(false);
+  const presses = useRef(0);
+  const [missed, setMissed] = useState(0); // 0, or how many presses had been made when the last one was lost
   const press = useCallback(async (work) => {
+    const number = (presses.current += 1);
     const kept = await act(work);
-    setMissed(!kept);
+    setMissed((at) => (kept ? (number > at ? 0 : at) : presses.current));
     return kept;
   }, [act]);
-  const lost = (notSaved || missed) && (
-    <><Problem>This phone couldn’t keep or read your numbers just now. Your last press may not be counted.</Problem><Button onClick={async () => { focusHeading(); if (await look()) setMissed(false); }}>Try again</Button></>
+  // The notice is at the top, which may be out of sight, such as after a typed number.
+  const notice = useRef(null);
+  useEffect(() => { if (missed) notice.current?.scrollIntoView({ block: 'nearest' }); }, [missed]);
+  const lost = (notSaved || missed > 0) && (
+    <div ref={notice}><Problem>This phone couldn’t keep or read your numbers just now. Your last press may not be counted.</Problem><Button onClick={async () => { focusHeading(); if (await look()) setMissed(0); }}>Try again</Button></div>
   );
   const { screen, heading } = useScreen(SCREENS, titleOf);
   const { Screen } = SCREENS[screen.name];

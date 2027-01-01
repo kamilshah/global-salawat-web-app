@@ -36,6 +36,7 @@ test('Without an account', { skip: binary ? false : 'no Chrome or Chromium on th
     page('the first screen asks for both ticks, and nobody signs in', async (p, s) => {
       await p.shows('Welcome to Global Salawat');
       await p.shows('only on this phone');
+      await p.shows('It appears once enough numbers have been submitted.');
       assert.ok(!/sign in/i.test(await p.text()));
       await p.click('button', 'Start counting');
       await p.shows('Tick the box if you are 18 or over.');
@@ -160,6 +161,7 @@ test('Without an account', { skip: binary ? false : 'no Chrome or Chromium on th
       await p.shows(NOT_KEPT);
       await p.evaluate(MEND);
       await p.click('button', 'Try again');
+      await until(async () => !(await p.text()).includes(NOT_KEPT), 'the notice to go');
       await p.shows(/Not submitted\s+2\s/);
       assert.deepEqual(s.added(), []);
     }),
@@ -182,12 +184,31 @@ test('Without an account', { skip: binary ? false : 'no Chrome or Chromium on th
       assert.ok(!(await p.text()).includes(NOT_KEPT));
     }),
 
+    page('a press that was not kept is still told when an undo that began before it is answered', async (p) => {
+      await p.enter(40);
+      await p.shows(today(40));
+      await p.evaluate(hold('/undo'));
+      await p.click('button', 'Undo 40');
+      await p.click('button', 'Undo it');
+      await until(() => p.evaluate('Boolean(window.release)'), 'the undo to be on its way');
+      await p.evaluate(BREAK);
+      await p.click('button', TAP);
+      await p.shows(NOT_KEPT);
+      await p.evaluate(MEND);
+      await p.evaluate('release()');
+      await p.shows('40 taken back.');
+      await p.shows(NOT_KEPT);
+      await p.click('button', TAP);
+      await until(async () => !(await p.text()).includes(NOT_KEPT), 'the notice to go');
+    }),
+
     page('a typed number that the phone can’t keep stays in the field', async (p, s) => {
       await p.find('button', TAP);
       await p.evaluate(BREAK);
       await p.enter(500);
       await p.shows(NOT_KEPT);
       assert.equal(await p.evaluate("document.querySelector('#units')?.value"), '500');
+      await until(() => p.evaluate("(() => { const r = [...document.querySelectorAll('[role=alert]')].find((e) => e.textContent.includes('couldn’t keep')).getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })()"), 'the notice to be in sight');
       await p.evaluate(MEND);
       await p.click('button', 'Submit this number');
       await p.shows(today(500));
