@@ -43,7 +43,7 @@ test('a suspended person is out of their groups, is told why, and can only read 
   for (const answer of [
     await p.send(p.submission(1)), await p.correct(s.counted, 1), await p.join(token), await p.post('look', { token }), await p.post('join-public', { group: open, agreed: true }),
     await p.post('create', { key: crypto.randomUUID(), name: 'Another', agreed: true }), await p.get('/v1/groups/public'),
-    await p.ask('POST /v1/me/name', { headers, body: { name: 'Calm River' } }), await p.ask('POST /v1/consent', { headers, body: { agreed: true } }),
+    await p.ask('POST /v1/me/name', { headers, body: { name: 'Calm River' } }),
   ]) assert.deepEqual(said(answer), SUSPENDED);
   assert.equal((await p.send(p.submission(1))).body.retryable, true, 'the app keeps a count that could not be stored');
   assert.equal((await p.ask('POST /v1/sign-out', { headers })).status, 200);
@@ -52,6 +52,18 @@ test('a suspended person is out of their groups, is told why, and can only read 
   await p.signIn(3);
   assert.equal((await p.remove()).status, 200);
   assert.deepEqual(s.all('SELECT * FROM measures'), []);
+});
+
+test('a suspended person can take their consent back and agree again, and is still suspended', async (t) => {
+  const s = await ready(t);
+  await s.suspend();
+  const [p, headers] = [s.three, { 'x-account': s.three.account }];
+  assert.equal((await p.ask('POST /v1/consent/withdraw', { headers, body: {} })).status, 200);
+  assert.ok((await p.ask('GET /v1/session')).body.deleted_after);
+  assert.equal((await p.ask('POST /v1/consent', { headers, body: { agreed: true } })).status, 200, 'or their account would go, whatever they do');
+  const now = (await p.ask('GET /v1/session')).body;
+  assert.deepEqual([now.consented, now.deleted_after, now.suspended], [true, undefined, true]);
+  assert.deepEqual(said(await p.send(p.submission(1))), SUSPENDED);
 });
 
 test('a count that was stored before is still answered as stored, and the database itself refuses a new one', async (t) => {

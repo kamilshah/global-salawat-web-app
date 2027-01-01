@@ -207,10 +207,10 @@ export function createSignIn({ db, clock, google, deletion, origin, settings, lo
   const needNotSuspended = async (accountId) => need(!await suspended(accountId), 'ACCOUNT_SUSPENDED');
 
   // For who signed up before consent was asked for, or agreed to older words. What was agreed to before stays beside it.
+  // Who is suspended can too: agreeing opens nothing for them, and is the only way to keep an account after taking consent back (#165).
   const agree = change('consent', async (request) => {
     const { id } = await namedSession(request) ?? await refuseSignedOut(request);
     need(await limits.account(id), 'TOO_MANY');
-    await needNotSuspended(id);
     const said = await readBody(request);
     need(said.agreed === true && Object.keys(said).length === 1);
     await db.batch([[`INSERT INTO consents (account_id, agreed_at, words_version) SELECT id, ?, ? FROM accounts WHERE id = ? AND state = 'ACTIVE'
