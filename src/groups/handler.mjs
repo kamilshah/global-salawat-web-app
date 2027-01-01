@@ -47,6 +47,10 @@ const LISTED = `SELECT g.id, g.name, g.about, f.published_units, a.display_name 
 const ROOM_FOR_A_PUBLIC_ONE = "(? = 'PRIVATE' OR (SELECT count(*) FROM groups WHERE visibility = 'PUBLIC' AND state <> 'DELETING') < ?)";
 /** Asked for once more in each statement of an owner, as it can have been taken away since the look. */
 const BY_AN_OWNER = "EXISTS (SELECT 1 FROM group_members WHERE group_id = ? AND account_id = ? AND role = 'OWNER')";
+/** Took their consent back, and stayed only because the group had no other owner (G-095). */
+const LEAVES_NOW = `DELETE FROM group_members WHERE group_id = ? AND account_id = ? AND EXISTS (SELECT 1 FROM consents WHERE account_id = group_members.account_id)
+  AND NOT EXISTS (SELECT 1 FROM consents WHERE account_id = group_members.account_id AND withdrawn_at IS NULL)
+  AND EXISTS (SELECT 1 FROM group_members o WHERE o.group_id = group_members.group_id AND o.role = 'OWNER' AND o.account_id <> group_members.account_id)`;
 const ROOM_FOR_ONE_MORE = '(SELECT count(*) FROM group_members WHERE account_id = ?) < ?';
 
 /** What an operator has done to the person, or to a group that they own; that it is hidden is told to everybody in it (#165 part 6). */
@@ -278,7 +282,7 @@ export function createGroups({ db, deletion, clock, log, principal, changer, con
     need(!(open && asked), 'NOT_ALLOWED'); // there is no inviting in a public group
     need(!(asked && !kinds.private), 'NOT_ALLOWED'); // nor a new right to invite while private groups are closed (#159)
     const mayInvite = open && owner === false ? false : asked; // who stops being an owner there keeps no right to invite
-    await db.batch([[`UPDATE group_members SET role = coalesce(?, role), may_invite = coalesce(?, may_invite) WHERE group_id = ? AND ref = ? AND ${BY_AN_OWNER}`, owner === null ? null : owner ? 'OWNER' : 'MEMBER', asNumber(mayInvite), group, ref, group, id]]);
+    await db.batch([[`UPDATE group_members SET role = coalesce(?, role), may_invite = coalesce(?, may_invite) WHERE group_id = ? AND ref = ? AND ${BY_AN_OWNER}`, owner === null ? null : owner ? 'OWNER' : 'MEMBER', asNumber(mayInvite), group, ref, group, id], [LEAVES_NOW, group, id]]);
     const now = await find(group, ref);
     need(now, 'NOT_FOUND');
     const is = (flag, wanted) => wanted === null || flag === wanted;

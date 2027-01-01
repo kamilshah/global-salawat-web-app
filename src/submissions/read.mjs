@@ -1,4 +1,4 @@
-// GET /v1/me/totals and GET /v1/me/entries: what the signed-in account has counted (ADR-002; #96). They only read, and
+// GET /v1/me/totals, /v1/me/history and /v1/me/entries: what the signed-in account has counted (ADR-002; #96). They only read, and
 // take no account id. An entry shows what is left of it. No answer lists corrections or gives their number, time, id or amount.
 import { respond, signedIn, zoneHistory } from './accept.mjs';
 import { SubmissionError } from './errors.mjs';
@@ -50,6 +50,13 @@ export const createTotalsHandler = (services) => reader('totals', services, asyn
   const lifetime = rows.find((row) => row.local_date === null);
   if (!lifetime) throw new Error('COUNTER_MISSING');
   return { today, now: new Date(now).toISOString(), lifetime_units: lifetime.units, days: rows.filter((row) => row !== lifetime) };
+});
+
+/** Each day there ever was, for a copy that the person keeps (#165 Q1). */
+export const createHistoryHandler = (services) => reader('history', services, async (db, request, accountId) => {
+  dates(request, [], '');
+  const rows = await db.all(TOTALS, accountId, accountId, '0000-01-01', '9999-12-31');
+  return { lifetime_units: rows.find((row) => row.local_date === null).units, days: rows.filter((row) => row.local_date !== null) };
 });
 
 export const createEntriesHandler = (services) => reader('entries', services, async (db, request, accountId, { month }) => {
