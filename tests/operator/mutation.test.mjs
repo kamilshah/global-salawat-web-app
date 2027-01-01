@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const COPIED = ['package.json', 'src', 'migrations', 'tests/db/lib', 'tests/submissions/lib', 'tests/signin/lib', 'tests/groups/lib', 'tests/operator'];
 const HANDLER = 'src/operator/handler.mjs';
-const TABLES = 'migrations/0018_operator.sql';
+const TABLES = 'migrations/0019_operator.sql';
 const LISTED = 'only a listed account';
 const SETTING = 'without a setting';
 const VISIT = 'a visit ends';
@@ -21,7 +21,7 @@ const DEALT = 'dealing with a report';
 const KEPT = 'a report goes 90 days';
 const LOGGED = 'nothing of a report';
 const MEASURES = 'src/operator/measures.mjs';
-const DONE = 'migrations/0019_measures.sql';
+const DONE = 'migrations/0020_measures.sql';
 const WORDS = 'the words of a group';
 const NAME = 'the reported person, or another';
 const NEEDS = 'an action needs';
@@ -97,11 +97,11 @@ const LIST = [
   ['src/groups/handler.mjs', 'joining a public one', "state = 'ACTIVE' AND NOT ${HIDDEN}`;", "state = 'ACTIVE'`;", NOBODY],
   ['src/groups/handler.mjs', 'nobody is stuck in it', "['group-leave', 'group-delete']", "['group-delete']", LEAVE],
   ['src/groups/handler.mjs', 'nor its owner', "['group-leave', 'group-delete']", "['group-leave']", LEAVE],
-  ['migrations/0020_hide_group.sql', 'links end', 'DELETE FROM group_invitations WHERE group_id = NEW.group_id;', 'SELECT 1;', 'shown again'],
-  ['migrations/0020_hide_group.sql', 'no new member', "BEFORE INSERT ON group_members\nWHEN", 'BEFORE INSERT ON group_members\nWHEN 0 AND', ITSELF],
-  ['migrations/0020_hide_group.sql', 'no new link', "BEFORE INSERT ON group_invitations\nWHEN", 'BEFORE INSERT ON group_invitations\nWHEN 0 AND', ITSELF],
-  ['migrations/0020_hide_group.sql', 'no new count', "WHEN NEW.kind = 'ADD' AND", 'WHEN 0 AND', ITSELF],
-  ['migrations/0020_hide_group.sql', 'a correction goes on', "WHEN NEW.kind = 'ADD' AND", 'WHEN', NOBODY],
+  ['migrations/0021_hide_group.sql', 'links end', 'DELETE FROM group_invitations WHERE group_id = NEW.group_id;', 'SELECT 1;', 'shown again'],
+  ['migrations/0021_hide_group.sql', 'no new member', "BEFORE INSERT ON group_members\nWHEN", 'BEFORE INSERT ON group_members\nWHEN 0 AND', ITSELF],
+  ['migrations/0021_hide_group.sql', 'no new link', "BEFORE INSERT ON group_invitations\nWHEN", 'BEFORE INSERT ON group_invitations\nWHEN 0 AND', ITSELF],
+  ['migrations/0021_hide_group.sql', 'no new count', "WHEN NEW.kind = 'ADD' AND", 'WHEN 0 AND', ITSELF],
+  ['migrations/0021_hide_group.sql', 'a correction goes on', "WHEN NEW.kind = 'ADD' AND", 'WHEN', NOBODY],
   [DONE, 'it goes with the account', 'DELETE FROM measures WHERE account_id = NEW.id;', 'SELECT 1;', GOES],
 ];
 

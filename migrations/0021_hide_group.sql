@@ -1,4 +1,4 @@
--- A group that an operator has hidden (#165 part 6) is in force as a measure of 0019. Nobody new gets in and nothing new is counted for it;
+-- A group that an operator has hidden (#165 part 6) is in force as a measure of 0020. Nobody new gets in and nothing new is counted for it;
 -- who is in it can leave, and its owner can delete it.
 CREATE TRIGGER measures_hide AFTER INSERT ON measures WHEN NEW.kind = 'GROUP_HIDDEN' BEGIN
   DELETE FROM group_invitations WHERE group_id = NEW.group_id;

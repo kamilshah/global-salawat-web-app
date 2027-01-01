@@ -292,7 +292,7 @@ const BLOCKING = [
   ['DELETE FROM group_blocks WHERE account_id = NEW.id;', 'SELECT 1;', KEPT_OUT],
 ];
 
-// Of 0017: what a report holds, and what goes with a deletion.
+// Of 0018: what a report holds, and what goes with a deletion.
 const HOLDS = 'a report holds only';
 const SAYS = 'a report never says something else';
 const TAKES = 'each deletion takes what is about it';
