@@ -224,6 +224,31 @@ GROUPS.push(['about', HANDLER, [
   ['empty is none', 'text || null', 'text', ALLOWED],
 ]]);
 
+// Reporting a problem (#165 part 5).
+const REPORTS = 'a member reports the group';
+const MEMBERS_ONLY = 'only a member reports';
+const MEANWHILE = 'what changes between the look and the save';
+const ONE_REPORT = 'a report sent again';
+const SO_MANY = 'there are only so many a day';
+const HIDDEN_CHARACTERS = 'the words keep what somebody wrote';
+GROUPS.push(['report', HANDLER, [
+  ['about somebody, or nobody', "(subject === 'MEMBER') === (ref !== null) && ", '', MEMBERS_ONLY],
+  ['something else is said in words', "(text || reason !== 'OTHER')", 'true', MEMBERS_ONLY],
+  ['a known reason', 'Object.hasOwn(REASONS, why)', 'why in REASONS', MEMBERS_ONLY],
+  ['nobody reports themselves', "      need(found.account_id !== id);\n    };", '    };', MEMBERS_ONLY],
+  ['a report belongs to the person', 'report of ${id} ${key}', 'report of ${key}', ONE_REPORT],
+  ['stored is said first', 'if (!(await isStored())) {\n      await look();', 'await look();\n    if (!(await isStored())) {', ONE_REPORT],
+  ['a member still, when it is stored', 'WHERE g.id = ? AND m.account_id = ? AND (?', "WHERE g.id = ? AND (1 OR m.account_id = ?) AND (?", MEANWHILE],
+  ['who is reported is there still', "(? = 'MEMBER') = (r.ref IS NOT NULL)", '? IS NOT NULL', MEANWHILE],
+  ['how many', 'WHERE reporter_id = ? AND day = ?) < ?', 'WHERE reporter_id = ? AND day = ?) < 1000 + ?', SO_MANY],
+  ['how many for each person', 'FROM reports WHERE reporter_id = ? AND day', 'FROM reports WHERE ? IS NOT NULL AND day', SO_MANY],
+  ['how many a day', 'WHERE reporter_id = ? AND day = ?) < ?', 'WHERE reporter_id = ? AND ? IS NOT NULL) < ?', SO_MANY],
+  ['cleaned before storing', 'const text = cleanReport(given);', 'const text = given;', REPORTS],
+]], ['report', 'src/groups/report.mjs', [
+  ['a length', '[...text].length > LONGEST_REPORT ? undefined : ', '', HIDDEN_CHARACTERS],
+  ['no hidden characters', "replace(/(?![\\n\\u200c\\u200d])[\\p{Cc}\\p{Cf}\\p{Cs}]/gu, '')", "replace('', '')", HIDDEN_CHARACTERS],
+]]);
+
 function failingTests(t, file, target, edit) {
   const dir = mkdtempSync(join(tmpdir(), 'groups-mutant-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));

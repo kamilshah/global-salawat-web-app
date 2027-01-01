@@ -2,6 +2,7 @@
 // migrations/0009_groups.sql and 0010. The group and the link are in the body, never in an address, as addresses end up in logs.
 import { cleanName } from '../signin/display-name.mjs';
 import { cleanAbout } from './about.mjs';
+import { REASONS, SUBJECTS, cleanReport } from './report.mjs';
 import { hashToken, newToken } from '../signin/cookies.mjs';
 import { respond, signedIn, zoneHistory } from '../submissions/accept.mjs';
 import { SubmissionError } from '../submissions/errors.mjs';
@@ -11,7 +12,7 @@ import { localDate, zoneIn } from '../submissions/time.mjs';
 const DAY = 86_400_000;
 const LINK_DAYS = [1, 7, 30]; // GR-3
 const KEY = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-const NUMBERS = ['MAX_GROUPS', 'MAX_MEMBERS', 'MAX_LINKS', 'MAX_PUBLIC_GROUPS', 'MAX_BODY_BYTES', 'MAX_TEXT_BODY_BYTES'];
+const NUMBERS = ['MAX_GROUPS', 'MAX_MEMBERS', 'MAX_LINKS', 'MAX_PUBLIC_GROUPS', 'MAX_REPORTS', 'MAX_BODY_BYTES', 'MAX_TEXT_BODY_BYTES'];
 
 const MEMBERSHIP = `SELECT g.id, g.name, g.about, g.visibility, m.role, m.may_invite FROM group_members m JOIN groups g ON g.id = m.group_id
   WHERE m.group_id = ? AND m.account_id = ? AND g.state = 'ACTIVE'`;
@@ -70,7 +71,7 @@ export function createGroups({ db, deletion, clock, log, principal, changer, con
   const isOpen = (visibility) => (visibility === 'PUBLIC' ? open.public : open.private);
   /** What a member is told of the group itself. */
   const told = (g) => ({ group: g.id, name: g.name, ...kind(g), ...rights(g, g.visibility === 'PUBLIC' || !open.private), only_owner: g.role === 'OWNER' && Boolean(g.alone), ...(seesAll(g) ? { total_units: g.total_units } : shown(g)), ...(!isOpen(g.visibility) && { closed: true }) });
-  const { MAX_GROUPS, MAX_MEMBERS, MAX_LINKS, MAX_PUBLIC_GROUPS, WORDS_VERSION, MAX_BODY_BYTES, MAX_TEXT_BODY_BYTES } = check(settings);
+  const { MAX_GROUPS, MAX_MEMBERS, MAX_LINKS, MAX_PUBLIC_GROUPS, MAX_REPORTS, WORDS_VERSION, MAX_BODY_BYTES, MAX_TEXT_BODY_BYTES } = check(settings);
   const removeEnded = (now) => ['DELETE FROM group_invitations WHERE ends_at <= ?', now];
   const membership = async (group, accountId) => (await db.all(MEMBERSHIP, group, accountId))[0];
 
@@ -271,6 +272,37 @@ export function createGroups({ db, deletion, clock, log, principal, changer, con
     return { status: 200, outcome: 'WITHDRAWN', body: {} };
   });
 
+  // What the group and the reported person are called is copied in the same statement, as it is then (#165 part 5). Neither the switches nor
+  // consent are asked for, so that a concern can always be told. Sent again after a lost answer it is one report, also if the person was removed since.
+  const report = change('group-report', { group: isText, key: (key) => isText(key) && KEY.test(key), subject: (of) => SUBJECTS.includes(of), reason: (why) => isText(why) && Object.hasOwn(REASONS, why), words: (given) => cleanReport(given) !== undefined }, async (id, { group, key, subject, reason, words: given, member: ref = null }) => {
+    const text = cleanReport(given);
+    need((subject === 'MEMBER') === (ref !== null) && (text || reason !== 'OTHER'));
+    const reportId = (await hashToken(`report of ${id} ${key}`)).slice(0, 32);
+    const isStored = async () => (await db.all('SELECT 1 FROM reports WHERE id = ?', reportId)).length > 0;
+    const look = async () => {
+      const member = await membership(group, id);
+      need(member, 'GROUP_NOT_FOUND');
+      if (ref === null) return;
+      const found = await find(group, ref);
+      need(found, 'NOT_FOUND');
+      need(found.account_id !== id);
+    };
+    if (!(await isStored())) {
+      await look();
+      const today = utcDay(clock());
+      await db.batch([[`INSERT INTO reports (id, day, subject, reason, reporter_id, group_id, reported_id, words, group_name, group_about, reported_name)
+        SELECT ?, ?, ?, ?, m.account_id, g.id, r.account_id, ?, g.name, g.about, a.display_name
+        FROM group_members m JOIN groups g ON g.id = m.group_id LEFT JOIN group_members r ON r.group_id = g.id AND r.ref = ? LEFT JOIN accounts a ON a.id = r.account_id
+        WHERE g.id = ? AND m.account_id = ? AND (? = 'MEMBER') = (r.ref IS NOT NULL) AND (SELECT count(*) FROM reports WHERE reporter_id = ? AND day = ?) < ?
+        ON CONFLICT DO NOTHING`, reportId, today, subject, reason, text, ref, group, id, subject, id, today, MAX_REPORTS]]);
+      if (!(await isStored())) {
+        await look(); // somebody can have left meanwhile
+        need(false, 'REPORT_LIMIT');
+      }
+    }
+    return { status: 201, outcome: 'SENT', body: {} };
+  }, { member: isText }, MAX_TEXT_BODY_BYTES);
+
   // From the first step on it is gone for everybody. If the rest can't be done now, it is gone on with later.
   const deleteGroup = byOwner('group-delete', { agreed: ticked }, async (id, { group }) => {
     await deletion.beginGroup(group, id);
@@ -341,7 +373,7 @@ export function createGroups({ db, deletion, clock, log, principal, changer, con
   return {
     isClosed,
     reads: { 'GET /v1/groups': list, 'GET /v1/groups/public': listPublic, 'GET /v1/group': show },
-    changes: { create, invite, look, join, 'join-public': joinPublic, leave, remove, member: setMember, about: setAbout, withdraw, delete: deleteGroup },
+    changes: { create, invite, look, join, 'join-public': joinPublic, leave, remove, member: setMember, about: setAbout, withdraw, report, delete: deleteGroup },
     clean: () => db.batch([removeEnded(clock())]),
   };
 }
