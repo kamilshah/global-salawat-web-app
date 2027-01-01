@@ -154,7 +154,7 @@ function Consent({ person, totals, onAgreed }) {
   };
   return (
     <form className="note warn" noValidate onSubmit={(event) => { event.preventDefault(); go(); }}>
-      <p><strong>Until you agree, nothing new is counted and you can’t make, join or invite to a group.</strong> What you count waits on this device. You can still see and correct your counts, leave groups and delete your account. To take your agreement back later, delete your account.</p>
+      <p><strong>Until you agree, nothing new is counted and you can’t make, join, invite to or describe a group.</strong> What you count waits on this device. You can still see and correct your counts, leave groups and delete your account. To take your agreement back later, delete your account.</p>
       <Agree agreed={agreed} onChange={setAgreed} wrong={told.wrong}>{CONSENT} <Draft /></Agree>
       {told.problem && <p className="error" role="alert">{told.problem}</p>}
       <div className="row"><Button type="submit" className="primary">Agree</Button></div>

@@ -199,16 +199,16 @@ export function createSignIn({ db, clock, google, deletion, origin, settings, lo
   });
 
   /** Whether this account has agreed to the words that are asked now (#165). */
-  const consented = async (accountId) => (await db.all('SELECT 1 FROM consents WHERE account_id = ? AND words_version = ?', accountId, CONSENT_VERSION)).length === 1;
+  const consented = async (accountId) => (await db.all('SELECT 1 FROM consents WHERE account_id = ? AND words_version = ? AND withdrawn_at IS NULL', accountId, CONSENT_VERSION)).length === 1;
 
-  // For who signed up before consent was asked for, or agreed to older words.
+  // For who signed up before consent was asked for, or agreed to older words. What was agreed to before stays beside it.
   const agree = change('consent', async (request) => {
     const { id } = await namedSession(request) ?? await refuseSignedOut(request);
     need(await limits.account(id), 'TOO_MANY');
     const said = await readBody(request);
     need(said.agreed === true && Object.keys(said).length === 1);
     await db.batch([[`INSERT INTO consents (account_id, agreed_at, words_version) SELECT id, ?, ? FROM accounts WHERE id = ? AND state = 'ACTIVE'
-      ON CONFLICT (account_id) DO UPDATE SET agreed_at = excluded.agreed_at, words_version = excluded.words_version`, clock(), CONSENT_VERSION, id]]);
+      ON CONFLICT DO NOTHING`, clock(), CONSENT_VERSION, id]]);
     need(await consented(id), 'ACCOUNT_DELETING');
     return { status: 200, outcome: 'AGREED', body: {} };
   });

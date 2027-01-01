@@ -85,7 +85,7 @@ export function Count({ person, totals, device, id }) {
           {view && <p className="big">{number(pending)}</p>}
         </section>
       </div>
-      <Held device={device} today={today} />
+      <Held device={device} today={today} consented={person.consented} />
       <p className="muted">Counts are your own and self-reported.</p>
     </>
   );
