@@ -43,7 +43,7 @@ test('Public groups on the screens', { skip: binary ? false : 'no Chrome or Chro
       await p.shows('Anyone signed in sees the name, what it is for and your display name, as soon as you make it. Nobody checks them first.');
       await p.shows('Anybody you make an owner has their name shown in the same way.');
       await p.shows('This can’t be changed later.');
-      await p.shows('Owners see each member’s display name and what they contribute');
+      await p.shows('Owners see each member’s display name and one total each for the month, without the days.');
       assert.match(await p.text(), /Everybody signed in sees it/);
       await p.write('Group name', 'Morning Kite');
       await p.click('checkbox', /who sees what/);
@@ -84,7 +84,7 @@ test('Public groups on the screens', { skip: binary ? false : 'no Chrome or Chro
       assert.ok(!(await p.text()).includes('Quiet River 8'));
       assert.equal(await p.evaluate("document.querySelectorAll('main a .about').length"), 0); // the words are not part of the link
       await p.click('link', /Open Harbour/);
-      await p.shows('Owners see your display name and what you contribute');
+      await p.shows('Owners see your display name and one total for what you contributed to this group in the month, without the days.');
       await p.shows('If an owner later makes you an owner, your name is shown to everybody signed in.');
       await p.shows('Everybody signed in sees the group’s total, rounded down to 100. You may have counted most of the first one.');
       await p.shows('You can add at most 10,000 a day to a public group, unless you are one of its owners.');

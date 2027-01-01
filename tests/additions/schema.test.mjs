@@ -14,6 +14,13 @@ test('a code is stored once, by whatever way it is put in', () => {
   assert.deepEqual(s.wrong(), []);
 });
 
+test('the order of the additions is not kept, and the ceiling is worked out from the index alone', () => {
+  const { sqlite } = service();
+  assert.throws(() => sqlite.prepare('SELECT rowid FROM additions'), /no such column/);
+  const plan = sqlite.prepare('EXPLAIN QUERY PLAN SELECT coalesce(sum(units), 0) FROM additions WHERE expires_at > 1').all();
+  assert.match(plan.map((p) => p.detail).join(), /SEARCH additions USING COVERING INDEX/);
+});
+
 test('only what makes sense can be stored', () => {
   const s = service();
   for (const change of [{ code: 'a'.repeat(63) }, { code: 'A'.repeat(64) }, { units: 0 }, { month: '2027-13' }, { month: '2027-01-01' }, { period: 0 }, { undone: 2 }]) stays(s, () => insert(s.sqlite, 'additions', { ...ROW, ...change }), /CHECK/);

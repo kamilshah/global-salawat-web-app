@@ -16,12 +16,14 @@ const FIND = 'SELECT units, undone, expires_at FROM additions WHERE code = ?';
 const ADD = `INSERT INTO additions (code, units, month, period, expires_at) SELECT ?, CAST(? AS INTEGER), ?, (SELECT period_id FROM period_cohort), CAST(? AS INTEGER)
   WHERE (SELECT coalesce(sum(units), 0) FROM additions WHERE expires_at > ?) + ? <= ?`;
 const TAKE_BACK = 'UPDATE additions SET undone = 1 WHERE code = ? AND undone = 0 AND expires_at > ?';
-const CLEAR = 'DELETE FROM additions WHERE code IN (SELECT code FROM additions WHERE expires_at <= ? ORDER BY expires_at LIMIT ?)';
+const CLEAR = 'DELETE FROM additions WHERE code IN (SELECT code FROM additions WHERE expires_at <= ? LIMIT ?)';
 
 /** Every value is [TBD], so each one must be given: times in milliseconds, all of them whole numbers. */
 function check(settings = {}) {
   for (const name of Object.keys(settings)) if (!SETTINGS.includes(name)) throw new Error(`unknown setting: ${name}`);
   for (const name of SETTINGS) if (!Number.isSafeInteger(settings[name]) || settings[name] < 1) throw new Error(`${name} is [TBD]`);
+  // The age of a try is in whole minutes, rounded down, and a request takes a while.
+  if (settings.CODE_SLACK < 5 * MINUTE) throw new Error('CODE_SLACK must be at least 5 minutes');
   // A retry must meet its code or be refused for its age, and the ceiling is worked out from the codes of 24 hours.
   if (settings.CODE_KEPT < Math.max(settings.RETRY_FOR + settings.CODE_SLACK, DAY)) throw new Error('CODE_KEPT must be at least RETRY_FOR + CODE_SLACK, and 24 hours');
   return settings;
@@ -86,8 +88,11 @@ export function createAdditions({ db, clock, log, settings }) {
         if (winner) return winner;
         throw new SubmissionError('STORAGE_TRANSIENT');
       }
-      if (!(await db.all(FIND, code)).length) throw new SubmissionError('DAY_FULL');
-      return answer(201, 'ADDED', { units });
+      // With a full ceiling nothing was added, unless another request had just saved it: so the answer is what is stored.
+      const [row] = await db.all(FIND, code);
+      if (!row) throw new SubmissionError('DAY_FULL');
+      if (row.units !== units) throw new SubmissionError('OP_CONFLICT');
+      return answer(201, 'ADDED', row);
     }),
 
     undo: respond('undo', log, async (request) => {
