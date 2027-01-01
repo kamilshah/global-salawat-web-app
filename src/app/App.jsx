@@ -13,6 +13,7 @@ import { clearDevice, keepLast, lastAccount } from './device.mjs';
 import { NameForm } from './Name.jsx';
 import { Group, ManageGroup } from './Group.jsx';
 import { Agree, CreateGroup, Draft, Groups, JoinGroup, useAsk } from './Groups.jsx';
+import { Operator } from './Operator.jsx';
 import { Report } from './Report.jsx';
 import { FindGroups, PublicGroup } from './PublicGroups.jsx';
 import { dropInvitation, dropOldInvitation, invitationWaited } from './invitation.mjs';
@@ -35,6 +36,7 @@ const SCREENS = {
   manage: { title: 'Manage group', Screen: ManageGroup, under: 'groups' },
   invite: { title: 'Invite', Screen: ManageGroup, under: 'groups' },
   report: { title: 'Report a problem', Screen: Report, under: 'groups' },
+  operator: { title: 'Reports', Screen: Operator, under: 'account' }, // no link leads there: an operator opens #operator
   delete: { title: 'Delete account', Screen: DeleteAccount, under: 'account' }, // under: no place of its own in the navigation
 };
 /** The days are under History: they have a date in their address and no place of their own in the navigation. */

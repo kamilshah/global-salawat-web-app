@@ -491,6 +491,18 @@ if (findBrowser()) GROUPS.push(['report', 'src/app/Report.jsx', [
 ]], ['report', 'src/app/Groups.jsx', [['the address under Groups', '<Contact person={person}>A problem in a group that you have left? Write to</Contact>', 'null', LEFT]]],
 ['report', 'src/app/Group.jsx', [['a way to it when managing', '      <div className="row"><ReportLink id={id} /></div>\n', '', 'an owner finds it']]]);
 
+// The operator's page (#165 part 6).
+const DEALS = 'the reports are shown after the code';
+if (findBrowser()) GROUPS.push(['operator', 'src/app/Operator.jsx', [
+  ['a wrong code is told', "if (answer?.code === 'OPERATOR_CODE') return { problem: 'That isn’t the code.' };", '', DEALS],
+  ['a locked code is told', "if (answer?.code === 'OPERATOR_LOCKED') return { problem: 'Too many wrong codes. Wait for the next hour.' };", '', 'too many wrong codes'],
+  ['a reason first', 'if (!words) { setTold', 'if (false) { setTold', DEALS],
+  ['the code is asked again', 'await refresh(); // the visit', '// the visit', 'when a visit has ended'],
+  ['a failure is told', 'if (!answer) return { problem: AGAIN };', '', 'a failure to read'],
+  ['that the group has gone', '<p>The group has been deleted.</p>', 'null', 'what was deleted'],
+  ['nothing for who is not listed', "if (data.code === 'NOT_FOUND')", 'if (false)', 'whoever isn’t listed'],
+]]);
+
 function failingTests(t, file, target, edit, only = {}, more = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'app-mutant-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -520,5 +532,5 @@ test('each protection of the app and the local server has a test that fails with
 
 test('the unchanged copy passes, so a failure above means the removal was noticed', async (t) => {
   assert.deepEqual(await failingTests(t, 'server', 'src/app/app.css', (source) => source), []);
-  if (findBrowser()) for (const file of ['home', 'count', 'history', 'access', 'signin', 'leaving', 'everybody', 'deleting', 'total', 'name', 'groups', 'about', 'report']) assert.deepEqual(await failingTests(t, file, 'src/app/app.css', (source) => source), []);
+  if (findBrowser()) for (const file of ['home', 'count', 'history', 'access', 'signin', 'leaving', 'everybody', 'deleting', 'total', 'name', 'groups', 'about', 'report', 'operator']) assert.deepEqual(await failingTests(t, file, 'src/app/app.css', (source) => source), []);
 });
