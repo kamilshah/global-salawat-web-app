@@ -16,6 +16,8 @@ const { getPlatformProxy } = createRequire(new URL('../../../tools/deploy/packag
 const HOW_MANY = Number(process.env.D1_DATABASES ?? 300);
 const dir = mkdtempSync(join(tmpdir(), 'd1-'));
 const configPath = join(dir, 'wrangler.json');
+/** The engine can still be writing to a file that it has just been given something to do in. On a busy machine that takes a moment. */
+const WAIT = 10_000;
 const names = Array.from({ length: HOW_MANY }, (_, i) => `DB${i}`);
 writeFileSync(configPath, JSON.stringify({ name: 'test', compatibility_date: '2026-12-01', d1_databases: names.map((binding) => ({ binding, database_name: binding, database_id: binding })) }));
 const proxy = await getPlatformProxy({ configPath, persist: { path: join(dir, 'state') } });
@@ -26,7 +28,7 @@ const free = [];
 for (const name of names) await proxy.env[name].exec(`CREATE TABLE is_${name} (n)`);
 for (const file of readdirSync(join(dir, 'state'), { recursive: true }).filter((f) => f.includes('D1') && f.endsWith('.sqlite') && !f.endsWith('metadata.sqlite'))) {
   const path = join(dir, 'state', file);
-  const db = new sqlite.DatabaseSync(path);
+  const db = new sqlite.DatabaseSync(path, { timeout: WAIT });
   const [{ name }] = db.prepare("SELECT name FROM sqlite_schema WHERE name LIKE 'is\\_DB%' ESCAPE '\\'").all();
   db.exec(`DROP TABLE ${name}`);
   db.close();
@@ -54,7 +56,8 @@ export class DatabaseSync extends sqlite.DatabaseSync {
     if (!place) throw new Error('no database left: raise D1_DATABASES');
     const restore = !places.has(path) && existsSync(path);
     if (path !== ':memory:') places.set(path, place);
-    super(place.path);
+    super(place.path, { timeout: WAIT });
+    this.exec('BEGIN EXCLUSIVE; COMMIT; PRAGMA busy_timeout = 0'); // from here on a test meets a lock at once, as it does on local SQLite
     engines.set(this, place.d1);
     if (restore) copy(path, this);
   }
