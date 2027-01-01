@@ -254,6 +254,8 @@ const GROUPS = [
       ['not by an only owner', ' || owned.length > 0}', '}', 'the only owner of a group'],
       ['only the groups without another owner', 'filter((g) => g.onlyOwner)', 'filter(() => true)', 'the only owner of a group'],
       ['the groups are read again', 'if (why) groups.readAgain();', '', 'who becomes the only owner'],
+      ['asked before a group goes', 'onClick={() => setAsking(g)}', 'onClick={() => deleteGroup(g)}', 'the only owner can delete a group there'],
+      ['the list is read once a group is gone', 'totals.read(); // it tells whether the person is signed out\n    groups.readAgain();', 'totals.read();', 'the only owner can delete a group there'],
     ]],
     ['deleting', 'src/app/App.jsx', [
       ['counts go only once it is deleted', 'const cleared = deleted && await', 'const cleared = await', 'while it can’t be finished'],

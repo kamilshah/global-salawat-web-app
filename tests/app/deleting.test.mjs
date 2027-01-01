@@ -96,6 +96,26 @@ test('Deleting', { skip: binary ? false : 'no Chrome or Chromium on this machine
       await p.heading(GONE);
     }),
 
+    page('the only owner can delete a group there, after being asked, and then the account', async (p, s) => {
+      const [me, other] = [acting(s, s.headers), another(s, 9)];
+      await other.join(await me.link(await me.create('Harbour Walk')));
+      const groups = () => s.sqlite.prepare('SELECT name FROM groups').all().map((g) => g.name);
+      await p.go('Account');
+      await p.go('Delete account');
+      await p.click('button', 'Delete the group Harbour Walk');
+      await p.find('heading', 'Delete Harbour Walk?');
+      assert.deepEqual(await p.evaluate(`(${audit})()`), []);
+      await p.click('button', 'Keep it');
+      assert.deepEqual(groups(), ['Harbour Walk']);
+      await p.click('button', 'Delete the group Harbour Walk');
+      await p.click('button', 'Delete group');
+      await until(async () => !(await p.text()).includes('the only owner'), 'the group to go');
+      assert.deepEqual([groups(), s.accounts().length], [[], 2]);
+      await p.click('checkbox', /can’t be undone/);
+      await p.click('button', DELETE);
+      await p.heading(GONE);
+    }),
+
     page('who becomes the only owner just before is told why the account is still there', async (p, s) => {
       await p.go('Account');
       await p.go('Delete account');
