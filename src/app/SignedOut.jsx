@@ -117,7 +117,7 @@ function Confirm({ why: started = '', onSignedIn }) {
       <p className="muted">We record only that you confirmed, and when. This is your own declaration, not an age check.</p>
       <label className="check"><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} {...marked('consent')} /><span>{CONSENT} <Draft /></span></label>
       {told('consent')}
-      <p className="muted">To take this back later, delete your account.</p>
+      <p className="muted">You can take this back at any time under Account.</p>
       <p className="placeholder">Terms and privacy notice: not yet written</p>
       <NameField value={name} onChange={setName} wrong={wrong.name} />
       <label htmlFor="zone">Time zone</label>
