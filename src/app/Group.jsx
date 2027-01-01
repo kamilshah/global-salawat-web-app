@@ -3,7 +3,7 @@ import { About, EditAbout } from './About.jsx';
 import { changeGroup, readGroup } from './api.mjs';
 import { Ask, Button, Problem, focusHeading, number, takeAway } from './controls.jsx';
 import { dateIn, dayName, monthName, timeIn } from './days.mjs';
-import { Draft, Name, useAsk, AGREE_ABOVE } from './Groups.jsx';
+import { AGREE_ABOVE, Daily, Draft, Name, useAsk } from './Groups.jsx';
 import { Owners, Published } from './PublicGroups.jsx';
 import { useFresh } from './useGroups.mjs';
 
@@ -46,7 +46,6 @@ export function Group({ person, totals, id }) {
   };
   if (told.done) return <><p className="note" role="status">You have left <strong><Name>{told.done}</Name></strong>.</p><SeeGroups /></>;
   if (other) return other;
-  const nameOf = new Map(group.members.map((m) => [m.ref, m]));
   const limited = group.public && !group.owner; // told of no total, and of nobody but the owners
   return (
     <>
@@ -60,35 +59,31 @@ export function Group({ person, totals, id }) {
           <>
             <p className="muted">Group total</p>
             <p className="big">{number(group.total)}</p>
-            <p className="muted">Contributions to this group only. It also holds earlier months, and those of deleted accounts, which are not listed below.</p>
+            <p className="muted">Contributions to this group only, also of earlier months and of people who have left or deleted their account. What others add shows here once a day.</p>
           </>
         )}
       </section>
       {group.public && group.owner && <p className="note warn">You are an owner, so your display name is shown to everybody signed in.</p>}
       {group.public
-        ? <p className="note">Owners see each member’s display name and what they contribute to this group (number and date). Other members see only the owners’ names and their own contributions.{limited && ' If an owner makes you an owner, your name is shown to everybody signed in. Everybody signed in sees the group’s total, rounded down to 100. You may have counted most of the first one.'} <Draft /></p>
-        : <p className="note">Members see each other’s display names and contributions to this group (number and date). They don’t see lifetime totals or other groups. Nothing about one person is public. <Draft /></p>}
+        ? <p className="note">Owners see each member’s display name and one total each for the month, without the days. <Daily /> Other members see only the owners’ names and their own contributions.{limited && ' If an owner makes you an owner, your name is shown to everybody signed in. Everybody signed in sees the group’s total, rounded down to 100. You may have counted most of the first one.'} <Draft /></p>
+        : <p className="note">Members see each other’s display names and one total each for the month, without the days. <Daily /> They don’t see lifetime totals or other groups. Nothing about one person is public. <Draft /></p>}
       {group.closed ? <p className="note">This group isn’t taking counts just now.</p> : <a className="button primary wide" href={`#count.${id}`}>Count for this group</a>}
-      <section className="card">
-        <h2>{limited ? 'Your contributions this month' : 'This month’s contributions'}</h2>
-        <p className="muted">{monthName(`${group.month}-01`)}, newest first</p>
-        {group.lines.length ? (
-          <ul className="list">
-            {group.lines.map(({ date, ref, units }) => (
-              <li key={`${date} ${ref}`} className="entry">
-                <span>{ref === null ? <span className="tag">Former member</span> : <><Name>{nameOf.get(ref)?.name}</Name>{nameOf.get(ref)?.you && <Tag>you</Tag>}</>}<br /><span className="muted">{dayName(date)}</span></span>
-                <strong className="units">{number(units)}</strong>
-              </li>
-            ))}
-          </ul>
-        ) : <p>None yet this month.</p>}
-      </section>
       {!limited && (
         <section className="card">
           <h2>Members</h2>
-          <ul className="list">{group.members.map((m) => <li key={m.ref} className="entry"><span><Name>{m.name}</Name><Tags of={m} /></span></li>)}</ul>
+          <p className="muted">What each has added in {monthName(`${group.month}-01`)}, from A to Z. Yours is up to date, the others are updated once a day. What others add on the last day of a month is only in the group’s total.</p>
+          <ul className="list">{group.members.map((m) => <li key={m.ref} className="entry"><span><Name>{m.name}</Name><Tags of={m} /></span><strong className="units">{number(m.units)}</strong></li>)}</ul>
         </section>
       )}
+      <section className="card">
+        <h2>Your contributions this month</h2>
+        <p className="muted">{monthName(`${group.month}-01`)}, newest first</p>
+        {group.lines.length ? (
+          <ul className="list">
+            {group.lines.map(({ date, units }) => <li key={date} className="entry"><span>{dayName(date)}</span><strong className="units">{number(units)}</strong></li>)}
+          </ul>
+        ) : <p>None yet this month.</p>}
+      </section>
       {group.onlyOwner && <p className="muted">You are the only owner. Before you can leave, make another member an owner, or delete the group.</p>}
       <div className="row">
         {(group.mayInvite || group.owner) && <a className="button" href={`#${group.owner ? 'manage' : 'invite'}.${id}`}>{group.owner ? 'Manage group' : 'Invite'}</a>}
@@ -97,7 +92,7 @@ export function Group({ person, totals, id }) {
       </div>
       {leaving && (
         <Ask title={<>Leave <Name>{group.name}</Name>?</>} yes="Leave" no="Stay" onYes={leave} onNo={() => setLeaving(false)}>
-          <p>What you counted stays in your own total and in the group’s, listed under “Former member”. {group.closed ? CLOSED_TO_ALL : group.public ? 'You can join again from the list.' : 'To come back you need a new invitation.'}</p>
+          <p>What you counted stays in your own total and in the group’s. You won’t be listed any more, but others may be able to work out your number. {group.closed ? CLOSED_TO_ALL : group.public ? 'You can join again from the list.' : 'To come back you need a new invitation.'}</p>
         </Ask>
       )}
     </>
@@ -184,7 +179,7 @@ export function ManageGroup({ person, totals, id }) {
       {asking?.about === 'remove' && (
         <Ask key="remove" title={<>Remove {name}?</>} yes="Remove" no="Keep them in" onYes={() => change('remove', { member: member.ref }, <>{name} is not in the group any more. {group.closed ? CLOSED_TO_ALL : group.public ? 'They can join again from the list.' : 'All invitation links have ended.'}</>)} onNo={() => setAsking(null)}
           more={group.public ? { 'Remove and block': () => change('remove', { member: member.ref, block: true }, <>{name} is removed and blocked. They can’t join this group again.</>) } : {}}>
-          <p>What they counted stays in the group’s total, listed under “Former member”. {group.closed && `${CLOSED_TO_ALL} `}{group.public ? group.closed ? 'Removed, they can join again only once it is open. Blocked, they can’t at all, and that can’t be undone.' : 'Removed, they can join again from the list. Blocked, they can’t, and that can’t be undone.' : !group.closed && 'All invitation links end, so that they can’t come straight back. A new link would let them in again.'}</p>
+          <p>What they counted stays in the group’s total. They won’t be listed any more. {group.closed && `${CLOSED_TO_ALL} `}{group.public ? group.closed ? 'Removed, they can join again only once it is open. Blocked, they can’t at all, and that can’t be undone.' : 'Removed, they can join again from the list. Blocked, they can’t, and that can’t be undone.' : !group.closed && 'All invitation links end, so that they can’t come straight back. A new link would let them in again.'}</p>
         </Ask>
       )}
     </>
