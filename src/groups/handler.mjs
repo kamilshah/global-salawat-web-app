@@ -110,7 +110,7 @@ export function createGroups({ db, deletion, clock, log, principal, finder = pri
   /** Nobody is in a group without a name, which the database also refuses. */
   const needName = async (id) => need((await db.all('SELECT 1 FROM accounts WHERE id = ? AND display_name IS NOT NULL', id)).length);
 
-  /** Nothing is made, joined or invited to without it (#165). */
+  /** Nothing is made, joined, invited to or described, and nobody is let invite, without it. Keeping people safe, handing over, leaving and deleting go on (#165). */
   const needConsent = async (id) => need(await consented(id), 'CONSENT_MISSING');
 
   // A group that is there from an earlier try keeps what it has: the answer says what that is.
@@ -249,6 +249,7 @@ export function createGroups({ db, deletion, clock, log, principal, finder = pri
 
   // from: the words that the owner started from, so that what another owner has written since is not overwritten unseen.
   const setAbout = byOwner('group-about', { about: isAbout, from: isText }, async (id, { group, about, from }) => {
+    await needConsent(id);
     need(isOpen((await membership(group, id))?.visibility), 'NOT_ALLOWED');
     const { text } = cleanAbout(about);
     await db.batch([[`UPDATE groups SET about = ? WHERE id = ? AND state = 'ACTIVE' AND about IS ? AND ${BY_AN_OWNER}`, text, group, from || null, group, id]]);
@@ -262,6 +263,7 @@ export function createGroups({ db, deletion, clock, log, principal, finder = pri
   const asNumber = (flag) => (flag === null ? null : Number(flag));
   // null leaves it as it is by now: another owner may have changed it since the person looked.
   const setMember = byOwner('group-member', { member: isText, owner: isFlag, may_invite: isFlag }, async (id, { group, member: ref, owner, may_invite: asked }) => {
+    if (asked) await needConsent(id);
     const open = (await membership(group, id))?.visibility === 'PUBLIC';
     need(!(open && asked), 'NOT_ALLOWED'); // there is no inviting in a public group
     need(!(asked && !kinds.private), 'NOT_ALLOWED'); // nor a new right to invite while private groups are closed (#159)
