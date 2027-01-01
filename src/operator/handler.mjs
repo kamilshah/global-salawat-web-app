@@ -1,0 +1,94 @@
+// The operator's page (#165 part 6): reading reports and dealing with them. Only accounts on a secret list get in, and only with a second
+// code, asked at each visit. It tells no count, no account and nothing of a sign-in.
+import { cleanReport } from '../groups/report.mjs';
+import { hashToken, readCookie, setCookie } from '../signin/cookies.mjs';
+import { open, seal } from '../site/seal.mjs';
+import { respond, signedIn } from '../submissions/accept.mjs';
+import { SubmissionError } from '../submissions/errors.mjs';
+import { readText } from '../submissions/request.mjs';
+
+const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
+const VISIT = HOUR / 2; // a test value
+const TRIES = 5; // in an hour; a test value
+const SHORTEST = 22; // as for the code of the test site (site/gate.mjs)
+const KEPT_DAYS = 90; // after a report was dealt with (G-094)
+
+const REPORTS = `SELECT p.id AS report, p.day, p.subject, p.reason, p.words, r.display_name AS reporter, p.group_id, p.group_name, p.group_about, p.reported_name, m.ref AS member, p.dealt_day, p.dealt_why
+  FROM reports p LEFT JOIN accounts r ON r.id = p.reporter_id LEFT JOIN group_members m ON m.group_id = p.group_id AND m.account_id = p.reported_id
+  ORDER BY p.dealt_day IS NOT NULL, p.dealt_day DESC, p.day, p.id`;
+const GROUPS = "SELECT id, name, about FROM groups WHERE state = 'ACTIVE' AND id IN (SELECT group_id FROM reports)";
+const MEMBERS = `SELECT m.group_id, m.ref AS member, a.display_name AS name, m.role FROM group_members m JOIN accounts a ON a.id = m.account_id
+  WHERE m.group_id IN (SELECT group_id FROM reports) ORDER BY m.role DESC, a.display_name, m.ref`;
+
+const need = (ok, code = 'VALIDATION_FAILED') => { if (!ok) throw new SubmissionError(code); };
+const utcDay = (ms) => new Date(ms).toISOString().slice(0, 10);
+
+/** db, clock, log, principal, changer: as for createGroups. operator: { accounts: the references that the app is told of them, code }, both secret. Gives { reads, changes, clean }. */
+export function createOperator({ db, clock, log, principal, changer, operator = {} }) {
+  /** Whoever isn't listed is told that there is nothing here. */
+  async function listed(who, request) {
+    const { id } = await signedIn(db, who, request);
+    const [{ ref }] = await db.all('SELECT ref FROM accounts WHERE id = ?', id);
+    const works = typeof operator.code === 'string' && operator.code.length >= SHORTEST;
+    need(works && operator.accounts?.includes(ref), 'NOT_FOUND');
+    return id;
+  }
+  /** A visit belongs to one sign-in, so that it ends with it. */
+  const purpose = async (request) => `operator.${await hashToken(readCookie(request, 'session'))}`;
+  async function inside(who, request) {
+    const id = await listed(who, request);
+    const until = await open(operator.code, await purpose(request), readCookie(request, 'operator'));
+    need(until !== null && clock() < Number(until), 'OPERATOR_CODE');
+    return id;
+  }
+  /** The body has exactly these fields, all of them text. */
+  async function readBody(request, names) {
+    const text = await readText(request, 5000);
+    let body = null;
+    try { body = JSON.parse(text); } catch { /* it is not right, below */ }
+    need(body && Object.keys(body).length === names.length && names.every((name) => typeof body[name] === 'string'));
+    return body;
+  }
+
+  // The try is counted before the code is looked at, so that many at once are not more than one after the other.
+  const enter = respond('operator-enter', log, async (request) => {
+    const id = await listed(changer, request);
+    const { code } = await readBody(request, ['code']);
+    const now = clock();
+    await db.batch([[`INSERT INTO operator_tries (account_id, hour, tries) VALUES (?, ?, 1)
+      ON CONFLICT (account_id) DO UPDATE SET tries = iif(hour = excluded.hour, tries + 1, 1), hour = excluded.hour`, id, Math.floor(now / HOUR)]]);
+    const [{ tries }] = await db.all('SELECT tries FROM operator_tries WHERE account_id = ?', id);
+    need(tries <= TRIES, 'OPERATOR_LOCKED');
+    // Compared as hashes, so that the time it takes says nothing of the code.
+    need(await hashToken(code.trim()) === await hashToken(operator.code), 'OPERATOR_CODE');
+    await db.batch([['DELETE FROM operator_tries WHERE account_id = ?', id]]);
+    return { status: 200, outcome: 'ENTERED', body: {}, cookies: [setCookie('operator', await seal(operator.code, await purpose(request), String(now + VISIT)), VISIT / 1000)] };
+  });
+
+  const read = respond('operator-reports', log, async (request) => {
+    await inside(principal, request);
+    const [groups, members, reports] = [await db.all(GROUPS), await db.all(MEMBERS), await db.all(REPORTS)];
+    const now = new Map(groups.map(({ id, name, about }) => [id, { name, about, members: members.filter((m) => m.group_id === id).map(({ member, name: called, role }) => ({ member, name: called, owner: role === 'OWNER' })) }]));
+    const told = reports.map(({ group_id: group, group_name: name, group_about: about, reported_name: reported, ...report }) => ({ ...report, then: { group: name, about, name: reported }, now: now.get(group) ?? null }));
+    return { status: 200, outcome: 'READ', body: { reports: told } };
+  });
+
+  const deal = respond('operator-deal', log, async (request) => {
+    await inside(changer, request);
+    const { report, why } = await readBody(request, ['report', 'why']);
+    const reason = cleanReport(why);
+    need(reason);
+    await db.batch([['UPDATE reports SET dealt_day = ?, dealt_why = ? WHERE id = ? AND dealt_day IS NULL', utcDay(clock()), reason, report]]);
+    const [now] = await db.all('SELECT dealt_why FROM reports WHERE id = ?', report);
+    need(now, 'NOT_FOUND');
+    need(now.dealt_why === reason, 'REPORT_DEALT'); // the same reason is also right for a try that is sent again
+    return { status: 200, outcome: 'DEALT', body: {} };
+  });
+
+  return {
+    reads: { 'GET /v1/operator/reports': read },
+    changes: { enter, deal },
+    clean: () => db.batch([['DELETE FROM reports WHERE dealt_day <= ?', utcDay(clock() - KEPT_DAYS * DAY)]]),
+  };
+}

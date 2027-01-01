@@ -1,10 +1,11 @@
 import { useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { signOut } from './api.mjs';
+import { Draft } from './Groups.jsx';
 import { NameForm } from './Name.jsx';
-import { Ask, Button, Problem, number, takeAway } from './controls.jsx';
+import { Ask, Button, Problem, focusHeading, number, takeAway } from './controls.jsx';
 
-export function Account({ person, totals, device, corrections, onSignOut, onNamed }) {
+export function Account({ person, totals, device, corrections, onSignOut, onNamed, onWithdraw }) {
   return (
     <>
       <section className="card">
@@ -20,9 +21,31 @@ export function Account({ person, totals, device, corrections, onSignOut, onName
         <p>{person.zone.replaceAll('_', ' ')}</p>
         <p className="muted">Your days start and end in this time zone. It can’t be changed in this version.</p>
       </section>
+      {person.can_withdraw && <TakeBack onWithdraw={onWithdraw} />}
       <SignOut account={person.account} device={device} corrections={corrections} onSignOut={onSignOut} />
       <p><a className="button danger" href="#delete">Delete account</a></p>
     </>
+  );
+}
+
+/** As easy as agreeing was: one press, without a question (#165 Q1). onWithdraw(): gives whether it is surely done. */
+function TakeBack({ onWithdraw }) {
+  const [problem, setProblem] = useState('');
+  const [busy, setBusy] = useState(false);
+  const go = async () => {
+    setBusy(true);
+    setProblem('');
+    if (await onWithdraw()) return focusHeading(); // the button has gone
+    setBusy(false);
+    return setProblem('Your consent was not taken back, as far as the app can tell. Please try again.');
+  };
+  return (
+    <section className="card">
+      <h2>Your consent</h2>
+      <p>You agreed that the app keeps what you record. If you take that back, counting stops and you leave your groups at once. You then have 14 days to copy your history or agree again, before your account is deleted. <Draft /></p>
+      {problem && <p className="error" role="alert">{problem}</p>}
+      <div className="row"><Button off={busy} once onClick={go}>Take back my consent</Button></div>
+    </section>
   );
 }
 

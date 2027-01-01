@@ -6,6 +6,7 @@ import { changeGroup, readGroups } from './api.mjs';
 import { Button, Problem, focusHeading, number } from './controls.jsx';
 import { awaitSignIn, dropInvitation, useInvitation } from './invitation.mjs';
 import { MADE_UP, NAME_WRONG } from './Name.jsx';
+import { Contact } from './Report.jsx';
 import { useFresh } from './useGroups.mjs';
 
 const BOTH = { private: true, public: true }; // until the server has said otherwise
@@ -43,6 +44,7 @@ export function Groups({ person, totals }) {
       {state !== 'loading' && !none && (
         <div className="row"><a className="button primary" href="#create">Create a group</a>{open.public && <a className="button" href="#find">Find a public group</a>}{open.private && <a className="button" href="#join">Join with an invitation</a>}</div>
       )}
+      {state !== 'loading' && (!none || data?.length > 0) && <Contact person={person}>A problem in a group that you have left? Write to</Contact>}
     </>
   );
 }
