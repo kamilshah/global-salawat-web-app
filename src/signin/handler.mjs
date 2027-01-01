@@ -11,7 +11,7 @@ import { accountOf, nameOf } from './name.mjs';
 
 const DAY = 86_400_000;
 const SESSION_DAYS = 90; // since last used (G-091)
-const SETTINGS = ['SIGN_IN_LASTS', 'SIGN_UP_LASTS', 'TERMS_VERSION', 'MAX_BODY_BYTES'];
+const SETTINGS = ['SIGN_IN_LASTS', 'SIGN_UP_LASTS', 'TERMS_VERSION', 'CONSENT_VERSION', 'MAX_BODY_BYTES'];
 const ZONE = /^[A-Za-z][\w+-]*(\/[\w+-]+)*$/;
 
 const NO_LIMITS = { account: async () => true, signIn: async () => true };
@@ -24,7 +24,7 @@ function check(settings) {
   for (const name of Object.keys(settings)) if (!SETTINGS.includes(name)) throw new Error(`unknown setting: ${name}`);
   for (const name of SETTINGS) {
     const value = settings[name];
-    const right = name === 'TERMS_VERSION' ? typeof value === 'string' && value !== '' && value !== '[TBD]' : Number.isSafeInteger(value) && value > 0;
+    const right = name.endsWith('_VERSION') ? typeof value === 'string' && value !== '' && value !== '[TBD]' : Number.isSafeInteger(value) && value > 0;
     if (!right) throw new Error(`${name} is [TBD]`);
   }
   return settings;
@@ -46,7 +46,7 @@ function knownZone(zone) {
  * changer: principal, for a request that changes something. clean(): removes what has ended. principal(request): { accountId }; it refuses if nobody is signed in or the app names another account.
  */
 export function createSignIn({ db, clock, google, deletion, origin, settings, log, about = {}, limits = NO_LIMITS, newId = () => crypto.randomUUID() }) {
-  const { SIGN_IN_LASTS, SIGN_UP_LASTS, TERMS_VERSION, MAX_BODY_BYTES } = check(settings);
+  const { SIGN_IN_LASTS, SIGN_UP_LASTS, TERMS_VERSION, CONSENT_VERSION, MAX_BODY_BYTES } = check(settings);
 
   // The 18+ screen names the sign-up that it is about, or one left open in a tab would answer for the next new person. The name
   // is the start of the hash, which signs nobody in, and it is on the page only, never in an address that is asked for.
@@ -152,7 +152,7 @@ export function createSignIn({ db, clock, google, deletion, origin, settings, lo
     const body = await readBody(request);
     const zone = knownZone(body.zone);
     const name = cleanName(body.name);
-    need(body.adult === true && zone && name && typeof body.for === 'string' && Object.keys(body).length === 4);
+    need(body.adult === true && body.consent === true && zone && name && typeof body.for === 'string' && Object.keys(body).length === 5);
 
     const now = clock();
     const started = await hashToken(readCookie(request, 'sign-up'));
@@ -170,6 +170,7 @@ export function createSignIn({ db, clock, google, deletion, origin, settings, lo
         [`INSERT INTO accounts (id, zone, created_at, ref, display_name) SELECT ?, ?, ?, ?, ? ${from}`, accountId, zone, now, await accountOf(nameOf(started)), name, started, now],
         [`INSERT INTO sign_in_identities (sub, account_id) SELECT sub, ? ${from}`, accountId, started, now],
         [`INSERT INTO adult_confirmations (account_id, confirmed_at, terms_version) SELECT ?, ?, ? ${from}`, accountId, now, TERMS_VERSION, started, now],
+        [`INSERT INTO consents (account_id, agreed_at, words_version) SELECT ?, ?, ? ${from}`, accountId, now, CONSENT_VERSION, started, now],
         [`INSERT INTO sessions (token_hash, account_id, created_day, renewed_day, ends_day) SELECT ?, ?, ?, ?, ? ${from}`, hash, accountId, ...daysFrom(now), started, now],
         endStarted,
       ]);
@@ -197,6 +198,21 @@ export function createSignIn({ db, clock, google, deletion, origin, settings, lo
     return { status: 200, outcome: 'STOPPED', body: {}, cookies: own ? [dropCookie('sign-up')] : [] };
   });
 
+  /** Whether this account has agreed to the words that are asked now (#165). */
+  const consented = async (accountId) => (await db.all('SELECT 1 FROM consents WHERE account_id = ? AND words_version = ?', accountId, CONSENT_VERSION)).length === 1;
+
+  // For who signed up before consent was asked for, or agreed to older words.
+  const agree = change('consent', async (request) => {
+    const { id } = await namedSession(request) ?? await refuseSignedOut(request);
+    need(await limits.account(id), 'TOO_MANY');
+    const said = await readBody(request);
+    need(said.agreed === true && Object.keys(said).length === 1);
+    await db.batch([[`INSERT INTO consents (account_id, agreed_at, words_version) SELECT id, ?, ? FROM accounts WHERE id = ? AND state = 'ACTIVE'
+      ON CONFLICT (account_id) DO UPDATE SET agreed_at = excluded.agreed_at, words_version = excluded.words_version`, clock(), CONSENT_VERSION, id]]);
+    need(await consented(id), 'ACCOUNT_DELETING');
+    return { status: 200, outcome: 'AGREED', body: {} };
+  });
+
   // The app asks this when it is opened, which renews the session.
   const whoAmI = respond('session', log, async (request) => {
     const now = clock();
@@ -204,7 +220,7 @@ export function createSignIn({ db, clock, google, deletion, origin, settings, lo
     const [today, , ends] = daysFrom(now);
     const renew = session.renewed_day < today;
     if (renew) await db.batch([['UPDATE sessions SET renewed_day = ?, ends_day = ? WHERE token_hash = ?', today, ends, session.hash]]);
-    return { status: 200, outcome: renew ? 'RENEWED' : 'SIGNED_IN', body: { ...about, account: session.ref, zone: session.zone, name: session.display_name }, cookies: renew ? [sessionCookie(session.token)] : [] };
+    return { status: 200, outcome: renew ? 'RENEWED' : 'SIGNED_IN', body: { ...about, account: session.ref, zone: session.zone, name: session.display_name, consented: await consented(session.id) }, cookies: renew ? [sessionCookie(session.token)] : [] };
   });
 
   const rename = change('name', async (request) => {
@@ -247,6 +263,7 @@ export function createSignIn({ db, clock, google, deletion, origin, settings, lo
 
   return {
     principal,
+    consented,
     async changer(request) {
       const who = await principal(request);
       need(await limits.account(who.accountId), 'TOO_MANY');
@@ -260,6 +277,7 @@ export function createSignIn({ db, clock, google, deletion, origin, settings, lo
       'POST /v1/sign-up/under-18': underAge,
       'GET /v1/session': whoAmI,
       'POST /v1/me/name': rename,
+      'POST /v1/consent': agree,
       'POST /v1/sign-out': signOut,
       'POST /v1/sign-out/everywhere': signOutEverywhere,
       'POST /v1/me/delete': deleteAccount,

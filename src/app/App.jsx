@@ -1,18 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import mark from '../../design/prototype/salawat-mark.jpg';
 import { Account } from './Account.jsx';
-import { EndedError, deleteAccount, onLocked, readSession } from './api.mjs';
+import { EndedError, agreeConsent, deleteAccount, onLocked, onUnagreed, readSession } from './api.mjs';
 import { Count } from './Count.jsx';
 import { Button, Problem, focusHeading, takeAway } from './controls.jsx';
 import { DeleteAccount, Ended } from './Delete.jsx';
 import { Day, History } from './History.jsx';
 import { Home } from './Home.jsx';
-import { SignedOut } from './SignedOut.jsx';
+import { AGREE_FIRST, CONSENT, SignedOut } from './SignedOut.jsx';
 import { dayName } from './days.mjs';
 import { clearDevice, keepLast, lastAccount } from './device.mjs';
 import { NameForm } from './Name.jsx';
 import { Group, ManageGroup } from './Group.jsx';
-import { CreateGroup, Groups, JoinGroup } from './Groups.jsx';
+import { Agree, CreateGroup, Draft, Groups, JoinGroup, useAsk } from './Groups.jsx';
 import { FindGroups, PublicGroup } from './PublicGroups.jsx';
 import { dropInvitation, dropOldInvitation, invitationWaited } from './invitation.mjs';
 import { useCorrections } from './useCorrections.mjs';
@@ -91,7 +91,10 @@ export function App() {
     return enter(now, `${now ? 'Somebody else has signed in on this browser since. They are still signed in.' : 'You are signed out.'}${!now && everywhere && !done ? ' Your other devices may still be signed in. To be sure, sign in and choose this again.' : ''}${kept}`);
   };
 
-  const onNamed = (name) => setSession((now) => (now.state === 'ready' ? { ...now, person: { ...now.person, name } } : now));
+  const change = (more) => setSession((now) => (now.state === 'ready' ? { ...now, person: { ...now.person, ...more } } : now));
+  const onNamed = (name) => change({ name });
+  const onAgreed = () => change({ consented: true });
+  useEffect(() => onUnagreed(() => change({ consented: false })), []);
 
   /** Gives why the account is still there, or nothing once another screen is shown. */
   const onDelete = async () => {
@@ -114,7 +117,7 @@ export function App() {
       {session.person?.test && <p className="test"><strong>Test version</strong> · made-up data · all limits are test values</p>}
       <header className="brand"><img src={mark} alt="" width="26" height="34" /><span>Global Salawat</span></header>
       {locked && <Problem><strong>This site has locked.</strong> What you count is kept on this device. <a href="/">Open the page again</a> and enter the code.</Problem>}
-      {session.state === 'ready' ? <SignedIn key={session.person.account} person={session.person} note={session.note} onSignOut={onSignOut} onDelete={onDelete} onNamed={onNamed} onEnded={end} />
+      {session.state === 'ready' ? <SignedIn key={session.person.account} person={session.person} note={session.note} onSignOut={onSignOut} onDelete={onDelete} onNamed={onNamed} onAgreed={onAgreed} onEnded={end} />
         : session.state === 'nobody' ? <SignedOut note={session.note} onSignedIn={onSignedIn} />
         : session.state === 'ended' ? <Ended deleted={session.deleted} cleared={session.cleared} onCheck={start} onLeave={() => { pressed.current = true; setSession({ state: 'nobody' }); }} /> : (
         <main>
@@ -135,7 +138,29 @@ const NameFirst = ({ person, totals, onNamed }) => (
   </>
 );
 
-function SignedIn({ person, note, onSignOut, onDelete, onNamed, onEnded }) {
+/** For who has not agreed to the words asked now. The server counts nothing new until then, and the device keeps what is tapped. */
+function Consent({ person, totals, onAgreed }) {
+  const [agreed, setAgreed] = useState(false);
+  const [told, run, setTold] = useAsk();
+  const go = () => {
+    if (!agreed) return setTold({ wrong: AGREE_FIRST });
+    return run(async () => {
+      if (await agreeConsent(person.account).then(() => true, () => false)) { onAgreed(); return { done: true }; }
+      totals.read(); // it tells whether the person is signed out
+      return { problem: 'This wasn’t saved. Please try again.' };
+    });
+  };
+  return (
+    <form className="note warn" noValidate onSubmit={(event) => { event.preventDefault(); go(); }}>
+      <p><strong>Until you agree, nothing new is counted and you can’t make, join or invite to a group.</strong> What you count waits on this device. You can still see and correct your counts, leave groups and delete your account. To take your agreement back later, delete your account.</p>
+      <Agree agreed={agreed} onChange={setAgreed} wrong={told.wrong}>{CONSENT} <Draft /></Agree>
+      {told.problem && <p className="error" role="alert">{told.problem}</p>}
+      <div className="row"><Button type="submit" className="primary">Agree</Button></div>
+    </form>
+  );
+}
+
+function SignedIn({ person, note, onSignOut, onDelete, onNamed, onAgreed, onEnded }) {
   const { screen, heading } = useScreen(SCREENS, titleOf);
   const { name, date, why } = screen;
   const totals = useTotals(person);
@@ -165,6 +190,7 @@ function SignedIn({ person, note, onSignOut, onDelete, onNamed, onEnded }) {
         {signedOut && <Problem><strong>You are signed out here.</strong> What you count is kept on this device until you sign in again. <a href="/v1/sign-in">Sign in again</a></Problem>}
         {note && name === 'home' && <p className="note warn" role="status">{note}</p>}
         {name !== 'history' && corrections.answers.some((a) => a.outcome === 'refused') && <p className="note bad" role="alert"><strong>A correction was not saved.</strong> <a href="#history">See why</a></p>}
+        {person.consented === false && name !== 'delete' && <Consent person={person} totals={totals} onAgreed={() => { onAgreed(); sync(); }} />}
         <Screen key={date ?? why} date={date} id={why} person={person} totals={totals} device={device} corrections={corrections} onSignOut={onSignOut} onDelete={onDelete} onNamed={onNamed} />
       </main>
     </div>

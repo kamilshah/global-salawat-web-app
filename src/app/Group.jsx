@@ -3,7 +3,7 @@ import { About, EditAbout } from './About.jsx';
 import { changeGroup, readGroup } from './api.mjs';
 import { Ask, Button, Problem, focusHeading, number, takeAway } from './controls.jsx';
 import { dateIn, dayName, monthName, timeIn } from './days.mjs';
-import { Draft, Name, useAsk } from './Groups.jsx';
+import { Draft, Name, useAsk, AGREE_ABOVE } from './Groups.jsx';
 import { Owners, Published } from './PublicGroups.jsx';
 import { useFresh } from './useGroups.mjs';
 
@@ -199,6 +199,7 @@ function Invite({ person, id, link, onLink, refresh, onWithdraw }) {
     const answer = await changeGroup(person.account, 'invite', { group: id, days: Number(days) }).catch(() => null);
     if (answer?.done && answer.token) { onLink({ url: `${location.origin}/#join.${answer.token}`, until: Date.parse(answer.ends_at) }); return {}; }
     if (answer?.code === 'GROUP_LIMIT') return { problem: 'There are too many working links. Wait until one ends, or an owner can withdraw all of them.' };
+    if (answer?.code === 'CONSENT_MISSING') return { problem: AGREE_ABOVE };
     if (!answer) return { problem: AGAIN };
     await refresh();
     return {};

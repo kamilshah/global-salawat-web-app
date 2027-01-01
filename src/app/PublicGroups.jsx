@@ -3,7 +3,7 @@ import { useCallback, useState } from 'react';
 import { About } from './About.jsx';
 import { changeGroup, readPublicGroups } from './api.mjs';
 import { Button, Problem, focusHeading, number } from './controls.jsx';
-import { Agree, Draft, Name, useAsk } from './Groups.jsx';
+import { Agree, Draft, Name, useAsk, AGREE_ABOVE } from './Groups.jsx';
 import { useFresh } from './useGroups.mjs';
 
 export const Owners = ({ names }) => names.map((name, i) => <span key={i}>{i > 0 && ', '}<Name>{name}</Name></span>);
@@ -55,6 +55,7 @@ export function PublicGroup({ person, totals, id }) {
     return run(async () => {
       const answer = await changeGroup(person.account, 'join-public', { group: id, agreed: true }).catch(() => null);
       if (answer?.done && answer.name) return { done: answer };
+      if (answer?.code === 'CONSENT_MISSING') return { problem: AGREE_ABOVE };
       if (answer?.code === 'GROUP_LIMIT') return { problem: 'You can’t join now. The group is full, or you are in as many groups as you can be.' };
       if (answer?.code === 'GROUP_NOT_FOUND') return { gone: true };
       totals.read(); // it tells whether the person is signed out
