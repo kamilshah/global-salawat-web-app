@@ -27,6 +27,28 @@ const MADE = 'a group is made with a made-up name';
 const RENAMES = 'a person changes their name';
 // test file, source file, then: what is protected, the text to replace (exactly one), the replacement, the test that must notice
 const GROUPS = [
+  ['phone', 'src/app/Phone.jsx', [
+    ['18 or over', "!adult && 'Tick the box if you are 18 or over.'", 'false', 'the first screen asks'],
+    ['agreeing', '!agreed && AGREE_FIRST', 'false', 'the first screen asks'],
+    ['undo needs no agreeing', '        {seen && <Undo device={{ ...device, view: seen, act: press }} />}\n', '', 'when the words have changed'],
+    ['nothing before both', 'if (!seen?.ready) {', 'if (!seen) {', 'the first screen asks'],
+    ['the screen stays', 'const seen = last.current;', 'const seen = view;', 'a typed number that the phone'],
+    ['the lost press stays told', '(notSaved || missed > 0) && (', 'notSaved && (', 'a press that was not kept is still told when an answer'],
+    ['only a later press', 'number > at ? 0 : at', '0', 'a press that was not kept is still told when an undo'],
+    ['the notice is in sight', "notice.current?.scrollIntoView({ block: 'nearest' });", ';', 'a typed number that the phone'],
+    ['Try again takes the notice away', 'if (await look()) setMissed(0);', 'await look();', 'when the phone can’t store'],
+    ['no number of people promised', "const ENOUGH = 'numbers have been submitted';", "const ENOUGH = 'people have contributed';", 'the shared total says'],
+    ['a question before clearing', 'once onClick={() => setAsking(true)}>Clear', 'once onClick={clear}>Clear', 'About: an old total'],
+    ['what a total can be', "return setTold('wrong');", "return setTold('');", 'About: an old total'],
+    ['how often', 'often={ONCE_A_DAY} after={ENOUGH} />\n    </>\n  );\n}\n\nfunction PhoneAbout', 'after={ENOUGH} />\n    </>\n  );\n}\n\nfunction PhoneAbout', 'the shared total says'],
+  ]],
+  ['phone', 'src/app/PhoneCount.jsx', [
+    ['a question before an undo', 'onClick={() => setAsking(s)}', 'onClick={() => undo(s)}', 'a number is taken back'],
+    ['what came of an undo', 'setTold(TOLD[outcome](number(units)));', "setTold('');", 'an undo without an answer'],
+    ['no second undo meanwhile', 'off={under !== null} ', '', 'while an undo is on its way'],
+    ['why it waits', "full: 'The limit for today", "later2: 'The limit for today", 'over the limit of the day'],
+  ]],
+  ['phone', 'src/app/App.jsx', [['only where it is on', 'if (counting) return', 'if (true) return', 'where it is off']]],
   ['server', 'src/local/server.mjs', [
     ['only this computer', 'if (host !== HERE) throw', 'if (false) throw', ONLY_HERE],
     ['never production', "if (env.NODE_ENV === 'production') throw", 'if (false) throw', ONLY_HERE],
@@ -85,7 +107,7 @@ const GROUPS = [
       ['sent when back online', "addEventListener('online', online);", '', 'offline: it is kept'],
       ['asked again while it stops', 'const soon = stopped && askedAgain.current;', 'const soon = false;', 'back online just as'],
       ['tried again after the wait', 'soon || wait !== null', 'soon', 'a lost answer'],
-      ['totals are read after a save', 'if (saved.length) onSaved();', '', 'a typed number'],
+      ['totals are read after a save', 'if (saved?.length) onSaved();', '', 'a typed number'],
       ['looked at again', "if (document.visibilityState === 'visible') look();", '', 'too old: it says'],
     ]],
     ['count', 'src/app/Held.jsx', [
@@ -509,5 +531,5 @@ test('each protection of the app and the local server has a test that fails with
 
 test('the unchanged copy passes, so a failure above means the removal was noticed', async (t) => {
   assert.deepEqual(await failingTests(t, 'server', 'src/app/app.css', (source) => source), []);
-  if (findBrowser()) for (const file of ['home', 'count', 'history', 'access', 'signin', 'leaving', 'everybody', 'deleting', 'total', 'name', 'groups', 'about']) assert.deepEqual(await failingTests(t, file, 'src/app/app.css', (source) => source), []);
+  if (findBrowser()) for (const file of ['home', 'count', 'history', 'access', 'signin', 'leaving', 'everybody', 'deleting', 'total', 'name', 'groups', 'about', 'phone']) assert.deepEqual(await failingTests(t, file, 'src/app/app.css', (source) => source), []);
 });

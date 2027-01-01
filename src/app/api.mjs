@@ -143,6 +143,17 @@ export async function readTotals(account) {
   return { today, now: Date.parse(now), lifetime, days: days.map((d) => ({ date: d.local_date, units: d.units })) };
 }
 
+/** How people count here without an account: { settings, words, test }, or null where they need one (src/routes.mjs). */
+export async function readCounting() {
+  const response = await get('/v1/counting');
+  const { without_account: on, settings, words, test } = await response.json();
+  if (!response.ok || typeof on !== 'boolean' || (on && (typeof settings !== 'object' || typeof words !== 'string'))) throw new Error('not an answer');
+  return on ? { settings, words, test: test === true } : null;
+}
+/** One number, or one undo. Nothing here names anybody. */
+export const sendAddition = (body) => post('/v1/additions', body);
+export const sendUndo = (body) => post('/v1/additions/undo', body);
+
 /** The number that everybody sees, or null if there is none yet. It names nobody, and the server looks at no cookie for it. */
 export async function readPublicTotal() {
   const response = await get('/v1/total');

@@ -7,14 +7,19 @@ import { dateIn } from './days.mjs';
 
 const LOOK_AT_AGE = 60_000;
 
+/** For counting with an account. onSaved(): the server has saved something new. */
+export function useCounter({ account, zone, settings }, onSaved) {
+  const counter = useMemo(() => createCounter({ store: indexedDbStore(), account, settings, clock: () => Date.now(), dateOf: dateIn(zone), send: sendTo('/v1/submissions', account), online: () => navigator.onLine }), [account, zone, settings]);
+  return useDevice(counter, onSaved);
+}
+
 /**
- * What the device holds (src/client/counter.mjs), for the screens. view is null while it is not known.
+ * What the device holds (src/client/counter.mjs or tally.mjs), for the screens. view is null while it is not known.
  * notSaved: the device could not store or read; sending; stopped: why sending stopped, as sync() says.
  * sync() gives how sending ended, as the counter says, or null if the device could not store or read.
  * act(work): does work(counter), shows the result, then sends what is waiting. Gives whether the device stored it.
  */
-export function useCounter({ account, zone, settings }, onSaved) {
-  const counter = useMemo(() => createCounter({ store: indexedDbStore(), account, settings, clock: () => Date.now(), dateOf: dateIn(zone), send: sendTo('/v1/submissions', account), online: () => navigator.onLine }), [account, zone, settings]);
+export function useDevice(counter, onSaved) {
   const [shown, setShown] = useState({ view: null, notSaved: false, sending: false, stopped: null });
   const show = useCallback((change) => setShown((old) => ({ ...old, ...change })), []);
   const again = useRef(0);
@@ -32,7 +37,7 @@ export function useCounter({ account, zone, settings }, onSaved) {
     try {
       const { saved, stopped, wait, view } = await run;
       show({ view, stopped, sending: false });
-      if (saved.length) onSaved();
+      if (saved?.length) onSaved();
       // Asked again just as it was stopping, such as back online while it ended as offline: that must not be lost.
       const soon = stopped && askedAgain.current;
       if (soon || wait !== null) again.current = setTimeout(sync, soon ? 0 : wait);
@@ -59,7 +64,11 @@ export function useCounter({ account, zone, settings }, onSaved) {
     if (failed.current) { failed.current = false; sync(); }
     return true;
   }, [counter, show, sync]);
-  const look = useCallback(async () => { if (await act((c) => c.view())) sync(); }, [act, sync]);
+  const look = useCallback(async () => {
+    const read = await act((c) => c.view());
+    if (read) sync();
+    return read;
+  }, [act, sync]);
 
   useEffect(() => {
     look();

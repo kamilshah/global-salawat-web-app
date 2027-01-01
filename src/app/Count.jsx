@@ -94,7 +94,7 @@ export function Count({ person, totals, device, id }) {
 /** On a button, the group that pressing it counts for. Nothing is added for the person's own total. */
 const To = ({ group }) => (group ? <> to <Name>{group.name}</Name></> : null);
 
-function TypedNumber({ device: { newForm, act, sync }, most, choice }) {
+export function TypedNumber({ device: { newForm, act, sync }, most, choice }) {
   const [value, setValue] = useState('');
   const [wrong, setWrong] = useState(false);
   // One form of the counter for each number typed: pressing again sends the same form, which adds nothing. Only typing ends it.

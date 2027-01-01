@@ -56,7 +56,7 @@ Today's number and the running total change in the same transaction that takes a
 
 ### Limits
 - A cap for each submission. The phone refuses a larger number before it is saved, as it could never be sent.
-- A ceiling for all additions without an account in 24 hours, worked out from the codes still held. The database enforces it. What was undone still counts towards it, or adding and undoing would have no limit. Somebody can fill it on purpose, and then nobody's numbers are added until it frees up; they wait on the phones.
+- A ceiling for all additions without an account in 24 hours, worked out from the codes still held. As ends are rounded up, a number counts towards it for 24 to 25 hours, never less. The database enforces it. What was undone still counts towards it, or adding and undoing would have no limit. Somebody can fill it on purpose, and then nobody's numbers are added until it frees up; they wait on the phones.
 - A limit on repeated sending, by internet address. It is used by the host's limiter for the moment and is never stored or logged by the app. People who share an address share the limit, so it must be generous.
 
 What is refused for the ceiling or for repeated sending stays on the phone and is tried later. These limits reduce false counts and can't prevent them.
@@ -72,7 +72,7 @@ This weakens the least number of people of G-048 for counts without an account. 
 The timer deletes expired codes in small steps. That moves no counter. Database backups hold a deleted code until they expire. After a restore, what was counted since the copy is missing from the shared total, and phones don't send it again. An undo since the copy is lost too: the number counts again, while the phone shows it as undone.
 
 ### Adults only, and agreeing
-The app is for people of 18 and over (G-051). Somebody who only counts has no sign-up, so the first screen asks for the confirmation, and only the phone notes it. On the same screen, with a tick of its own, the person agrees to send their counts to the shared total. The phone notes the version of the words, and asks again when they change. Without both ticks nothing can be counted or sent. The server is told of neither, as it could only note them with something that tells who it was.
+The app is for people of 18 and over (G-051). Somebody who only counts has no sign-up, so the first screen asks for the confirmation, and only the phone notes it. On the same screen, with a tick of its own, the person agrees to send their counts to the shared total. The phone notes the version of the words, and asks again when they change. Without both ticks nothing can be counted or sent, except an undo, which always works. The server is told of neither. It could check the version of the words with each number without keeping it, which would also stop an old open copy of the app after the words change; #170 should weigh that. Somebody in a group who also counts outside it has two agreements, and taking back one doesn't take back the other. That is for the group ADR.
 
 Taking it back is "Clear this phone": everything there goes, nothing is sent any more, and the first screen comes back. What was counted before stays in the shared total, as nobody can tell which part it is; for about a day a number can still be undone first. G-092, which keeps each agreement on the server, stays as it is for accounts. Whether a note on the phone is enough is for the Owner and the assessment in #170.
 
