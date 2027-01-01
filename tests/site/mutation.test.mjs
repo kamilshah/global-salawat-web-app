@@ -33,6 +33,7 @@ const GROUPS = [
     ['group totals made by the timer', "      await step('group-totals', () => figures.run());\n", '', PARTS],
     ['cleaned up', "      await step('clean-up', createRoutes({ ...services, deletion, origin: '', google: null }).clean);\n", '', TIMER],
     ['deletions gone on with', '      await deletion.goOnAll();\n', '', TIMER],
+    ['once a day where people have no account', 'withoutAccount === true ? ADDITION_BATCH_SETTINGS : ', '', 'with it on the shared total'],
     ['each part alone', ".catch(() => log({ event, outcome: 'STOPPED' }))", '', PARTS],
     ['the limit on codes', 'if (!await limits.signIn(request)) return', 'if (false) return', OVER],
     ['the limits of the app', 'deletion, limits, origin', 'deletion, origin', OVER],
@@ -42,7 +43,15 @@ const GROUPS = [
     ['files asked for again', "response.headers.set('cache-control', 'private, no-cache')", '0', POLICY],
     ['a fault without words', ".catch(() => refuse('INTERNAL')(request))", '', FAULT],
   ]],
+  ['src/routes.mjs', [
+    ['only exactly on', 'withoutAccount === true', 'withoutAccount', 'where it is off nothing'],
+    ['only from the app', "    return change(event, async (request) => (await", "    return ((_, f) => f)(event, async (request) => (await", 'another website can’t add'],
+    ['the limit of an address', '(await (limits?.add?.(request) ?? true) ? handle(request) : refuse(request))', 'handle(request)', 'over the limit of an address'],
+    ['ended codes go', ' await additions?.clean();', '', 'with it on the shared total'],
+  ]],
   ['src/site/worker.mjs', [
+    ['only the value on', "env.COUNT_WITHOUT_ACCOUNT === 'on'", '!!env.COUNT_WITHOUT_ACCOUNT', 'counting without an account is off'],
+    ['each address by itself', "within(env.ADD_LIMIT, addressOf(request))", "within(env.ADD_LIMIT, 'all')", 'the limit on the host'],
     ['a limiter that is not there', 'return (await limiter.limit({ key })).success;', 'return limiter.limit({ key }).then((r) => r.success);', 'a limiter that fails'],
   ]],
   ['src/site/made-up-google.mjs', [

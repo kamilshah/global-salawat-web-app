@@ -11,6 +11,11 @@ export const DELETE_CHUNK_ROWS = 100;
 /** A test value, like all of them: how often the shared total can change on the test site. Its words say the same. */
 export const SITE_PUB_INTERVAL = 15 * 60_000;
 export const BATCH_SETTINGS = { PUB_INTERVAL: 1000, PUB_STEP: 10, PUB_MIN_DELTA: 10, PUB_MIN_CONTRIBUTORS: 2, PUB_MIN_TOTAL_CONTRIBUTORS: 2 };
+/** Counting without an account (#202, ADR-003). A limit of the host comes on top, in wrangler.jsonc. */
+export const ADDITION_SETTINGS = { MAX_UNITS: MAX_UNITS_PER_OP, RETRY_FOR: 24 * HOUR, CODE_SLACK: 2 * HOUR, CODE_KEPT: 26 * HOUR, DAY_CEILING: 50_000, MAX_BODY_BYTES: 1000, CLEAR_ROWS: 100, CLEAR_STEPS: 10 };
+/** The version of the words that somebody without an account agrees to. Made up, like the words. */
+export const ADDITION_WORDS = 'draft-1';
+export const ADDITION_BATCH_SETTINGS = { PUB_INTERVAL: 24 * HOUR, PUB_STEP: 100, PUB_MIN_DELTA: 100, PUB_MIN_CONTRIBUTORS: 2, PUB_MIN_TOTAL_CONTRIBUTORS: 2, PUB_MIN_ADDITIONS: 5 };
 export const TOTAL_SETTINGS = { TOTAL_MAX_AGE: 60 };
 /** The published total of a public group: rounded to STEP, from MIN_PEOPLE (#151). */
 export const GROUP_FIGURE_SETTINGS = { STEP: 100, MIN_PEOPLE: 5 };
