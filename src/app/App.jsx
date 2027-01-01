@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import mark from '../../design/prototype/salawat-mark.jpg';
 import { Account } from './Account.jsx';
-import { EndedError, agreeConsent, deleteAccount, onLocked, onUnagreed, readSession } from './api.mjs';
+import { EndedError, agreeConsent, deleteAccount, onLocked, onUnagreed, readCounting, readSession } from './api.mjs';
 import { Count } from './Count.jsx';
 import { Button, Problem, focusHeading, takeAway } from './controls.jsx';
 import { DeleteAccount, Ended } from './Delete.jsx';
@@ -15,6 +15,7 @@ import { Group, ManageGroup } from './Group.jsx';
 import { Agree, CreateGroup, Draft, Groups, JoinGroup, useAsk } from './Groups.jsx';
 import { FindGroups, PublicGroup } from './PublicGroups.jsx';
 import { dropInvitation, dropOldInvitation, invitationWaited } from './invitation.mjs';
+import { PhoneApp } from './Phone.jsx';
 import { useCorrections } from './useCorrections.mjs';
 import { useCounter } from './useCounter.mjs';
 import { useScreen } from './useScreen.mjs';
@@ -39,7 +40,7 @@ const SCREENS = {
 const titleOf = ({ name, date }) => (date ? dayName(date) : SCREENS[name].title);
 
 export function App() {
-  /** state: 'loading', 'failed', 'nobody', 'ended', or 'ready' with the person. note: what just happened. */
+  /** state: 'phone' where people count without an account, with how; 'loading', 'failed', 'nobody', 'ended', or 'ready' with the person. note: what just happened. */
   const [session, setSession] = useState({ state: 'loading' });
   const [locked, setLocked] = useState(false);
   useEffect(() => onLocked(setLocked), []);
@@ -53,12 +54,14 @@ export function App() {
   const start = useCallback(() => {
     setSession({ state: 'loading' });
     const last = lastAccount();
-    readSession(last).then((person) => {
+    readCounting().then(async (counting) => {
+      if (counting) return setSession({ state: 'phone', counting });
+      const person = await readSession(last);
       if (person) keepLast(person.account);
       if (person && ['', '#home'].includes(location.hash) && invitationWaited()) history.replaceState(null, '', '#join'); // back from signing in
       else if (person && last && person.account !== last) dropOldInvitation();
-      setSession({ state: person ? 'ready' : 'nobody', person });
-    }, (error) => (error instanceof EndedError ? (dropOldInvitation(), end(last, error.deleted)) : setSession({ state: 'failed' })));
+      return setSession({ state: person ? 'ready' : 'nobody', person });
+    }).catch((error) => (error instanceof EndedError ? (dropOldInvitation(), end(last, error.deleted)) : setSession({ state: 'failed' })));
   }, [end]);
   useEffect(start, [start]);
   const pressed = useRef(false);
@@ -114,10 +117,11 @@ export function App() {
 
   return (
     <>
-      {session.person?.test && <p className="test"><strong>Test version</strong> · made-up data · all limits are test values</p>}
+      {(session.person?.test || session.counting?.test) && <p className="test"><strong>Test version</strong> · made-up data · all limits are test values</p>}
       <header className="brand"><img src={mark} alt="" width="26" height="34" /><span>Global Salawat</span></header>
       {locked && <Problem><strong>This site has locked.</strong> What you count is kept on this device. <a href="/">Open the page again</a> and enter the code.</Problem>}
-      {session.state === 'ready' ? <SignedIn key={session.person.account} person={session.person} note={session.note} onSignOut={onSignOut} onDelete={onDelete} onNamed={onNamed} onAgreed={onAgreed} onEnded={end} />
+      {session.state === 'phone' ? <PhoneApp counting={session.counting} />
+        : session.state === 'ready' ? <SignedIn key={session.person.account} person={session.person} note={session.note} onSignOut={onSignOut} onDelete={onDelete} onNamed={onNamed} onAgreed={onAgreed} onEnded={end} />
         : session.state === 'nobody' ? <SignedOut note={session.note} onSignedIn={onSignedIn} />
         : session.state === 'ended' ? <Ended deleted={session.deleted} cleared={session.cleared} onCheck={start} onLeave={() => { pressed.current = true; setSession({ state: 'nobody' }); }} /> : (
         <main>

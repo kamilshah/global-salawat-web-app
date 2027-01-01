@@ -18,13 +18,13 @@ const ENV = { ...process.env, CI: 'true', CLOUDFLARE_CF_FETCH_ENABLED: 'false', 
 const freePort = () => new Promise((resolve) => { const s = createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => resolve(port)); }); });
 
 /** Starts the site with the settings of wrangler.jsonc. Only the folder of the built app is another one. */
-async function start(t, dist) {
+async function start(t, dist, more = []) {
   const dir = mkdtempSync(join(tmpdir(), 'site-'));
   const common = ['--config', join(ROOT, 'src/site/wrangler.jsonc'), '--persist-to', join(dir, 'state')];
   for (const name of ['DB', 'JOURNAL']) execFileSync(process.execPath, [WRANGLER, 'd1', 'migrations', 'apply', name, '--local', ...common], { env: ENV, stdio: 'pipe' });
   writeFileSync(join(dir, 'secrets'), `SITE_CODE=${CODE}\n`);
   const port = await freePort();
-  const child = spawn(process.execPath, [WRANGLER, 'dev', ...common, '--assets', dist, '--env-file', join(dir, 'secrets'), '--ip', '127.0.0.1', '--port', String(port), '--inspector-port', '0', '--test-scheduled'], { env: ENV, detached: true });
+  const child = spawn(process.execPath, [WRANGLER, 'dev', ...common, '--assets', dist, '--env-file', join(dir, 'secrets'), '--ip', '127.0.0.1', '--port', String(port), '--inspector-port', '0', '--test-scheduled', ...more], { env: ENV, detached: true });
   const closed = new Promise((resolve) => { child.on('close', resolve); });
   let said = '';
   for (const stream of [child.stdout, child.stderr]) stream.on('data', (text) => { said += text; });
@@ -99,4 +99,32 @@ test('the site in Cloudflare’s engine and a real browser', { skip: binary ? fa
   assert.deepEqual([one, two].flatMap((p) => p.said).filter((line) => !/status of (401|404|410|429)/.test(line)), []);
   for (const line of site.lines()) assert.ok(Object.values(line).every((v) => typeof v === 'number' || /^[A-Z_]+$|^[a-z-]+$/.test(v)), JSON.stringify(line));
   assert.ok(site.lines().some((l) => l.event === 'submission') && !site.lines().some((l) => l.outcome === 'INTERNAL'));
+});
+
+test('counting without an account in Cloudflare’s engine and a real browser', { skip: binary ? false : 'no Chrome or Chromium on this machine (set CHROME_BIN)' }, async (t) => {
+  const { dist, remove } = await buildApp();
+  t.after(remove);
+  const [site, browser] = await Promise.all([start(t, dist, ['--var', 'COUNT_WITHOUT_ACCOUNT:on']), chrome(binary)]);
+  t.after(browser.close);
+  const p = await browser.open(site.url);
+  await p.click('textbox', 'Code');
+  await p.type(CODE);
+  await p.click('button', 'Open the test site');
+  await p.click('checkbox', /18/);
+  await p.click('checkbox', /I agree/);
+  await p.click('button', 'Start counting');
+  await p.click('link', 'Count');
+  for (const n of [200, 7]) { await p.click('textbox', 'How many?'); await p.type(String(n)); await p.click('button', 'Submit this number'); await p.find('button', `Undo ${n}`); }
+  await p.click('button', 'Undo 7');
+  await p.click('button', 'Undo it');
+  await p.shows(/Saved today\s+200\s/);
+  const ticked = await site.tick();
+  assert.equal(ticked.status, 200, await ticked.text());
+  // More than the limit of an address for two minutes: some are refused, and nothing says which address it was.
+  const statuses = await p.evaluate("Promise.all(Array.from({ length: 250 }, () => fetch('/v1/additions', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: crypto.randomUUID(), units: 1, tried_for: 0 }) }).then((r) => r.status)))");
+  assert.ok(statuses.includes(429) && statuses.includes(201) && statuses.every((s) => [201, 429].includes(s)), String(statuses));
+  await p.click('link', 'Home');
+  await p.shows(/Your running total\s+200\s/);
+  for (const line of site.lines()) assert.ok(Object.values(line).every((v) => typeof v === 'number' || /^[A-Z_]+$|^[a-z-]+$/.test(v)), JSON.stringify(line));
+  assert.ok(site.lines().some((l) => l.event === 'undo' && l.outcome === 'UNDONE') && !site.lines().some((l) => l.outcome === 'INTERNAL'));
 });
