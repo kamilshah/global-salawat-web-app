@@ -28,7 +28,7 @@ This is separate from reporting a vulnerability (above). Group features do not e
 - When groups exist, any group member will be able to report another member, group content or a safety concern through an in-app reporting route. Reports go to the designated platform safety contact, **Muhammad@globalsalawat.com**. This address is for safety and abuse reports once the in-app route exists; it is not the route for reporting a vulnerability (above), and no in-app route exists yet.
 - Platform operators may suspend or remove access for abuse or safety reasons. The reason is recorded and the access is appropriately authorised.
 - Group owners may remove members from their own groups. They cannot edit or delete another member's contributions.
-- No external legal, privacy or safeguarding assessment has been completed. Those assessments are launch gates (decision OD-D), and no real participant data may be used before they are done.
+- No legal, privacy, safeguarding or online safety assessment has been completed. The assessments, carried out and signed by the trustees of the charity responsible for the app, are launch gates (decisions OD-D and G-093), and no real participant data may be used before they are done.
 
 ## Scope
 
