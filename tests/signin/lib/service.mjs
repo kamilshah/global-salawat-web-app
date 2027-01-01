@@ -14,8 +14,8 @@ export const MINUTE = 60_000;
 export const DAY = 24 * 60 * MINUTE;
 export const ORIGIN = 'https://example.com';
 export const GROUP_SETTINGS = { MAX_GROUPS: 3, MAX_MEMBERS: 4, MAX_LINKS: 2, MAX_PUBLIC_GROUPS: 2, WORDS_VERSION: 'made-up-1', MAX_BODY_BYTES: 1000, MAX_TEXT_BODY_BYTES: 5000 };
-export const TEST_SETTINGS = { SIGN_IN_LASTS: 10 * MINUTE, SIGN_UP_LASTS: 15 * MINUTE, TERMS_VERSION: 'made-up-1', MAX_BODY_BYTES: 1000 };
-const TABLES = ['accounts', 'sign_in_identities', 'adult_confirmations', 'sessions', 'started_sign_ups'];
+export const TEST_SETTINGS = { SIGN_IN_LASTS: 10 * MINUTE, SIGN_UP_LASTS: 15 * MINUTE, TERMS_VERSION: 'made-up-1', CONSENT_VERSION: 'made-up-consent-1', MAX_BODY_BYTES: 1000 };
+const TABLES = ['accounts', 'sign_in_identities', 'adult_confirmations', 'consents', 'sessions', 'started_sign_ups'];
 
 export function openDatabase(path = ':memory:', migrations = MIGRATIONS) {
   const sqlite = new DatabaseSync(path);
@@ -70,10 +70,10 @@ export async function service(t, { sqlite = openDatabase(), journal = openDataba
     }
     const choose = async (n) => comeBack((await atGoogle())[`Made-up person ${n}`]);
     /** body: besides the name of the started sign-up. */
-    const agree = (body = { adult: true, zone: 'Europe/London', name: 'Blue Lantern' }) => ask('POST /v1/sign-up', { body: body?.constructor === Object ? { for: shown, ...body } : body });
+    const agree = (body = { adult: true, consent: true, zone: 'Europe/London', name: 'Blue Lantern' }) => ask('POST /v1/sign-up', { body: body?.constructor === Object ? { for: shown, ...body } : body });
     const tooYoung = () => ask('POST /v1/sign-up/under-18', { body: { for: shown } });
     /** A second tab, with the same cookies, that shows another screen. */
-    const leaveOpen = () => { const name = shown; return { agree: () => ask('POST /v1/sign-up', { body: { for: name, adult: true, zone: 'Asia/Karachi', name: 'Blue Lantern' } }), tooYoung: () => ask('POST /v1/sign-up/under-18', { body: { for: name } }) }; };
+    const leaveOpen = () => { const name = shown; return { agree: () => ask('POST /v1/sign-up', { body: { for: name, adult: true, consent: true, zone: 'Asia/Karachi', name: 'Blue Lantern' } }), tooYoung: () => ask('POST /v1/sign-up/under-18', { body: { for: name } }) }; };
     /** All of it: a person who is new or known ends up signed in. Gives what the app is told of them. */
     async function signIn(n = 1) {
       if ((await choose(n)).to === '/#confirm') await agree();

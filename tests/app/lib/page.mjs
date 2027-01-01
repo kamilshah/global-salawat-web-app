@@ -9,6 +9,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { build } from 'vite';
+import { SIGN_IN_SETTINGS } from '../../../src/local/test-values.mjs';
 import { startLocal } from '../../../src/local/server.mjs';
 import { ALONE } from '../../client/lib/chromium.mjs';
 
@@ -72,6 +73,7 @@ export async function serve(dist, { signedIn = true, ...more } = {}) {
   };
   if (signedIn) {
     sqlite.prepare('INSERT INTO accounts (id, zone, created_at, ref, display_name) VALUES (?, ?, ?, ?, ?)').run(PERSON.id, PERSON.zone, NOW, PERSON.account, PERSON.name);
+    sqlite.prepare('INSERT INTO consents (account_id, agreed_at, words_version) VALUES (?, ?, ?)').run(PERSON.id, NOW, SIGN_IN_SETTINGS.CONSENT_VERSION);
     startSession();
     cookiesOf.set(server.url, cookie);
   }
