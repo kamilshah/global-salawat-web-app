@@ -35,7 +35,7 @@ const GROUPS = [
     ['the screen stays', 'const seen = last.current;', 'const seen = view;', 'a typed number that the phone'],
     ['the lost press stays told', '(notSaved || missed > 0) && (', 'notSaved && (', 'a press that was not kept is still told when an answer'],
     ['only a later press', 'number > at ? 0 : at', '0', 'a press that was not kept is still told when an undo'],
-    ['the notice is in sight', "notice.current?.scrollIntoView({ block: 'nearest' });", '', 'a typed number that the phone'],
+    ['the notice is in sight', "notice.current?.scrollIntoView({ block: 'nearest' });", ';', 'a typed number that the phone'],
     ['Try again takes the notice away', 'if (await look()) setMissed(0);', 'await look();', 'when the phone can’t store'],
     ['no number of people promised', "const ENOUGH = 'numbers have been submitted';", "const ENOUGH = 'people have contributed';", 'the shared total says'],
     ['a question before clearing', 'once onClick={() => setAsking(true)}>Clear', 'once onClick={clear}>Clear', 'About: an old total'],

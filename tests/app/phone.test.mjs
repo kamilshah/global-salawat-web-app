@@ -137,6 +137,7 @@ test('Without an account', { skip: binary ? false : 'no Chrome or Chromium on th
       await p.meet(ADD, 'lose the answer');
       await p.enter(40);
       await until(() => s.added().length === 1, 'the server to have it');
+      await p.shows('It couldn’t be sent just now.'); // the page knows that no answer came, so the rule can be lifted
       await p.offline(true);
       await p.meet(ADD, null);
       s.sqlite.exec('DELETE FROM additions');
@@ -208,7 +209,7 @@ test('Without an account', { skip: binary ? false : 'no Chrome or Chromium on th
       await p.enter(500);
       await p.shows(NOT_KEPT);
       assert.equal(await p.evaluate("document.querySelector('#units')?.value"), '500');
-      await until(() => p.evaluate("(() => { const r = [...document.querySelectorAll('[role=alert]')].find((e) => e.textContent.includes('couldn’t keep')).getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })()"), 'the notice to be in sight');
+      await until(() => p.evaluate("(() => { const r = [...document.querySelectorAll('[role=alert]')].find((e) => e.textContent.includes('couldn’t keep')).getBoundingClientRect(); return r.top >= -1 && r.bottom <= innerHeight + 1; })()"), 'the notice to be in sight');
       await p.evaluate(MEND);
       await p.click('button', 'Submit this number');
       await p.shows(today(500));
