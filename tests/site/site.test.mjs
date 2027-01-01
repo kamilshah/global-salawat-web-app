@@ -7,7 +7,7 @@ import test from 'node:test';
 import { localDatabase } from '../../src/db/local.mjs';
 import { migrate } from '../../src/db/migrate.mjs';
 import { createSite } from '../../src/site/site.mjs';
-import worker, { groupKindsOf } from '../../src/site/worker.mjs';
+import worker, { groupKindsOf, withoutAccountOf } from '../../src/site/worker.mjs';
 import { JOURNAL_MIGRATIONS, MIGRATIONS } from '../db/lib/database.mjs';
 
 const ORIGIN = 'https://site.example.com';
@@ -17,13 +17,13 @@ const DAY = 24 * 60 * MINUTE;
 const databases = () => [MIGRATIONS, JOURNAL_MIGRATIONS].map((migrations) => { const db = new DatabaseSync(':memory:'); migrate(db, migrations); return db; });
 
 /** One site, and browsers that keep cookies. files: what the host keeps of the built app. */
-function start({ code = CODE, open = true, files = { '/': '<p>the app' }, stores = databases(), limits, wrap = (db) => db, groupKinds } = {}) {
+function start({ code = CODE, open = true, files = { '/': '<p>the app' }, stores = databases(), limits, wrap = (db) => db, groupKinds, withoutAccount } = {}) {
   const [sqlite, journal] = stores;
   const clock = { now: Date.now() };
   const logs = [];
   const given = { code, open };
   const site = () => createSite({
-    db: wrap(localDatabase(sqlite)), journal: localDatabase(journal), ...given, limits, groupKinds, clock: () => clock.now, log: (entry) => logs.push(entry),
+    db: wrap(localDatabase(sqlite)), journal: localDatabase(journal), ...given, limits, groupKinds, withoutAccount, clock: () => clock.now, log: (entry) => logs.push(entry),
     files: async (request) => { const text = files[new URL(request.url).pathname]; return new Response(text ?? 'none', { status: text ? 200 : 404, headers: { 'cache-control': 'public, max-age=60', etag: 'x' } }); },
   });
   function browser() {
@@ -328,4 +328,101 @@ test('the site opens a kind of group only where it is switched on', async () => 
     const made = await b.ask('/v1/groups/create', { method: 'POST', body: JSON.stringify({ key: crypto.randomUUID(), name: 'Test group', agreed: true }) });
     assert.equal(made.status, status);
   }
+});
+
+const add = (b, units, { code = crypto.randomUUID(), headers } = {}) => b.ask('/v1/additions', { method: 'POST', body: JSON.stringify({ code, units, tried_for: 0 }), headers });
+const undo = (b, code) => b.ask('/v1/additions/undo', { method: 'POST', body: JSON.stringify({ code }) });
+
+test('counting without an account is off unless its setting is exactly on, and this test site has it off', () => {
+  for (const value of [undefined, '', 'On', 'yes', 'true']) assert.equal(withoutAccountOf({ COUNT_WITHOUT_ACCOUNT: value }), false);
+  assert.equal(withoutAccountOf({ COUNT_WITHOUT_ACCOUNT: 'on' }), true);
+  const { vars } = JSON.parse(readFileSync(new URL('../../src/site/wrangler.jsonc', import.meta.url), 'utf8').replace(/^\s*\/\/.*$/gm, ''));
+  assert.equal(vars.COUNT_WITHOUT_ACCOUNT, 'off');
+});
+
+test('where it is off nothing can be added without an account, and the app is told so', async () => {
+  for (const withoutAccount of [undefined, 'on']) {
+    const s = start({ withoutAccount });
+    const b = await inside(s);
+    assert.deepEqual([(await add(b, 5)).status, (await undo(b, crypto.randomUUID())).status, (await b.ask('/v1/counting')).body], [404, 404, { without_account: false }]);
+    assert.deepEqual(all(s.sqlite, 'additions'), []);
+  }
+});
+
+test('where it is on, somebody who never signed in adds and takes back, and somebody who did is not noted either', async () => {
+  const s = start({ withoutAccount: true });
+  const [b, signedIn] = [await inside(s), await inside(s)];
+  const told = (await b.ask('/v1/counting')).body;
+  assert.deepEqual([told.without_account, told.test, told.settings.MAX_UNITS, told.settings.RETRY_FOR, told.words], [true, true, 1000, DAY, 'draft-1']);
+  const code = crypto.randomUUID();
+  assert.deepEqual([(await add(b, 5, { code })).status, (await undo(b, code)).status], [201, 200]);
+  await signedIn.signIn();
+  assert.equal((await add(signedIn, 7)).status, 201);
+  assert.equal((await signedIn.count(3)).status, 201); // signed in, both ways work
+  assert.deepEqual([all(s.sqlite, 'ledger').map((r) => r.units), all(s.sqlite, 'account_counters').map((r) => r.lifetime_units)], [[3], [3]]);
+  const [{ gross_added_units: added, corrected_units: back }] = all(s.sqlite, 'global_counter');
+  assert.deepEqual([added, back], [15, 5]);
+});
+
+test('another website can’t add or take back in somebody’s browser', async () => {
+  const s = start({ withoutAccount: true });
+  const b = await inside(s);
+  for (const headers of [{ origin: 'https://other.example.com' }, { 'content-type': 'text/plain' }]) {
+    assert.equal((await add(b, 5, { headers })).body.code, 'NOT_FROM_THE_APP');
+    assert.equal((await b.ask('/v1/additions/undo', { method: 'POST', body: '{}', headers })).body.code, 'NOT_FROM_THE_APP');
+  }
+  assert.deepEqual(all(s.sqlite, 'additions'), []);
+});
+
+test('over the limit of an address nothing is added or taken back, and the address is in no log line or table', async () => {
+  const asked = [];
+  let over = false;
+  const s = start({ withoutAccount: true, limits: { account: async () => true, signIn: async () => true, add: async (request) => { asked.push(request.headers.get('cf-connecting-ip')); return !over; } } });
+  const b = await inside(s);
+  const code = crypto.randomUUID();
+  assert.equal((await add(b, 5, { code, headers: { 'cf-connecting-ip': '192.0.2.7' } })).status, 201);
+  over = true;
+  assert.deepEqual([(await add(b, 5)).body.code, (await undo(b, code)).body.code], ['TOO_MANY', 'TOO_MANY']);
+  assert.deepEqual([all(s.sqlite, 'additions').map((r) => [r.units, r.undone]), asked[0], asked.length], [[[5, 0]], '192.0.2.7', 3]);
+  const tables = s.sqlite.prepare("SELECT name FROM sqlite_schema WHERE type = 'table'").all().map((r) => all(s.sqlite, r.name));
+  assert.ok(!JSON.stringify([tables, s.logs]).includes('192.0.2.7'));
+});
+
+test('the limit on the host counts each address by itself', async () => {
+  const keys = [];
+  const [sqlite, journal] = databases();
+  const d1 = (db) => ({ prepare: (sql) => ({ bind: (...values) => ({ all: async () => ({ results: db.prepare(sql).all(...values) }), run: () => db.prepare(sql).run(...values) }) }), batch: async (list) => { for (const one of list) one.run(); } });
+  const env = { SITE_CODE: CODE, OPEN: 'yes', COUNT_WITHOUT_ACCOUNT: 'on', DB: d1(sqlite), JOURNAL: d1(journal), ADD_LIMIT: { limit: async ({ key }) => { keys.push(key); return { success: false }; } } };
+  const gate = await worker.fetch(new Request(`${ORIGIN}/gate`, { method: 'POST', body: new URLSearchParams({ code: CODE }) }), env);
+  const cookie = gate.headers.get('set-cookie').split(';')[0];
+  const answer = await worker.fetch(new Request(`${ORIGIN}/v1/additions`, { method: 'POST', body: '{}', headers: { cookie, origin: ORIGIN, 'content-type': 'application/json', 'cf-connecting-ip': '192.0.2.7' } }), env);
+  assert.deepEqual([answer.status, keys], [429, ['192.0.2.7']]);
+});
+
+test('with it on the shared total changes at most once a day, after enough separate additions, and ended codes go, also once it is off', async () => {
+  const s = start({ withoutAccount: true });
+  s.clock.now = (Math.floor(s.clock.now / DAY) + 1) * DAY + 1; // just after midnight, UTC
+  const b = await inside(s);
+  const shown = async () => { await s.tick(); return (await b.ask('/v1/total')).body.total; };
+  for (let n = 0; n < 4; n += 1) await add(b, 60);
+  const back = crypto.randomUUID();
+  await add(b, 60, { code: back });
+  await undo(b, back); // doesn't count as one
+  assert.equal(await shown(), null); // one too few
+  await add(b, 30);
+  assert.equal(await shown(), null); // the day is used
+  s.clock.now += DAY - 2;
+  assert.equal(await shown(), null);
+  s.clock.now += 2;
+  await b.enter();
+  assert.equal(await shown(), 200); // 270, rounded down
+  for (let n = 0; n < 5; n += 1) await add(b, 60);
+  s.clock.now += DAY - 2 * MINUTE;
+  assert.equal(await shown(), 200);
+
+  const off = start({ stores: [s.sqlite, s.journal] });
+  off.clock.now = s.clock.now + 3 * MINUTE; // the first five have ended
+  await off.tick();
+  assert.equal(all(s.sqlite, 'additions').length, 5);
+  assert.deepEqual(all(s.sqlite, 'global_counter').map((r) => r.gross_added_units), [630]);
 });

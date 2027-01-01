@@ -18,6 +18,12 @@ async function within(limiter, key) {
 /** The switches for groups (#159): a kind is open only if its setting is exactly "on". */
 export const groupKindsOf = (env) => ({ private: env.PRIVATE_GROUPS === 'on', public: env.PUBLIC_GROUPS === 'on' });
 
+/** The switch for counting without an account (#202): on only if its setting is exactly "on". */
+export const withoutAccountOf = (env) => env.COUNT_WITHOUT_ACCOUNT === 'on';
+
+// The address is used here for this moment, and is neither stored nor logged by the app.
+const addressOf = (request) => request.headers.get('cf-connecting-ip') ?? 'unknown';
+
 const site = (env) => createSite({
   db: d1Database(env.DB),
   journal: d1Database(env.JOURNAL),
@@ -25,10 +31,11 @@ const site = (env) => createSite({
   code: env.SITE_CODE,
   open: env.OPEN === 'yes',
   groupKinds: groupKindsOf(env),
+  withoutAccount: withoutAccountOf(env),
   limits: {
     account: (id) => within(env.ACCOUNT_LIMIT, id),
-    // The address is used here for this moment, and is neither stored nor logged by the app.
-    signIn: (request) => within(env.SIGN_IN_LIMIT, request.headers.get('cf-connecting-ip') ?? 'unknown'),
+    signIn: (request) => within(env.SIGN_IN_LIMIT, addressOf(request)),
+    add: (request) => within(env.ADD_LIMIT, addressOf(request)),
   },
   log,
 });

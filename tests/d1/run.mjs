@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 const FILES = [
   'd1/only-d1.mjs', 'additions/additions.test.mjs', 'additions/schema.test.mjs', 'd1/worker.mjs', 'db/groups.test.mjs', 'db/about.test.mjs', 'groups/about.test.mjs', 'groups/switches.test.mjs', 'groups/consent.test.mjs', 'db/public.test.mjs', 'groups/public.test.mjs', 'groups/figures.test.mjs', 'groups/joining.test.mjs', 'groups/owners.test.mjs', 'groups/counting.test.mjs', 'groups/history.test.mjs', 'db/delete-group.test.mjs', 'deletion/groups.test.mjs', 'submissions/accept.test.mjs', 'submissions/correct.test.mjs', 'submissions/read.test.mjs', 'submissions/oracle.test.mjs',
   'signin/signin.test.mjs', 'signin/account.test.mjs', 'signin/display-name.test.mjs', 'deletion/steps.test.mjs', 'deletion/server.test.mjs',
-  'total/batch.test.mjs', 'total/read.test.mjs', 'total/people.test.mjs',
+  'total/batch.test.mjs', 'total/read.test.mjs', 'total/people.test.mjs', 'total/additions.test.mjs',
 ].map((file) => fileURLToPath(new URL(`../${file}`, import.meta.url)));
 
 const { status } = spawnSync(process.execPath, ['--import', new URL('./lib/instead.mjs', import.meta.url).href, '--test', ...process.argv.slice(2), ...FILES], { stdio: 'inherit', env: { GROUP_HISTORIES: '3', ...process.env } });

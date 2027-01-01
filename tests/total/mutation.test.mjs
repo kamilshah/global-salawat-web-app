@@ -17,6 +17,7 @@ const SLOT = 'a slot is used once';
 const BY_HAND = 'a number can’t be put in';
 const damaged = (reason) => `with something damaged nothing is published, the value stays, and the reason is told: ${reason}`;
 const READ = 'tests/total/read.test.mjs';
+const ADDED = 'tests/total/additions.test.mjs';
 const ONE = 'there is one of each number';
 const OLD = 'a database that held counts before';
 
@@ -76,7 +77,7 @@ const GROUPS = [
     ['a period that went back', 'last_period_id >= p.period_id', 'last_period_id = p.period_id', damaged('PERIOD')],
     ['enough people now', 'p.n >= s.min_n AND ', '', EXACTLY],
     ['not one too many now', 'p.n >= s.min_n', 'p.n > s.min_n', EXACTLY],
-    ['enough people ever', 't.n >= s.min_ever AND ', '', EXACTLY],
+    ['enough people ever', ' AND t.n >= s.min_ever', '', EXACTLY],
     ['not one too many ever', 't.n >= s.min_ever', 't.n > s.min_ever', EXACTLY],
     ['enough difference', ' AND abs(g.i / s.step * s.step - coalesce(b.published_units, 0)) >= s.min_delta', '', EXACTLY],
     ['a first value too', 'coalesce(b.published_units, 0)', 'coalesce(b.published_units, -1000)', EXACTLY],
@@ -89,6 +90,16 @@ const GROUPS = [
     ['repair to the latest period', '(SELECT max(last_period_id) FROM account_counters)', 'NULL', 'after the number of the period'],
     ['repair of what is there', ' ON CONFLICT (id) DO UPDATE SET period_id = excluded.period_id, n = excluded.n', ' ON CONFLICT DO NOTHING', 'after the number of the period'],
     ['every value', "throw new Error(`${name} is [TBD]`)", 'continue', 'it does not start'],
+  ]],
+  [ADDED, 'src/total/batch.mjs', [
+    ['enough additions', 'a.n >= s.min_added AND ', '', 'it publishes at exactly enough separate'],
+    ['not one too many additions', 'a.n >= s.min_added', 'a.n > s.min_added', 'it publishes at exactly enough separate'],
+    ['counted again from 0', "        [COUNT_AGAIN, run],\n", '', 'it publishes at exactly enough separate'],
+    ['only its own work', 'addition_cohort SET n = 0 WHERE ${OWN}', "addition_cohort SET n = 0 WHERE ? <> ''", 'enough additions without'],
+    ['a missing number of additions', ' OR a.id IS NULL', '', 'without its number of additions'],
+    ['people too, if any of them counted', 'p.n = 0 AND s.min_added', 's.min_added', 'with counts of accounts waiting'],
+    ['no people are needed where nobody has an account', ' OR p.n = 0 AND s.min_added > 0', '', 'it publishes at exactly enough separate'],
+    ['not where people need an account', 'p.n = 0 AND s.min_added > 0', 'p.n = 0', 'where people need an account'],
   ]],
   [READ, 'src/total/read.mjs', [
     ['no parameter', "if (new URL(request.url).search) throw new SubmissionError('VALIDATION_FAILED');", '', 'a parameter is refused'],
@@ -124,5 +135,5 @@ test('each protection of the public total has a test that fails without it', { c
 });
 
 test('the unchanged copy passes, so a failure above means the removal was noticed', async (t) => {
-  for (const file of [PEOPLE, BATCH, READ, 'tests/total/history.test.mjs']) assert.deepEqual(await failingTests(t, file), []);
+  for (const file of [PEOPLE, BATCH, READ, ADDED, 'tests/total/history.test.mjs']) assert.deepEqual(await failingTests(t, file), []);
 });
