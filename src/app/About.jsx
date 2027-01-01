@@ -60,6 +60,7 @@ export function EditAbout({ person, id, about, open, refresh, onRefused }) {
         setFrom(now.about);
         return { problem: 'Another owner has changed these words. Theirs are shown above, and yours are still in the box. Save again to replace theirs.' };
       }
+      if (answer?.code === 'MEASURE_IN_FORCE') return { problem: 'These words were taken away after a report, so you can’t write new ones now.' };
       if (answer?.code === 'CONSENT_MISSING') return { problem: AGREE_ABOVE };
       if (answer?.code !== 'NOT_ALLOWED') return { problem: 'The app couldn’t be reached. Please try again.' };
       onRefused();

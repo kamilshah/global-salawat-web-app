@@ -9,6 +9,8 @@ import { NOW, until } from './page.mjs';
 export const handy = (p) => Object.assign(p, {
   fits: async (what) => assert.deepEqual(await p.evaluate(`(${audit})()`), [], what),
   write: async (field, text) => { await p.click('textbox', field); await p.evaluate('document.activeElement.select()'); await p.type(text); },
+  /** Picks from a list, once both are there. */
+  choose: (label, value) => until(() => p.evaluate(`(() => { const s = [...document.querySelectorAll('label')].find((l) => l.textContent === ${JSON.stringify(label)})?.control; const o = [...s?.options ?? []].find((o) => o.textContent === ${JSON.stringify(value)}); if (!o) return false; s.value = o.value; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`), `"${value}" under "${label}"`),
   at: () => p.evaluate('location.hash'),
   focused: (words) => until(() => p.evaluate(`document.activeElement?.textContent === ${JSON.stringify(words)}`), `the focus on "${words}"`),
   again: async () => { await p.lookAway(); await p.lookBack(); },

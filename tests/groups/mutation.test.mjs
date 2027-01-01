@@ -58,9 +58,27 @@ const GROUPS = [
   ]],
   ['consent', 'src/signin/handler.mjs', [
     ['to the words that are asked now', 'WHERE account_id = ? AND words_version = ? AND withdrawn_at IS NULL\', accountId, CONSENT_VERSION', 'WHERE account_id = ? AND withdrawn_at IS NULL\', accountId', 'consent to older words'],
-    ['not one that was taken back', ' AND withdrawn_at IS NULL', '', KEPT],
+    ['not one that was taken back', "AND words_version = ? AND withdrawn_at IS NULL'", "AND words_version = ?'", KEPT],
     ['agreeing takes a true yes', 'need(said.agreed === true && Object.keys(said).length === 1);', '', 'a count that was stored before'],
   ]],
+  ['withdrawal', 'src/signin/handler.mjs', [
+    ['the groups are left', "AND o.role = 'OWNER' AND o.account_id <> group_members.account_id)`, id]", 'AND 1 = 0)`, id]', 'one request stops'],
+    ['but not one that only they own', "AND o.role = 'OWNER' AND o.account_id <> group_members.account_id)`, id]", ')`, id]', 'an only owner leaves'],
+    ['only what was given', 'need(until); // there was nothing to take back', '', 'it can be taken back only'],
+    ['nothing else in the body', 'need(Object.keys(await readBody(request)).length === 0);', '', 'it can be taken back only'],
+    ['the day is told', '(last + DAYS_TO_AGREE_AGAIN * DAY)', '(last)', 'one request stops'],
+  ]],
+  ['withdrawal', 'src/deletion/steps.mjs', [
+    ['not before the days are over', '- DAYS_TO_AGREE_AGAIN * 86_400_000', '', 'after 14 days'],
+    ['not who agreed again', 'HAVING count(*) = count(withdrawn_at) AND', 'HAVING', 'after 14 days'],
+    ['the account, asked again in the same piece', " AND state = 'ACTIVE' AND id IN (${TAKEN_BACK})`, month, id, before]", " AND state = 'ACTIVE'`, month, id]", 'agreeing just before'],
+    ['the group, asked again in the same piece', ' AND ? IN (${TAKEN_BACK})`, month, id, id, before]', '`, month, id]', 'agreeing just before'],
+  ]],
+  ['withdrawal', HANDLER, [
+    ['handing over is leaving', ', [LEAVES_NOW, group, id]]', ']', 'an only owner leaves'],
+    ['only for who took it back', " WHERE account_id = group_members.account_id AND withdrawn_at IS NULL)", ' WHERE 1 = 0)', 'who has not taken it back'],
+  ]],
+  ['withdrawal', 'src/submissions/accept.mjs', [['the database’s own refusal is told', ", 'CONSENT_MISSING'", '', 'a count or a joining']]],
   ['joining', HANDLER, [
     ['the tick', 'const ticked = (value) => value === true;', 'const ticked = () => true;', RIGHT],
     ['nothing else in the body', 'Object.keys(body).every((name) => Object.hasOwn(all, name)) && ', '', RIGHT],
@@ -75,7 +93,7 @@ const GROUPS = [
     ['a member learns nothing from an ended link', 'WHERE i.token_hash = ? AND i.ends_at > ? AND g.state = \'ACTIVE\'`;', "WHERE i.token_hash = ? AND ? > 0 AND g.state = 'ACTIVE'`;", ENDS],
     ['ended links are removed', 'await db.batch([removeEnded(now), [', 'await db.batch([[', ENDS],
     ['one answer for a link', "need(found, 'INVITATION_ENDED');", "need(found, token.length === 43 ? 'INVITATION_ENDED' : 'VALIDATION_FAILED');", SAME_LINK],
-    ['one answer for a group', "need(member, 'GROUP_NOT_FOUND');\n    return", "need(member, (await db.all('SELECT 1 FROM groups WHERE id = ?', body.group)).length ? 'NOT_ALLOWED' : 'GROUP_NOT_FOUND');\n    return", SAME_GROUP],
+    ['one answer for a group', "need(member, 'GROUP_NOT_FOUND');\n    need(!member.hidden", "need(member, (await db.all('SELECT 1 FROM groups WHERE id = ?', body.group)).length ? 'NOT_ALLOWED' : 'GROUP_NOT_FOUND');\n    need(!member.hidden", SAME_GROUP],
     ['the right to invite', "(member.role === 'OWNER' || member.may_invite), 'NOT_ALLOWED');", "true, 'NOT_ALLOWED');", 'only an owner, or a member who may'],
     ['the right to invite, when it is stored', " AND (role = 'OWNER' OR may_invite = 1) AND", ' AND', BETWEEN],
     ['the link, when it is used', 'WHERE i.token_hash = ? AND i.ends_at > ? AND g.state = \'ACTIVE\' AND NOT', 'WHERE i.token_hash = ? AND i.ends_at > ? + 1e12 AND g.state = \'ACTIVE\' AND NOT', WHOLE],
@@ -114,7 +132,7 @@ const GROUPS = [
     ['refused is refused', '/LEDGER_LIVE_DUPLICATE|GROUP_MEMBERSHIP_INVALID|GROUP_DAILY_LIMIT/', '/LEDGER_LIVE_DUPLICATE|GROUP_DAILY_LIMIT/', 'a count for a group that the person'],
   ]],
   ['counting', 'src/submissions/request.mjs', [['the group is part of the op', "units, source, groupId, claimedAt, null, null", 'units, source, null, claimedAt, null, null', 'the same op for another group']]],
-  ['counting', 'src/submissions/read.mjs', [['nothing of a group that they left', ' AND group_members.account_id = entry.account_id) AS', ') AS', 'a person’s own entries']]],
+  ['counting', 'src/submissions/read.mjs', [['nothing of a group that they left', ' AND group_members.account_id = entry.account_id\n', '\n', 'a person’s own entries']]],
   ['counting', HANDLER, [
     ['nothing left is not shown', ' HAVING sum(l.units) > 0', '', 'a correction takes it off'],
     ['only this group', 'WHERE l.group_id = ? AND l.attributed_month', 'WHERE ? IS NOT NULL AND l.attributed_month', ONCE],
@@ -133,7 +151,7 @@ const GROUPS = [
   ]],
   ['counting', 'migrations/0017_ledger_group_accepted.sql', [['only the rows of the day are read', 'CREATE INDEX ledger_group_accepted ON ledger (group_id, accepted_at) WHERE group_id IS NOT NULL;', '', 'the total reads only']]],
   ['joining', 'src/routes.mjs', [['only from the app', 'change(`group-${name}`, handle)', 'handle', NOTHING]]],
-  ['joining', 'src/submissions/accept.mjs', [['the only owner is told why', "['ACCOUNT_DELETING', 'GROUP_NEEDS_OWNER'].includes(error?.message)", "error?.message === 'ACCOUNT_DELETING'", 'the only owner can’t leave']]],
+  ['joining', 'src/submissions/accept.mjs', [['the only owner is told why', "'GROUP_NEEDS_OWNER', 'CONSENT_MISSING'", "'CONSENT_MISSING'", 'the only owner can’t leave']]],
 ];
 
 // Public groups (#151).
@@ -160,7 +178,7 @@ GROUPS.push(['switches', HANDLER, [
   ['told as closed', '...(!isOpen(g.visibility) && { closed: true })', '...{}', NOPRIVATE],
   ['no public group is joined', "need(open.public, 'GROUP_NOT_FOUND');\n", '', NOPUBLIC],
   ['no public group is listed', 'open.public ? await db.all(LISTED, id, id) : []', 'await db.all(LISTED, id, id)', NOPUBLIC],
-  ['nothing is counted into a closed one', 'return Boolean(found) && !isOpen(found.visibility);', 'return false;', NOCOUNT],
+  ['nothing is counted into a closed one', ' || !isOpen(found.visibility));', ');', NOCOUNT],
   ['no new right to invite', "need(!(asked && !kinds.private), 'NOT_ALLOWED');", '', 'while private groups are closed'],
   ['the words stay', "need(isOpen((await membership(group, id))?.visibility), 'NOT_ALLOWED');", '', CLOSEDWORDS],
 ]]);
@@ -173,7 +191,7 @@ GROUPS.push(['public', HANDLER, [
   ['blocked only if asked', '...(block ? [[', '...(true ? [[', BLOCKED],
   ['a block is stored', '...(block ? [[', '...(false ? [[', BLOCKED],
   ['the blocked see no such group', "need((await db.all(listed, group)).length && !(await blocked()), 'GROUP_NOT_FOUND');", "need((await db.all(listed, group)).length, 'GROUP_NOT_FOUND');", BLOCKED],
-  ['nor in the list', "g.state = 'ACTIVE' AND ${NOT_BLOCKED} ORDER BY", "g.state = 'ACTIVE' AND (1 OR ${NOT_BLOCKED}) ORDER BY", BLOCKED],
+  ['nor in the list', "AND NOT ${HIDDEN} AND ${NOT_BLOCKED} ORDER BY", "AND NOT ${HIDDEN} AND (1 OR ${NOT_BLOCKED}) ORDER BY", BLOCKED],
   ['nobody blocked is told', "need(false, 'NOT_FOUND'); // they had gone", '// they had gone', GONE],
   ['only in a public group', "need(!block || visibility === 'PUBLIC', 'NOT_ALLOWED');", '', BLOCKS],
 ]]);
@@ -199,7 +217,7 @@ GROUPS.push(['figures', HANDLER, [
 GROUPS.push(['public', 'src/submissions/handler.mjs', [['the daily limit is told', '|GROUP_DAILY_LIMIT/', '/', 'a count over the daily limit']]]);
 GROUPS.push(['public', HANDLER, [
   ['only public ones are listed', "WHERE g.visibility = 'PUBLIC' AND g.state", 'WHERE g.state', LISTED],
-  ['only public ones are joined', "const listed = \"SELECT name FROM groups WHERE id = ? AND visibility = 'PUBLIC' AND state = 'ACTIVE'\";", "const listed = \"SELECT name FROM groups WHERE id = ? AND state = 'ACTIVE'\";", HIDDEN],
+  ['only public ones are joined', "const listed = `SELECT name FROM groups g WHERE id = ? AND visibility = 'PUBLIC' AND", "const listed = `SELECT name FROM groups g WHERE id = ? AND", HIDDEN],
   ['the tick before joining from the list', "change('group-join-public', { group: isText, agreed: ticked }", "change('group-join-public', { group: isText, agreed: () => true }", JOINS],
   ['how many public groups there are', "ROOM_FOR_ONE_MORE} AND ${ROOM_FOR_A_PUBLIC_ONE}`", "ROOM_FOR_ONE_MORE} AND (1 OR ${ROOM_FOR_A_PUBLIC_ONE})`", MANY],
   ['how many are in a public group', 'WHERE group_id = groups.id) < ? AND', 'WHERE group_id = groups.id) < 1000 + ? AND', MANY],
@@ -246,6 +264,31 @@ GROUPS.push(['about', HANDLER, [
   ['www in any case', '[Ww]{3}\\.', 'www\\.', REFUSED],
   ['a number begins at its beginning', '(?<!\\p{Nd}[ ().-]{0,2})', '', ALLOWED],
   ['empty is none', 'text || null', 'text', ALLOWED],
+]]);
+
+// Reporting a problem (#165 part 5).
+const REPORTS = 'a member reports the group';
+const MEMBERS_ONLY = 'only a member reports';
+const MEANWHILE = 'what changes between the look and the save';
+const ONE_REPORT = 'a report sent again';
+const SO_MANY = 'there are only so many a day';
+const HIDDEN_CHARACTERS = 'the words keep what somebody wrote';
+GROUPS.push(['report', HANDLER, [
+  ['about somebody, or nobody', "(subject === 'MEMBER') === (ref !== null) && ", '', MEMBERS_ONLY],
+  ['something else is said in words', "(text || reason !== 'OTHER')", 'true', MEMBERS_ONLY],
+  ['a known reason', 'Object.hasOwn(REASONS, why)', 'why in REASONS', MEMBERS_ONLY],
+  ['nobody reports themselves', "      need(found.account_id !== id);\n    };", '    };', MEMBERS_ONLY],
+  ['a report belongs to the person', 'report of ${id} ${key}', 'report of ${key}', ONE_REPORT],
+  ['stored is said first', 'if (!(await isStored())) {\n      await look();', 'await look();\n    if (!(await isStored())) {', ONE_REPORT],
+  ['a member still, when it is stored', 'WHERE g.id = ? AND m.account_id = ? AND (?', "WHERE g.id = ? AND (1 OR m.account_id = ?) AND (?", MEANWHILE],
+  ['who is reported is there still', "(? = 'MEMBER') = (r.ref IS NOT NULL)", '? IS NOT NULL', MEANWHILE],
+  ['how many', 'WHERE reporter_id = ? AND day = ?) < ?', 'WHERE reporter_id = ? AND day = ?) < 1000 + ?', SO_MANY],
+  ['how many for each person', 'FROM reports WHERE reporter_id = ? AND day', 'FROM reports WHERE ? IS NOT NULL AND day', SO_MANY],
+  ['how many a day', 'WHERE reporter_id = ? AND day = ?) < ?', 'WHERE reporter_id = ? AND ? IS NOT NULL) < ?', SO_MANY],
+  ['cleaned before storing', 'const text = cleanReport(given);', 'const text = given;', REPORTS],
+]], ['report', 'src/groups/report.mjs', [
+  ['a length', '[...text].length > LONGEST_REPORT ? undefined : ', '', HIDDEN_CHARACTERS],
+  ['no hidden characters', "replace(/(?![\\n\\u200c\\u200d])[\\p{Cc}\\p{Cf}\\p{Cs}]/gu, '')", "replace('', '')", HIDDEN_CHARACTERS],
 ]]);
 
 function failingTests(t, file, target, edit) {

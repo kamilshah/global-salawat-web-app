@@ -211,6 +211,11 @@ const GROUPS = [
       ['the words for a made-up one', '<strong>Use a made-up name. Don’t enter a real one.</strong>', "''", 'sign-up asks for'],
       ['filled in', "MADE_UP ? madeUpName() : ''", "''", 'sign-up asks for'],
     ]],
+    ['withdrawal', 'src/app/App.jsx', [
+      ['after a lost answer the server is asked', 'if (!until) return lookAtConsent(account);', 'if (!until) return false;', 'a lost answer is looked up'],
+      ['taken back elsewhere is told', ' lookAtConsent(lastAccount());', '', 'a page that was open'],
+    ]],
+    ['withdrawal', 'src/app/Group.jsx', [['what was done is told although the group has gone', "{told.note && <p className=\"note\" role=\"status\">{told.note}</p>}{other}", '{other}', 'an only owner is told']]],
     ['consent', 'src/app/SignedOut.jsx', [['the second box must be ticked', 'consent: !consent && AGREE_FIRST', 'consent: false', 'sign-up makes no account']]],
     ['consent', 'src/app/api.mjs', [['a refusal for consent is an answer, not a lost connection', " && answer.code !== 'CONSENT_MISSING'", '', 'making, inviting, describing']]],
     ['consent', 'src/app/Groups.jsx', [['the word about it goes with the question', 'if (consented) setTold', 'if (false) setTold', 'making, inviting, describing']]],
@@ -219,7 +224,7 @@ const GROUPS = [
     ['consent', 'src/app/App.jsx', [
       ['asked of who never agreed', 'person.consented === false && name', 'false && name', 'somebody who signed up'],
       ['not above deleting', "&& name !== 'delete' && <Consent", '&& <Consent', 'the question does not stand'],
-      ['asked once something is refused for it', 'useEffect(() => onUnagreed(() => change({ consented: false })), []);', '', 'a page that was open already'],
+      ['asked once something is refused for it', 'change({ consented: false }); lookAtConsent(lastAccount()); }), []);', '}), []);', 'a page that was open already'],
       ['no agreeing without the tick', 'if (!agreed) return setTold({ wrong: AGREE_FIRST });', '', 'somebody who signed up'],
     ]],
     ['name', 'src/app/SignedOut.jsx', [['the app looks first', 'name: !cleanName(name) && NAME_WRONG', 'name: false', 'sign-up asks for']]],
@@ -480,6 +485,67 @@ GROUPS.push(
   ]],
 );
 
+// Reporting a problem (#165 part 5).
+const SENDS = 'a member reports somebody';
+const TWICE = 'after a lost answer it is sent once';
+const LEFT = 'who is not in the group any more';
+if (findBrowser()) GROUPS.push(['report', 'src/app/Report.jsx', [
+  ['said first that nobody reads it at once', '<strong>Nobody reads this at once.</strong>', '', SENDS],
+  ['who it is about', "...(subject === 'MEMBER' && !member && { member: 'Choose who it is about.' }),", '', SENDS],
+  ['the same report on a second try', 'key: key.current', 'key: crypto.randomUUID()', TWICE],
+  ['another report for other words', 'key.current = crypto.randomUUID(); setGiven', 'setGiven', TWICE],
+  ['the limit is told', "if (answer?.code === 'REPORT_LIMIT') return { limit: true };", '', 'at the limit'],
+  ['who has left is told', "if (answer?.code === 'NOT_FOUND')", 'if (false)', 'who is reported and has just left'],
+  ['the address for who is not in it', '{group === null && <Contact', '{false && <Contact', LEFT],
+]], ['report', 'src/app/Groups.jsx', [['the address under Groups', '<Contact person={person}>A problem in a group that you have left? Write to</Contact>', 'null', LEFT]]],
+['report', 'src/app/Group.jsx', [['a way to it when managing', '      <div className="row"><ReportLink id={id} /></div>\n', '', 'an owner finds it']]]);
+
+// The operator's page (#165 part 6).
+const DEALS = 'the reports are shown after the code';
+if (findBrowser()) GROUPS.push(['operator', 'src/app/Operator.jsx', [
+  ['a wrong code is told', "if (answer?.code === 'OPERATOR_CODE') return { problem: 'That isn’t the code.' };", '', DEALS],
+  ['a locked code is told', "if (answer?.code === 'OPERATOR_LOCKED') return { problem: 'Too many wrong codes. Wait for the next hour.' };", '', 'too many wrong codes'],
+  ['a reason first', 'if (!words) { setTold', 'if (false) { setTold', DEALS],
+  ['the code is asked again', 'await refresh(); // the visit', '// the visit', 'when a visit has ended'],
+  ['a failure is told', 'if (!answer) return { problem: AGAIN };', '', 'a failure to read'],
+  ['that the group has gone', '<p>The group has been deleted.</p>', 'null', 'what was deleted'],
+  ['nothing for who is not listed', "if (data.code === 'NOT_FOUND')", 'if (false)', 'whoever isn’t listed'],
+]]);
+
+// What an operator does (#165 part 6).
+const TAKES = 'a description is taken away';
+const FIRST_GROUPS = 'suspending an only owner';
+if (findBrowser()) GROUPS.push(['operator', 'src/app/Act.jsx', [
+  ['a reason before anything is done', '...(wrongWhy(cleanReport(why)) && { why: wrongWhy(cleanReport(why)) })', '', TAKES],
+  ['what is in force can be lifted', 'measures.filter(inForce), true', 'measures.filter(inForce), false', TAKES],
+  ['the one who was chosen', "about === 'person' ? given.member : ", "about === 'person' ? '' : ", 'a name is given'],
+  ['which groups go first', 'if (answer.groups) {', 'if (false) {', FIRST_GROUPS],
+  ['the group that was chosen', "about === 'group' ? given.group : ''", "''", FIRST_GROUPS],
+  ['a question before deleting', "given.kind === 'DELETE' ? setAsking(true) : send()", 'send()', FIRST_GROUPS],
+  ['why it was refused', 'if (REFUSED[answer.code]) return', 'if (false) return', 'what the server refuses'],
+]]);
+
+// What people are told of what an operator has done (#165 part 6).
+const DONE_TO = 'the Groups screen says what was done';
+const HIDES = 'a hidden group is listed';
+const WAITS = 'a suspended person is told';
+const TAKES_BACK = 'a suspended person who takes';
+if (findBrowser()) GROUPS.push(['notices', 'src/app/Notices.jsx', [
+  ['that it is lifted', 'const over = n.liftedDay && lifted;', 'const over = false;', DONE_TO],
+  ['where to object', '<Contact person={person}>If you think this is wrong, write to</Contact>', '', DONE_TO],
+  ['a lost reason', '<p>The reason was not kept.</p>', 'null', 'a reason that was lost'],
+  ['why it is hidden', '{data && <Notices person={person} groups={data} only={id} />}', '', HIDES],
+  ['its only owner deletes it', "group.onlyOwner ? 'delete' : 'leave'", "'leave'", 'its only owner'],
+]], ['notices', 'src/app/Groups.jsx', [
+  ['no buttons that would be refused', '!none && !person.suspended && (', '!none && (', WAITS],
+]], ['notices', 'src/app/App.jsx', [
+  ['told on every screen', '{person.suspended && <Suspended />}', '', WAITS],
+  ['told once it is refused', "if (code === 'ACCOUNT_SUSPENDED') return change({ suspended: true });", '', 'a page that was open already'],
+  ['when the account goes', '(!person.suspended || person.deleted_after) &&', '!person.suspended &&', TAKES_BACK],
+]], ['notices', 'src/app/Name.jsx', [['a held name', "kept instanceof HeldError ?", 'false ?', 'a name or words']]],
+['notices', 'src/app/About.jsx', [['held words', "answer?.code === 'MEASURE_IN_FORCE'", 'false', 'a name or words']]],
+['notices', 'src/app/Group.jsx', [['the way out of a hidden group', 'const other = hidden ?', 'const other = false ?', HIDES]]]);
+
 function failingTests(t, file, target, edit, only = {}, more = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'app-mutant-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -509,5 +575,5 @@ test('each protection of the app and the local server has a test that fails with
 
 test('the unchanged copy passes, so a failure above means the removal was noticed', async (t) => {
   assert.deepEqual(await failingTests(t, 'server', 'src/app/app.css', (source) => source), []);
-  if (findBrowser()) for (const file of ['home', 'count', 'history', 'access', 'signin', 'leaving', 'everybody', 'deleting', 'total', 'name', 'groups', 'about']) assert.deepEqual(await failingTests(t, file, 'src/app/app.css', (source) => source), []);
+  if (findBrowser()) for (const file of ['home', 'count', 'history', 'access', 'signin', 'leaving', 'everybody', 'deleting', 'total', 'name', 'groups', 'about', 'report', 'operator']) assert.deepEqual(await failingTests(t, file, 'src/app/app.css', (source) => source), []);
 });

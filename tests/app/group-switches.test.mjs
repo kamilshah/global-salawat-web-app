@@ -86,6 +86,7 @@ test('Groups with switches, on the screens', { skip: binary ? false : 'no Chrome
 
     page('with both off and no group, the screen says groups are not open and offers nothing', OFF, async (p) => {
       await p.shows('Groups aren’t open yet. Counting works without one.');
+      await not(p, 'A problem in a group');
       await not(p, 'Create a group', 'Find a public group', 'Join with an invitation');
     }, { member: false }),
 

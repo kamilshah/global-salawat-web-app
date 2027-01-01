@@ -4,6 +4,7 @@ import { changeGroup, readGroup } from './api.mjs';
 import { Ask, Button, Problem, focusHeading, number, takeAway } from './controls.jsx';
 import { dateIn, dayName, monthName, timeIn } from './days.mjs';
 import { AGREE_ABOVE, Daily, Draft, Name, useAsk } from './Groups.jsx';
+import { HiddenGroup } from './Notices.jsx';
 import { Owners, Published } from './PublicGroups.jsx';
 import { useFresh } from './useGroups.mjs';
 
@@ -13,18 +14,20 @@ const NOT_OWNER = 'You are not an owner any more, so nothing was changed.';
 /** A word of the app itself, which must not look like a name. */
 const Tag = ({ children }) => <> <span className="tag">{children}</span></>;
 const Tags = ({ of }) => <>{of.you && <Tag>you</Tag>}{of.owner ? <Tag>owner</Tag> : of.mayInvite && <Tag>can invite</Tag>}</>;
+const ReportLink = ({ id }) => <a className="button" href={`#report.${id}`}>Report a problem</a>;
 const SeeGroups = () => <a className="button primary" href="#groups">See your groups</a>;
 
 /**
  * Reads the group for a screen. other: what to show in place of the group while it can't be shown. keep: once shown, a group that can't
  * be read again stays, with stale above it, so that what a person typed there isn't lost.
  */
-function useGroup(person, id, totals, keep = false) {
+export function useGroup(person, id, totals, keep = false) {
   const read = useFresh(useCallback(() => readGroup(person.account, id ?? ''), [person.account, id]), totals.read);
   const again = () => { focusHeading(); read.readAgain(); };
-  const kept = keep && read.data;
+  const hidden = read.data?.hidden;
+  const kept = keep && !hidden && read.data;
   const stale = kept && read.state === 'failed' ? <div className="note warn" role="alert"><p>This group couldn’t be read again, so what is shown may be out of date. Nothing has been lost.</p><Button onClick={again}>Try again</Button></div> : null;
-  const other = kept ? null : read.state === 'loading' ? <p>Loading this group…</p>
+  const other = hidden ? <HiddenGroup person={person} totals={totals} id={id} /> : kept ? null : read.state === 'loading' ? <p>Loading this group…</p>
     : read.state === 'failed' ? <><p role="alert">This group can’t be loaded. Nothing has been lost.</p><Button onClick={again}>Try again</Button></>
       : !read.data ? <><p role="status">You’re not in this group, or it has gone.</p><SeeGroups /></> : null;
   return { group: read.data, other, stale, refresh: read.refresh };
@@ -86,6 +89,7 @@ export function Group({ person, totals, id }) {
       {group.onlyOwner && <p className="muted">You are the only owner. Before you can leave, make another member an owner, or delete the group.</p>}
       <div className="row">
         {(group.mayInvite || group.owner) && <a className="button" href={`#${group.owner ? 'manage' : 'invite'}.${id}`}>{group.owner ? 'Manage group' : 'Invite'}</a>}
+        <ReportLink id={id} />
         {!group.onlyOwner && <Button className="danger" once onClick={() => setLeaving(true)}>Leave group</Button>}
       </div>
       {leaving && (
@@ -120,7 +124,7 @@ export function ManageGroup({ person, totals, id }) {
     });
   };
   if (told.done) return <><p className="note" role="status"><strong><Name>{told.done}</Name></strong> is deleted. What was counted stays in everybody’s own total and in the shared one.</p><SeeGroups /></>;
-  if (other) return other;
+  if (other) return <>{told.note && <p className="note" role="status">{told.note}</p>}{other}</>; // who took their consent back is out once they hand it over
   const member = asking?.member;
   const name = member && <Name>{member.name}</Name>;
   // Inviting and becoming an owner send null for the other one, which another owner may have changed since. Who is stopped being an owner loses both.
@@ -156,6 +160,7 @@ export function ManageGroup({ person, totals, id }) {
           <DeleteGroup onDelete={() => change('delete', { agreed: true })} />
         </>
       )}
+      <div className="row"><ReportLink id={id} /></div>
       {asking?.about === 'links' && (
         <Ask title="Withdraw all links?" yes="Withdraw them" no="Keep them" onYes={() => change('withdraw', {}, group.closed ? 'No link works any more.' : 'No link works any more. You can make a new one.')} onNo={() => setAsking(null)}>
           <p>Nobody can join with the links that were given out, by you or anybody else. Members stay in the group.</p>

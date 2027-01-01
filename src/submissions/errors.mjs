@@ -1,5 +1,5 @@
 // The answers a submission or correction can be refused with. OP_* names, MONTH_CLOSED, LIMIT_EXCEEDED and GROUP_MEMBERSHIP_INVALID are on the ADR-002 interface sheet.
-// Proposed, sheet bump pending: VALIDATION_FAILED, UNAUTHENTICATED, SIGN_UP_ENDED, NOT_FROM_THE_APP, NOT_FOUND, ACCOUNT_DELETING, ACCOUNT_DELETED, STORAGE_TRANSIENT, INTERNAL, TOO_MANY, GROUP_DAILY_LIMIT, CONSENT_MISSING, GROUP_NOT_FOUND, NOT_ALLOWED, INVITATION_ENDED, GROUP_NEEDS_OWNER, GROUP_LIMIT, PUBLIC_GROUPS_FULL, ABOUT_CHANGED, DAY_FULL, UNDO_ENDED, and every status except 409, 401 and 500.
+// Proposed, sheet bump pending: VALIDATION_FAILED, UNAUTHENTICATED, SIGN_UP_ENDED, NOT_FROM_THE_APP, NOT_FOUND, ACCOUNT_DELETING, ACCOUNT_DELETED, STORAGE_TRANSIENT, INTERNAL, TOO_MANY, GROUP_DAILY_LIMIT, CONSENT_MISSING, GROUP_NOT_FOUND, NOT_ALLOWED, INVITATION_ENDED, GROUP_NEEDS_OWNER, GROUP_LIMIT, PUBLIC_GROUPS_FULL, ABOUT_CHANGED, DAY_FULL, UNDO_ENDED, REPORT_LIMIT, OPERATOR_CODE, OPERATOR_LOCKED, REPORT_DEALT, MEASURE_IN_FORCE, MEASURE_TAKEN, GROUP_HIDDEN, GROUP_NOT_HIDDEN, ACCOUNT_SUSPENDED, and every status except 409, 401 and 500.
 export const ERRORS = Object.freeze({
   VALIDATION_FAILED: { status: 400, retryable: false, message: 'The request is not valid.' },
   UNAUTHENTICATED: { status: 401, retryable: false, message: 'Sign in first.' },
@@ -29,6 +29,18 @@ export const ERRORS = Object.freeze({
   // Counting without an account (#202). The first means that it is surely not counted, and that it can be sent again later.
   DAY_FULL: { status: 429, retryable: true, message: 'The limit for today is reached, so it was not counted yet.' },
   UNDO_ENDED: { status: 410, retryable: false, message: 'This can no longer be taken back.' },
+  REPORT_LIMIT: { status: 422, retryable: false, message: 'You have sent as many reports as you can today.' },
+  // Refused by the database itself: an operator has taken the words or the name away (#165 part 6).
+  MEASURE_IN_FORCE: { status: 403, retryable: false, message: 'This was taken away after a report, and can’t be changed now.' },
+  GROUP_HIDDEN: { status: 403, retryable: false, message: 'This group is hidden after a report. You can still leave it.' },
+  // Nothing is stored. Retryable, so that the app keeps a count until the account is no longer suspended (#165 part 6).
+  ACCOUNT_SUSPENDED: { status: 403, retryable: true, message: 'Your account is suspended after a report. Nothing was counted or changed.' },
+  // Only operators (#165 part 6) are told these.
+  OPERATOR_CODE: { status: 403, retryable: false, message: 'Enter the operator code.' },
+  OPERATOR_LOCKED: { status: 429, retryable: false, message: 'Too many wrong codes. Wait for the next hour.' },
+  REPORT_DEALT: { status: 409, retryable: false, message: 'This report is dealt with already.' },
+  GROUP_NOT_HIDDEN: { status: 409, retryable: false, message: 'Hide the group first.' },
+  MEASURE_TAKEN: { status: 409, retryable: false, message: 'This is done already, with another reason.' },
   // Retryable, so a client never drops a count because of a server fault. Sending the same op again cannot count it twice while its key is live.
   INTERNAL: { status: 500, retryable: true, message: 'Something went wrong. Please try again.' },
   // Only the private test site: it is behind a code, and can be closed.
