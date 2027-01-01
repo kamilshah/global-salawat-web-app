@@ -42,6 +42,7 @@ test('Signing in, for everybody', { skip: binary ? false : 'no Chrome or Chromiu
       await p.click('link', name);
       if ((await p.find('heading', /^(Home|Before you start)$/)).name === 'Home') return;
       await p.click('checkbox', /18 or over/);
+      await p.click('checkbox', /I agree/);
       await p.click('button', 'Continue');
       await p.find('heading', 'Home');
     },
@@ -197,6 +198,8 @@ test('Signing in, for everybody', { skip: binary ? false : 'no Chrome or Chromiu
       await p.evaluate('document.activeElement.blur()');
       await p.press(/18 or over/, ' ');
       await until(async () => (await p.find('checkbox', /18 or over/)).checked === 'true', 'the box to be ticked');
+      await p.press(/I agree/, ' ');
+      await until(async () => (await p.find('checkbox', /I agree/)).checked === 'true', 'the second box to be ticked');
       await p.tabTo('Time zone');
       for (const key of 'Asia/Kar') await p.send('Input.dispatchKeyEvent', { type: 'keyDown', key, text: key }); // typing finds it in the list
       await until(() => p.evaluate("document.querySelector('select').value === 'Asia/Karachi'"), 'the zone that was typed');
@@ -254,6 +257,7 @@ test('Signing in, for everybody', { skip: binary ? false : 'no Chrome or Chromiu
       await p.key('Enter');
       await p.find('heading', 'Before you start');
       await p.click('checkbox', /18 or over/);
+      await p.click('checkbox', /I agree/);
       await p.click('button', 'Continue');
       await p.shows('You haven’t counted yet');
       await p.tap(1);
@@ -275,6 +279,7 @@ test('Signing in, for everybody', { skip: binary ? false : 'no Chrome or Chromiu
       assert.equal((await p.find('checkbox', /18 or over/)).invalid, 'true');
       assert.match(await p.evaluate("document.getElementById(document.querySelector('[aria-invalid=true]').getAttribute('aria-describedby'))?.textContent ?? ''"), /^Tick the box/);
       await p.click('checkbox', /18 or over/);
+      await p.click('checkbox', /I agree/);
       await p.offline(true);
       await p.click('button', 'Continue');
       await told('alert', 'can’t be reached');

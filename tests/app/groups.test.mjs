@@ -173,6 +173,7 @@ test('Groups: the list, making one and joining', { skip: binary ? false : 'no Ch
       await p.click('link', 'Sign in with Google');
       await p.click('link', PEOPLE[0].name);
       await p.click('checkbox', /18 or over/);
+      await p.click('checkbox', /I agree/);
       await p.click('button', 'Continue');
       await p.shows('You’ve been invited to Harbour Walk.');
       await p.click('checkbox', /what members will see/);
@@ -255,6 +256,7 @@ test('Groups: the list, making one and joining', { skip: binary ? false : 'no Ch
       await p.becomes(another(s, 8));
       await p.block('*/v1/sign-up');
       await p.click('checkbox', /18 or over/);
+      await p.click('checkbox', /I agree/);
       await p.click('button', 'Continue');
       await until(async () => await p.at() === '#signin.other', 'the words about somebody else');
       assert.equal(await p.kept(), null);
