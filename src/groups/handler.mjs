@@ -17,9 +17,11 @@ const MEMBERSHIP = `SELECT g.id, g.name, g.about, g.visibility, m.role, m.may_in
   WHERE m.group_id = ? AND m.account_id = ? AND g.state = 'ACTIVE'`;
 const BY_LINK = `SELECT g.id, g.name, g.about, EXISTS (SELECT 1 FROM group_members WHERE group_id = g.id AND account_id = ?) AS member
   FROM group_invitations i JOIN groups g ON g.id = i.group_id WHERE i.token_hash = ? AND i.ends_at > ? AND g.state = 'ACTIVE'`;
-/** The total is without what others have counted or corrected since the day began, or it would tell what their figures don't yet (#184). */
+/** The total is without what others have counted or corrected since the day began, or it would tell what their figures don't yet (#184).
+ * An account that is being deleted counts whole, as its rows go one by one, a correction before its submission. */
 const MINE = `SELECT g.id, g.name, g.about, g.visibility, m.role, m.may_invite, f.published_units,
-    c.total_units - coalesce((SELECT sum(units) FROM ledger WHERE group_id = g.id AND account_id <> m.account_id AND accepted_at >= ?), 0) AS total_units,
+    c.total_units - coalesce((SELECT sum(l.units) FROM ledger l JOIN accounts a ON a.id = l.account_id
+      WHERE l.group_id = g.id AND l.account_id <> m.account_id AND l.accepted_at >= ? AND a.state = 'ACTIVE'), 0) AS total_units,
     NOT EXISTS (SELECT 1 FROM group_members o WHERE o.group_id = g.id AND o.role = 'OWNER' AND o.account_id <> m.account_id) AS alone
   FROM group_members m JOIN groups g ON g.id = m.group_id JOIN group_counters c ON c.group_id = g.id LEFT JOIN group_figures f ON f.group_id = g.id
   WHERE m.account_id = ? AND g.state = 'ACTIVE' ORDER BY g.id`;

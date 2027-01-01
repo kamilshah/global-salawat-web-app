@@ -47,7 +47,7 @@ test('One group: its page, links and owner tools', { skip: binary ? false : 'no 
       assert.deepEqual(await p.lines('Your contributions this month'), ['31 January 2027 7', '29 January 2027 2']);
       assert.deepEqual(await p.evaluate("[...document.querySelectorAll('main .tag')].map((e) => e.textContent)"), ['Draft wording', 'you', 'owner']);
       await p.shows('Members see each other’s display names and one total each for the month, without the days. Those totals are updated once a day. Somebody who leaves or is removed isn’t listed any more, but the group’s total keeps what they counted');
-      await p.shows('Yours is up to date, the others are updated once a day.');
+      await p.shows('Yours is up to date, the others are updated once a day. What others add on the last day of a month is only in the group’s total.');
       await p.shows('January 2027');
       await p.shows('earlier months');
       await p.fits('the page');

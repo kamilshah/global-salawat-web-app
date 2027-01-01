@@ -81,6 +81,35 @@ test('what others counted or corrected shows from the next day on, in their figu
   assert.equal((await p.page(id)).total_units, 9);
 });
 
+test('the total reads only what was counted since the day began, however much the group holds', async (t) => {
+  let asked = [];
+  const wrap = (db) => ({ ...db, all: async (...a) => { asked.push(a); return db.all(...a); } });
+  const s = await group(t, 2, { wrap });
+  const [p] = s.everybody;
+  await p.count(1, s.id);
+  for (const look of [() => p.get('/v1/groups'), () => p.page(s.id)]) {
+    asked = [];
+    await look();
+    const [sql, ...values] = asked.find(([text]) => text.includes('AS total_units'));
+    const steps = s.all(`EXPLAIN QUERY PLAN ${sql}`, ...values).map((r) => r.detail).filter((detail) => /ledger/.test(detail));
+    assert.deepEqual(steps.map((detail) => detail.replace(/^SEARCH \S+ /, '')), ['USING INDEX ledger_group_accepted (group_id=? AND accepted_at>?)']);
+  }
+});
+
+test('while the account of somebody who corrected today is being deleted, the total is never too low', async (t) => {
+  const { everybody: [p, q], id, sqlite, clock } = await group(t, 2);
+  await p.count(1, id);
+  const entry = await q.count(10, id);
+  await q.correct(entry, 7);
+  sqlite.exec(`UPDATE accounts SET state = 'DELETING', deletion_reason = 'USER', deletion_month = '2027-02' WHERE id = '${q.id}'; UPDATE accounts SET entry_stored = 1 WHERE id = '${q.id}'`);
+  for (const rows of [2, 1, 0]) { // as the steps do it, the newest first
+    assert.deepEqual([rows, (await p.page(id)).total_units, (await p.get('/v1/groups')).body.groups[0].total_units], [rows, 4, 4]);
+    sqlite.exec(`DELETE FROM ledger WHERE id IN (SELECT id FROM ledger WHERE account_id = '${q.id}' ORDER BY id DESC LIMIT 1)`);
+  }
+  clock.now += DAY;
+  assert.equal((await p.page(id)).total_units, 4);
+});
+
 test('a correction takes it off everywhere, also after leaving, and a day with nothing left is not shown', async (t) => {
   const { everybody: [p, q], id, today, refOf, shared, clock } = await group(t, 2);
   const [one, two] = [await p.count(5, id), await q.count(7, id)];

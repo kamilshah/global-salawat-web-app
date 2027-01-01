@@ -70,7 +70,7 @@ export function Group({ person, totals, id }) {
       {!limited && (
         <section className="card">
           <h2>Members</h2>
-          <p className="muted">What each has added in {monthName(`${group.month}-01`)}, from A to Z. Yours is up to date, the others are updated once a day.</p>
+          <p className="muted">What each has added in {monthName(`${group.month}-01`)}, from A to Z. Yours is up to date, the others are updated once a day. What others add on the last day of a month is only in the group’s total.</p>
           <ul className="list">{group.members.map((m) => <li key={m.ref} className="entry"><span><Name>{m.name}</Name><Tags of={m} /></span><strong className="units">{number(m.units)}</strong></li>)}</ul>
         </section>
       )}
